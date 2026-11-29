@@ -14,8 +14,10 @@ import App.Handler.Error (HandlerError, handleHtmlErrors, throwDatabaseError)
 import App.Monad (AppM)
 import Component.DashboardFrame (DashboardNav (..))
 import Component.Flash (FlashMessage)
+import Control.Monad.IO.Class (liftIO)
 import Control.Monad.Trans (lift)
 import Control.Monad.Trans.Except (ExceptT)
+import Data.Time (UTCTime, getCurrentTime)
 import Domain.Types.HxRequest (HxRequest (..), foldHxReq)
 import Effects.Database.Execute (execQuery)
 import Effects.Database.Tables.ShowSchedule qualified as ShowSchedule
@@ -34,7 +36,7 @@ handler ::
 handler (Satisfies _ auth) mFlash (foldHxReq -> hxRequest) =
   handleHtmlErrors "Missing episodes" apiLinks.rootGet $ do
     vd <- action auth.raMetadata
-    let pageTemplate = template vd.mevMissingEpisodes
+    let pageTemplate = template vd.mevNow vd.mevMissingEpisodes vd.mevPastSlots
     lift $ renderDashboardTemplate hxRequest mFlash vd.mevUserMetadata NoShow NavMissingEpisodes Nothing Nothing pageTemplate
 
 --------------------------------------------------------------------------------
@@ -42,21 +44,36 @@ handler (Satisfies _ auth) mFlash (foldHxReq -> hxRequest) =
 -- | All data needed to render the missing episodes page.
 data MissingEpisodesViewData = MissingEpisodesViewData
   { mevUserMetadata :: UserMetadata.Model,
-    mevMissingEpisodes :: [ShowSchedule.ShowMissingEpisode]
+    -- | The time of the request.
+    mevNow :: UTCTime,
+    -- | The slots of the next 7 days with no episode.
+    mevMissingEpisodes :: [ShowSchedule.ShowMissingEpisode],
+    -- | Each finished slot in the air record, newest first.
+    mevPastSlots :: [ShowSchedule.PastSlot]
   }
 
--- | Business logic: missing episode fetching.
+-- | Business logic: fetch the upcoming slots with no episode, and the
+-- finished slots.
 action ::
   UserMetadata.Model ->
   ExceptT HandlerError AppM MissingEpisodesViewData
 action userMetadata = do
+  now <- liftIO getCurrentTime
+
   -- 1. Fetch missing episodes
   missingEpisodes <-
     fromRightM throwDatabaseError $
       execQuery ShowSchedule.getShowsMissingEpisodes
 
+  -- 2. Fetch the finished slots
+  pastSlots <-
+    fromRightM throwDatabaseError $
+      execQuery (ShowSchedule.getPastSlots Nothing now)
+
   pure
     MissingEpisodesViewData
       { mevUserMetadata = userMetadata,
-        mevMissingEpisodes = missingEpisodes
+        mevNow = now,
+        mevMissingEpisodes = missingEpisodes,
+        mevPastSlots = pastSlots
       }

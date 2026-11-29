@@ -494,7 +494,7 @@ data DashboardAdminRoutes mode = DashboardAdminRoutes
     sitePages :: mode :- NamedRoutes DashboardSitePagesRoutes,
     -- | @/dashboard/stream-settings/...@ - Stream settings routes
     streamSettings :: mode :- NamedRoutes DashboardStreamSettingsRoutes,
-    -- | @GET /dashboard/missing-episodes@ - Shows missing episode uploads
+    -- | @GET /dashboard/missing-episodes@ - Slots with no episode, and the hosts who miss slots
     missingEpisodes :: mode :- Dashboard.MissingEpisodes.Get.Route,
     -- | @/dashboard/analytics/...@ - Analytics dashboard routes
     analytics :: mode :- NamedRoutes DashboardAnalyticsRoutes,

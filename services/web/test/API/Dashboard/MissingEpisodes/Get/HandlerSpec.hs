@@ -44,7 +44,9 @@ test_staffEmptyDbNoMissing cfg = do
 
     liftIO $ case result of
       Left err -> expectationFailure $ "Expected Right but got Left: " <> show err
-      Right vd -> vd.mevMissingEpisodes `shouldBe` []
+      Right vd -> do
+        vd.mevMissingEpisodes `shouldBe` []
+        vd.mevPastSlots `shouldBe` []
 
 -- | An admin user can access the missing-episodes page without error.
 test_adminUserReturnsRight :: TestDBConfig -> IO ()
