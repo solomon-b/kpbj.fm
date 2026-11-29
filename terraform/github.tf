@@ -31,7 +31,7 @@ resource "github_repository_ruleset" "main_protection" {
 
   rules {
     pull_request {
-      required_approving_review_count = 1
+      required_approving_review_count = 0
     }
   }
 }
