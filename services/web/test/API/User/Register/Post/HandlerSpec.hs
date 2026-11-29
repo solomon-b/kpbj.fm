@@ -2,26 +2,33 @@ module API.User.Register.Post.HandlerSpec where
 
 --------------------------------------------------------------------------------
 
-import API.User.Register.Post.Handler (RegisterResult (..), action)
-import API.User.Register.Post.Route (Register (..))
+import API.User.Register.Post.Handler (RegisterResult (..), action, handler)
+import API.User.Register.Post.Route (Register (..), RegisterForm (..))
 import Component.Banner (BannerType (..))
 import Component.Flash (FlashMessage (..))
 import Control.Monad.IO.Class (liftIO)
 import Control.Monad.Trans.Except (runExceptT)
+import Data.ByteString.Char8 qualified as BS8
+import Data.Maybe (isJust)
 import Data.Password.Argon2 (mkPassword)
 import Data.Text qualified as Text
 import Domain.Types.DisplayName (mkDisplayNameUnsafe)
 import Domain.Types.FullName (mkFullNameUnsafe)
 import Effects.Database.Class (MonadDB (..))
+import Effects.Database.Execute (execQuery)
+import Effects.Database.Tables.NewsletterSubscribers qualified as NewsletterSubscribers
+import Effects.Database.Tables.User qualified as User
 import Effects.Database.Tables.UserMetadata qualified as UserMetadata
 import Hasql.Transaction.Sessions qualified as TRX
 import Network.Socket (SockAddr (..))
+import Servant qualified
 import Test.Database.Helpers (insertTestUser)
 import Test.Database.Monad (TestDBConfig, withTestDB)
 import Test.Gen.EmailAddress (mkEmailAddressUnsafe)
 import Test.Handler.Fixtures (expectSetupRight, mkUserInsert)
 import Test.Handler.Monad (bracketAppM)
 import Test.Hspec (Spec, describe, expectationFailure, it, shouldBe, shouldSatisfy)
+import Turnstile.Types (Token (..))
 
 --------------------------------------------------------------------------------
 
@@ -33,6 +40,9 @@ spec =
         it "returns RegisterFailure for validation errors" test_registrationValidationFailure
         it "returns RegisterFailure for duplicate email" test_registrationDuplicateEmail
         it "registers a new user successfully" test_registersNewUser
+
+      describe "handler" $ do
+        it "creates no user and no newsletter row when the CAPTCHA check does not pass" test_captchaRejectionCreatesNothing
 
 --------------------------------------------------------------------------------
 
@@ -104,3 +114,28 @@ test_registersNewUser cfg = do
       Right (RegisterSuccess _) -> pure ()
       Right other -> expectationFailure $ "Expected RegisterSuccess but got: " <> showRegisterResult other
       Left err -> expectationFailure $ "Expected Right but got Left: " <> show err
+
+-- | A request that does not pass the CAPTCHA check has no effect.
+--
+-- The test context has no Turnstile keys, so the check rejects the request
+-- with no network call. The form is valid and asks for the newsletter, so a
+-- handler that skipped the check would create a user and a newsletter row.
+test_captchaRejectionCreatesNothing :: TestDBConfig -> IO ()
+test_captchaRejectionCreatesNothing cfg = do
+  let email = mkEmailAddressUnsafe "register-captcha@test.example.com"
+      form =
+        RegisterForm
+          { rfRegister = validRegisterForm {urEmail = email, urNewsletter = Just True},
+            rfCaptchaToken = Just (Token "XXXX.DUMMY.TOKEN.XXXX")
+          }
+  bracketAppM cfg $ do
+    response <- handler testSockAddr Nothing Nothing form
+    mUser <- execQuery (User.getUserByEmail email)
+    mSubscriber <- execQuery (NewsletterSubscribers.getByEmail email)
+    liftIO $ do
+      -- The response sends the browser to the register page with a flash.
+      let headers = Servant.getHeaders response
+      fmap (BS8.isPrefixOf "/user/register") (lookup "HX-Redirect" headers) `shouldBe` Just True
+      lookup "Set-Cookie" headers `shouldSatisfy` isJust
+      fmap isJust mUser `shouldBe` Right False
+      fmap isJust mSubscriber `shouldBe` Right False

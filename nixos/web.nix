@@ -182,6 +182,16 @@ in
       sopsFile = cfg.secretsFile;
       restartUnits = [ "kpbj-web.service" ];
     };
+    # Cloudflare Turnstile widget on the registration form. The site key is
+    # public. It is here with the secret key so that both come from one place.
+    sops.secrets.turnstile_site_key = {
+      sopsFile = cfg.secretsFile;
+      restartUnits = [ "kpbj-web.service" ];
+    };
+    sops.secrets.turnstile_secret_key = {
+      sopsFile = cfg.secretsFile;
+      restartUnits = [ "kpbj-web.service" ];
+    };
     sops.secrets.mailchimp_api_key = lib.mkIf cfg.mailchimp.enable {
       sopsFile = cfg.secretsFile;
       restartUnits = [ "kpbj-web.service" "kpbj-mailchimp-reconcile.service" ];
@@ -220,6 +230,8 @@ in
           STRIPE_PUBLISHABLE_KEY=${config.sops.placeholder.stripe_publishable_key}
           STRIPE_WEBHOOK_SECRET=${config.sops.placeholder.stripe_webhook_secret}
           EASYPOST_API_KEY=${config.sops.placeholder.easypost_api_key}
+          TURNSTILE_SITE_KEY=${config.sops.placeholder.turnstile_site_key}
+          TURNSTILE_SECRET_KEY=${config.sops.placeholder.turnstile_secret_key}
         ''
         + lib.optionalString cfg.mailchimp.enable ''
           MAILCHIMP_API_KEY=${config.sops.placeholder.mailchimp_api_key}

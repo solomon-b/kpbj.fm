@@ -41,7 +41,15 @@ export APP_SMTP_FROM_NAME="KPBJ 95.9FM"
 
 # Optional - for streaming integration
 export PLAYOUT_SECRET="your-secret"
+
+# Required for the registration form. These are the Cloudflare Turnstile test
+# keys. The widget always passes. With no keys, POST /user/register rejects
+# every request.
+export TURNSTILE_SITE_KEY="1x00000000000000000000AA"
+export TURNSTILE_SECRET_KEY="1x0000000000000000000000000000000AA"
 ```
+
+Cloudflare has other test keys that make the widget fail or show a challenge. See <https://developers.cloudflare.com/turnstile/troubleshooting/testing/>.
 
 In development, the app uses local filesystem storage (`/tmp/kpbj`).
 

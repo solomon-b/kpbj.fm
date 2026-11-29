@@ -142,6 +142,7 @@ import Effects.MarkdownSpec qualified as Markdown
 import Effects.MimeTypeValidationSpec qualified as MimeTypeValidation
 import Effects.StagedUploadsSpec qualified as StagedUploadsEffects
 import Effects.TimelineSpec qualified as TimelineEffects
+import Effects.TurnstileSpec qualified as TurnstileEffects
 import Middleware.FlashSpec qualified as FlashMiddleware
 import Middleware.ValidateEncodingSpec qualified as ValidateEncoding
 import Store.Checkout.EmailsSpec qualified as StoreCheckoutEmails
@@ -199,6 +200,7 @@ main = do
     ShowFeedTemplates.spec
     MimeTypeValidation.spec
     StagedUploadsEffects.spec
+    TurnstileEffects.spec
     AudioUploadHandler.spec
     Attendance.spec
     BreakPlanner.spec

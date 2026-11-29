@@ -79,6 +79,7 @@ library
                   , kpbj-email
                   , kpbj-storage
                   , mailchimp-http
+                  , turnstile-http
                   , rel8
                   , hs-opentelemetry-sdk
                   , http-api-data
@@ -674,6 +675,7 @@ library
     Effects.Markdown
     Effects.MimeTypeValidation
     Effects.StagedUploads
+    Effects.Turnstile
     Effects.Webhook
     Helpers.RelativeTime
     Middleware.Flash
@@ -713,6 +715,7 @@ test-suite kpbj-web-test
                     , bytestring
                     , containers
                     , easypost-http
+                    , turnstile-http
                     , exceptions
                     , data-has
                     , hasql
@@ -907,6 +910,7 @@ test-suite kpbj-web-test
        Effects.MarkdownSpec
        Effects.MimeTypeValidationSpec
        Effects.StagedUploadsSpec
+       Effects.TurnstileSpec
        Middleware.FlashSpec
        Middleware.ValidateEncodingSpec
        Test.Handler.BreakItemFixtures

@@ -4,7 +4,7 @@ module API.User.Register.Post.Handler where
 
 import API.Links (userLinks)
 import API.Types (UserRoutes (..))
-import API.User.Register.Post.Route (Register (..), RegisterParsed (..))
+import API.User.Register.Post.Route (Register (..), RegisterForm (..), RegisterParsed (..))
 import App.Handler.Error (HandlerError, logHandlerError, throwHandlerFailure)
 import App.Monad (AppM)
 import Component.Banner (BannerType (Error))
@@ -32,12 +32,14 @@ import Effects.Database.Tables.User qualified as User
 import Effects.Database.Tables.UserMetadata qualified as UserMetadata
 import Effects.EmailVerification qualified as EmailVerification
 import Effects.Mailchimp.Sync (SyncOp (..), syncAsync)
+import Effects.Turnstile qualified as Turnstile
 import Hasql.Interpolate (OneRow (..))
 import Log qualified
 import Network.Socket (SockAddr)
 import OrphanInstances.OneRow ()
 import OrphanInstances.Servant ()
 import Servant qualified
+import Turnstile.Types (RemoteIp (..))
 import Web.HttpApiData qualified as Http
 
 --------------------------------------------------------------------------------
@@ -68,7 +70,9 @@ data RegisterResult
 handler ::
   SockAddr ->
   Maybe Text ->
-  Register ->
+  -- | The IP address of the visitor, from the @CF-Connecting-IP@ header
+  Maybe Text ->
+  RegisterForm ->
   AppM
     ( Servant.Headers
         '[ Servant.Header "Set-Cookie" Text,
@@ -76,8 +80,12 @@ handler ::
          ]
         Servant.NoContent
     )
-handler sockAddr mUserAgent req = do
-  result <- runExceptT $ action sockAddr mUserAgent req
+handler sockAddr mUserAgent mClientIp RegisterForm {rfRegister = req, rfCaptchaToken = mToken} = do
+  result <- runExceptT $ do
+    verdict <- lift $ Turnstile.verify mToken (RemoteIp <$> mClientIp)
+    case verdict of
+      Turnstile.Passed -> action sockAddr mUserAgent req
+      Turnstile.Rejected reason -> pure $ RegisterFailure (registerPageUrl req) (captchaFailed reason)
   case result of
     Left err -> do
       logHandlerError "Register" err
@@ -89,12 +97,29 @@ handler sockAddr mUserAgent req = do
     Right (RegisterFailure redirectUrl flash) ->
       pure $ Servant.addHeader (flashCookie (Just flash)) $ Servant.addHeader redirectUrl Servant.NoContent
 
+-- | The banner that the register page shows after a failed CAPTCHA check.
+captchaFailed :: Turnstile.Reason -> FlashMessage
+captchaFailed = \case
+  Turnstile.MissingToken -> registrationFailed notConfirmed
+  Turnstile.Refused _ -> registrationFailed notConfirmed
+  Turnstile.NotConfigured -> registrationFailed notAvailable
+  Turnstile.Unreachable -> registrationFailed notAvailable
+  where
+    notConfirmed :: Text
+    notConfirmed = "We could not confirm that you are a person. Try again."
+
+    notAvailable :: Text
+    notAvailable = "Registration is not available at this time. Try again later."
+
 --------------------------------------------------------------------------------
 
 -- | Core registration business logic.
 --
 -- Validates the form, checks for existing users, creates the account,
 -- and sends a verification email. Returns a 'RegisterResult'.
+--
+-- This function does not check the CAPTCHA. 'handler' does that first, so
+-- call this function only after 'Turnstile.Passed'.
 action ::
   SockAddr ->
   Maybe Text ->
