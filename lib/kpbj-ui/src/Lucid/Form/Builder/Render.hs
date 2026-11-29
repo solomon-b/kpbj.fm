@@ -276,6 +276,8 @@ renderFooter config items mHint hasUploadFields =
           Button.render (Button.defaults & cancelLook & cancelKind url) (Lucid.toHtml lbl)
         FooterToggle field ->
           renderFooterToggle field
+        FooterContent html ->
+          html
   where
     (submitLook, cancelLook) = case fcFooterLook config of
       PublicFooter -> (Button.accent . Button.large . Button.square, Button.muted . Button.large . Button.square)

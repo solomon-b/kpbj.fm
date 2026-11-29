@@ -99,6 +99,7 @@ module Lucid.Form.Builder
     submitButton,
     cancelButton,
     footerToggle,
+    footerContent,
     footerHint,
 
     -- * Field Configuration
@@ -188,6 +189,7 @@ import Lucid.Form.Builder.Core
     dateField,
     dateTimeField,
     fileField,
+    footerContent,
     footerHint,
     footerToggle,
     formSubtitle,

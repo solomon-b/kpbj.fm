@@ -102,6 +102,8 @@ data FormFooterItem
     FooterCancel Text Text
   | -- | Toggle switch rendered inline with buttons
     FooterToggle Field
+  | -- | Custom HTML rendered inline with buttons
+    FooterContent (Lucid.Html ())
   deriving stock (Show)
 
 --------------------------------------------------------------------------------
