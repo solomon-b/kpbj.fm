@@ -27,6 +27,7 @@ import Lucid.Form.Builder
     defaultFormConfig,
     disabled,
     fileField,
+    footerContent,
     hint,
     imageField,
     imagesField,
@@ -85,6 +86,20 @@ footerSpec = describe "Lucid.Form.Builder.Render footer" $ do
     it "renders no public look" $
       for_ [publicSubmit, publicCancel] $ \button ->
         html `shouldNotSatisfy` Text.isInfixOf (classAttr button)
+
+  describe "footer content" $ do
+    let html =
+          LText.toStrict . Lucid.renderText $
+            renderForm defaultFormConfig {fcAction = "/save"} $ do
+              footerContent (Lucid.span_ [Lucid.id_ "extra"] "x")
+              submitButton "SAVE"
+        (beforeContent, fromContent) = Text.breakOn "<span id=\"extra\">" html
+
+    it "renders in the row of the buttons" $
+      beforeContent `shouldSatisfy` Text.isSuffixOf "<div class=\"fb-footer-buttons\">"
+
+    it "renders before a submit that follows it in the builder" $
+      fromContent `shouldSatisfy` Text.isInfixOf "type=\"submit\""
 
   describe "the submit" $
     for_ [PublicFooter, DashboardFooter] $ \look -> do

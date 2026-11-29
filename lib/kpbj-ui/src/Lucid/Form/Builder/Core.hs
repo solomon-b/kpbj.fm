@@ -66,6 +66,7 @@ module Lucid.Form.Builder.Core
     submitButton,
     cancelButton,
     footerToggle,
+    footerContent,
     footerHint,
   )
 where
@@ -413,6 +414,15 @@ cancelButton url lbl = tellFooterItem (FooterCancel url lbl)
 footerToggle :: Text -> FieldBuilder -> FormBuilder
 footerToggle name builder =
   tellFooterItem $ FooterToggle $ buildField name ToggleField builder
+
+-- | Add custom HTML to the form footer (inline with buttons).
+--
+-- The items of the footer row are in the order of the builder, and the row
+-- aligns them to the right. The HTML sets its own width and alignment.
+--
+-- > footerContent captchaWidget
+footerContent :: Lucid.Html () -> FormBuilder
+footerContent = tellFooterItem . FooterContent
 
 -- | Add a hint below the form footer.
 --
