@@ -19,6 +19,7 @@ import OrphanInstances.Servant ()
 import Servant ((:>))
 import Servant qualified
 import Text.HTML (HTML)
+import Turnstile.Types (Token (..))
 import Web.FormUrlEncoded qualified as FormUrlEncoded
 
 --------------------------------------------------------------------------------
@@ -51,6 +52,23 @@ parseCheckbox = \case
   Right (Just _) -> Right (Just True)
   Right Nothing -> Right Nothing
 
+-- | The body of the registration form: the account fields and the token of
+-- the Turnstile widget.
+--
+-- The token is optional here on purpose. A body with no token still decodes,
+-- so the handler rejects it and reloads the page, which makes a new widget. A
+-- decode failure would leave the form on the page with a used token.
+data RegisterForm = RegisterForm
+  { rfRegister :: Register,
+    rfCaptchaToken :: Maybe Token
+  }
+
+instance FormUrlEncoded.FromForm RegisterForm where
+  fromForm f =
+    RegisterForm
+      <$> FormUrlEncoded.fromForm f
+      <*> fmap (fmap Token) (FormUrlEncoded.parseMaybe "cf-turnstile-response" f)
+
 data RegisterParsed = RegisterParsed
   { urpEmail :: EmailAddress,
     urpPassword :: PasswordHash Argon2,
@@ -66,5 +84,6 @@ type Route =
     :> "register"
     :> Servant.RemoteHost
     :> Servant.Header "User-Agent" Text
-    :> Servant.ReqBody '[Servant.FormUrlEncoded] Register
+    :> Servant.Header "CF-Connecting-IP" Text
+    :> Servant.ReqBody '[Servant.FormUrlEncoded] RegisterForm
     :> Servant.Post '[HTML] (Servant.Headers '[Servant.Header "Set-Cookie" Text, Servant.Header "HX-Redirect" Text] Servant.NoContent)

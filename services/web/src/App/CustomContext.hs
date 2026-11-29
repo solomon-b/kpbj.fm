@@ -21,6 +21,8 @@ module App.CustomContext
     WebhookSecret (..),
     WebhookConfig (..),
     StreamConfig (..),
+    TurnstileConfig (..),
+    mkTurnstileConfig,
   )
 where
 
@@ -51,6 +53,7 @@ import Network.HTTP.Client.TLS qualified as TLS
 import Stripe.Types (StripePublishableKey (..), StripeSecretKey (..), StripeWebhookSecret (..))
 import System.Environment (lookupEnv)
 import System.IO (hPutStrLn, stderr)
+import Turnstile.Types (SecretKey (..), SiteKey (..))
 
 --------------------------------------------------------------------------------
 
@@ -88,6 +91,16 @@ data StreamConfig = StreamConfig
   }
   deriving stock (Show, Eq)
 
+-- | The keys of the Cloudflare Turnstile widget on the registration form.
+--
+-- The page shows the widget with the site key. The server checks the token
+-- of the widget with the secret key.
+data TurnstileConfig = TurnstileConfig
+  { tcSiteKey :: SiteKey,
+    tcSecretKey :: SecretKey
+  }
+  deriving stock (Show, Eq)
+
 -- | Custom application context containing all subsystem configurations.
 --
 -- This is the type passed to 'App.runApp' and made available to handlers
@@ -105,6 +118,7 @@ data CustomContext = CustomContext
     easypostApiKey :: Maybe EasyPostApiKey,
     mailchimpClient :: Maybe MailchimpClient,
     mailchimpWebhookSecret :: Maybe MailchimpWebhookSecret,
+    turnstileConfig :: Maybe TurnstileConfig,
     httpManager :: Manager
   }
 
@@ -158,6 +172,10 @@ instance Has.Has (Maybe MailchimpClient) CustomContext where
 instance Has.Has (Maybe MailchimpWebhookSecret) CustomContext where
   getter = mailchimpWebhookSecret
   modifier f ctx = ctx {mailchimpWebhookSecret = f (mailchimpWebhookSecret ctx)}
+
+instance Has.Has (Maybe TurnstileConfig) CustomContext where
+  getter = turnstileConfig
+  modifier f ctx = ctx {turnstileConfig = f (turnstileConfig ctx)}
 
 instance Has.Has Manager CustomContext where
   getter = httpManager
@@ -256,6 +274,10 @@ instance Has.Has (Maybe MailchimpWebhookSecret) (AppContext CustomContext) where
   getter = Has.getter @(Maybe MailchimpWebhookSecret) . appCustom
   modifier f ctx = ctx {appCustom = Has.modifier @(Maybe MailchimpWebhookSecret) f (appCustom ctx)}
 
+instance Has.Has (Maybe TurnstileConfig) (AppContext CustomContext) where
+  getter = Has.getter @(Maybe TurnstileConfig) . appCustom
+  modifier f ctx = ctx {appCustom = Has.modifier @(Maybe TurnstileConfig) f (appCustom ctx)}
+
 instance Has.Has Manager (AppContext CustomContext) where
   getter = Has.getter @Manager . appCustom
   modifier f ctx = ctx {appCustom = Has.modifier @Manager f (appCustom ctx)}
@@ -276,7 +298,8 @@ data CustomConfigs = CustomConfigs
     ccEasypostApiKey :: Maybe EasyPostApiKey,
     ccMailchimpApiKey :: Maybe MailchimpApiKey,
     ccMailchimpAudienceId :: Maybe MailchimpAudienceId,
-    ccMailchimpWebhookSecret :: Maybe MailchimpWebhookSecret
+    ccMailchimpWebhookSecret :: Maybe MailchimpWebhookSecret,
+    ccTurnstile :: Maybe TurnstileConfig
   }
 
 -- | Load all custom configurations from environment (Phase 1).
@@ -298,6 +321,7 @@ loadCustomConfigs = do
   mMailchimpApiKey <- liftIO $ fmap (MailchimpApiKey . TE.encodeUtf8 . Text.pack) <$> lookupEnv "MAILCHIMP_API_KEY"
   mMailchimpAudienceId <- liftIO $ fmap (MailchimpAudienceId . Text.pack) <$> lookupEnv "MAILCHIMP_AUDIENCE_ID"
   mMailchimpWebhookSecret <- liftIO $ fmap (MailchimpWebhookSecret . Text.pack) <$> lookupEnv "MAILCHIMP_WEBHOOK_SECRET"
+  mTurnstile <- liftIO $ mkTurnstileConfig <$> lookupEnv "TURNSTILE_SITE_KEY" <*> lookupEnv "TURNSTILE_SECRET_KEY"
   pure
     CustomConfigs
       { ccStorageConfig = storageConfig,
@@ -312,7 +336,8 @@ loadCustomConfigs = do
         ccEasypostApiKey = mEasypostKey,
         ccMailchimpApiKey = mMailchimpApiKey,
         ccMailchimpAudienceId = mMailchimpAudienceId,
-        ccMailchimpWebhookSecret = mMailchimpWebhookSecret
+        ccMailchimpWebhookSecret = mMailchimpWebhookSecret,
+        ccTurnstile = mTurnstile
       }
 
 -- | Build CustomContext inside withAppResources callback (Phase 2).
@@ -355,6 +380,24 @@ buildCustomContext appCtx CustomConfigs {..} action = do
         "MAILCHIMP WEBHOOK DISABLED — POST /api/webhooks/mailchimp will 204 without processing (no MAILCHIMP_WEBHOOK_SECRET)"
         (Aeson.object ["enabled" .= False])
 
+  -- Loud banner for the Turnstile keys. With no keys, POST /user/register
+  -- rejects every request, so nobody can create an account.
+  case ccTurnstile of
+    Just _ ->
+      Log.logMessageIO
+        (appLoggerEnv appCtx)
+        webhookTime
+        Log.LogInfo
+        "Turnstile configured"
+        (Aeson.object ["enabled" .= True])
+    Nothing ->
+      Log.logMessageIO
+        (appLoggerEnv appCtx)
+        webhookTime
+        Log.LogAttention
+        "TURNSTILE NOT CONFIGURED — POST /user/register rejects every request (no TURNSTILE_SITE_KEY or TURNSTILE_SECRET_KEY)"
+        (Aeson.object ["enabled" .= False])
+
   -- Build storage context (which may log and/or fail)
   withStorageContext appCtx ccStorageConfig $ \storage -> do
     let customCtx =
@@ -371,6 +414,7 @@ buildCustomContext appCtx CustomConfigs {..} action = do
               easypostApiKey = ccEasypostApiKey,
               mailchimpClient = mailchimp,
               mailchimpWebhookSecret = ccMailchimpWebhookSecret,
+              turnstileConfig = ccTurnstile,
               httpManager = mgr
             }
     action customCtx
@@ -513,6 +557,27 @@ secretsMatch :: Text -> Text -> Bool
 secretsMatch given expected = digest given `constEq` digest expected
   where
     digest = hash @_ @SHA256 . TE.encodeUtf8
+
+-- | Build a 'TurnstileConfig' from the raw values of TURNSTILE_SITE_KEY and
+-- TURNSTILE_SECRET_KEY.
+--
+-- The result is 'Nothing' unless both values are present and not blank. An
+-- environment file can hold @TURNSTILE_SECRET_KEY=@ with no value, and a blank
+-- secret key must not count as a key.
+mkTurnstileConfig :: Maybe String -> Maybe String -> Maybe TurnstileConfig
+mkTurnstileConfig mSiteKey mSecretKey =
+  TurnstileConfig <$> siteKey <*> secretKey
+  where
+    siteKey :: Maybe SiteKey
+    siteKey = SiteKey <$> present mSiteKey
+
+    secretKey :: Maybe SecretKey
+    secretKey = SecretKey <$> present mSecretKey
+
+    present :: Maybe String -> Maybe Text
+    present mRaw = do
+      raw <- Text.strip . Text.pack <$> mRaw
+      if Text.null raw then Nothing else Just raw
 
 -- | Load webhook configuration from WEBHOOK_URL and WEBHOOK_SECRET env vars (Phase 1).
 loadWebhookConfig :: (MonadIO m) => m WebhookConfig

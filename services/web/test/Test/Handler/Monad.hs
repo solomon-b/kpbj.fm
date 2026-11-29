@@ -109,5 +109,6 @@ testCustomContext mgr =
       easypostApiKey = Nothing,
       mailchimpClient = Nothing,
       mailchimpWebhookSecret = Nothing,
+      turnstileConfig = Nothing,
       httpManager = mgr
     }

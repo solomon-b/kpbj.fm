@@ -6,6 +6,15 @@ All notable changes to KPBJ 95.9FM are documented in this file.
 
 ### Added
 - **Email Sends page in the dashboard for admins.** The page at `/dashboard/email-sends` lists each email that the app sent, with the result of the send. A counts table shows the sends of the last 24 hours and the last 7 days for each label and status. The list has filters for the label and the status, and a search of the recipient and the subject. A failed send shows its error text under the row.
+- **The registration form has a CAPTCHA.** The form at `/user/register` shows a Cloudflare Turnstile widget at the left of the submit button. On a narrow screen, the button is below the widget. `POST /user/register` sends the token of the widget to the Turnstile siteverify API before it does any other work. A request that does not pass creates no user and no newsletter subscriber, and sends no email. The browser returns to the form with a message. Before, a bot used the form to send verification emails to the addresses of other people.
+  - A request is rejected when it has no token, when Cloudflare refuses the token, when the siteverify call fails or takes more than 10 seconds, and when the server has no Turnstile keys. No environment skips the check.
+  - The keys are the new variables `TURNSTILE_SITE_KEY` and `TURNSTILE_SECRET_KEY`. Development uses the Cloudflare test keys from the README. The server logs a warning at boot when a key is missing.
+  - Terraform creates one widget for prod and one for staging. `nixos/web.nix` reads the keys from `turnstile_site_key` and `turnstile_secret_key` in the web secrets file. Add both to the staging and prod files before the deploy. See "Turnstile setup" in `terraform/README.md`.
+  - The new package `lib/turnstile-http` holds the siteverify client.
+  - The form builder has the new footer item `footerContent`, which puts custom HTML in the row of the footer buttons.
+  - The Content Security Policy permits scripts and frames from `https://challenges.cloudflare.com`.
+
+  After the release, remove the Cloudflare WAF rule that blocks `POST /user/register` (#242).
 - **The Missing Episodes page shows which hosts miss their slots.** The page at `/dashboard/missing-episodes` now has two tables. The measure in the two tables is the last 6 finished slots, not a number of days, so a monthly show and a weekly show get the same measure. A strip shows those slots as one square each, solid for a new episode and hollow for a miss, with the newest slot on the right.
   - The first table has the slots that open in the next 48 hours with no episode. Before, the page listed each such slot of the next 7 days with equal weight. Each row has the time until the slot opens, the show, the hosts, and the strip of the show. A button shows the full 7 days. The table leaves out a slot of the current day that is open or closed.
   - The second table has one row for each host of each show with a miss in the last 6 slots. Each row has the strip, the count as "3 of 6", the date of the last miss, and the count for all time. The row with the longest current run of misses is first. A button shows each host with a miss in the air record.

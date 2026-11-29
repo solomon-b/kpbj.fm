@@ -2,13 +2,33 @@ module App.CustomContextSpec where
 
 --------------------------------------------------------------------------------
 
-import App.CustomContext (PlayoutSecret (..), mkPlayoutSecret, secretsMatch)
+import App.CustomContext (PlayoutSecret (..), TurnstileConfig (..), mkPlayoutSecret, mkTurnstileConfig, secretsMatch)
 import Test.Hspec (Spec, describe, it, shouldBe)
+import Turnstile.Types (SecretKey (..), SiteKey (..))
 
 --------------------------------------------------------------------------------
 
 spec :: Spec
 spec = describe "App.CustomContext" $ do
+  describe "mkTurnstileConfig" $ do
+    it "builds a config from both keys" $
+      mkTurnstileConfig (Just "site") (Just "secret")
+        `shouldBe` Just (TurnstileConfig (SiteKey "site") (SecretKey "secret"))
+
+    it "builds no config with no site key" $
+      mkTurnstileConfig Nothing (Just "secret") `shouldBe` Nothing
+
+    it "builds no config with no secret key" $
+      mkTurnstileConfig (Just "site") Nothing `shouldBe` Nothing
+
+    -- A blank secret key must not count as a key. The registration handler
+    -- rejects every request when there is no config.
+    it "builds no config with a blank secret key" $
+      mkTurnstileConfig (Just "site") (Just "  ") `shouldBe` Nothing
+
+    it "builds no config with a blank site key" $
+      mkTurnstileConfig (Just "") (Just "secret") `shouldBe` Nothing
+
   describe "mkPlayoutSecret" $ do
     it "treats an unset variable as absent" $
       unPlayoutSecret (mkPlayoutSecret Nothing) `shouldBe` Nothing
