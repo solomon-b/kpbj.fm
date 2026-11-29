@@ -1,9 +1,12 @@
+{-# LANGUAGE QuasiQuotes #-}
+
 module Main (main) where
 
 --------------------------------------------------------------------------------
 
-import Control.Exception (SomeException, try)
-import Control.Monad.IO.Class (MonadIO, liftIO)
+import Control.Exception (SomeException)
+import Control.Monad.Catch qualified as Catch
+import Control.Monad.IO.Class (liftIO)
 import Data.Aeson ((.=))
 import Data.Aeson qualified as Aeson
 import Data.Functor ((<&>))
@@ -125,10 +128,10 @@ runNotifyForDay smtpConfig days =
       results <- mapM (sendHostNotification smtpConfig days) hosts
       pure $ length (filter not results)
 
-sendHostNotification :: (MonadIO m, Log.MonadLog m) => SmtpConfig -> Int32 -> ShowSchedule.HostMissingEpisode -> m Bool
+sendHostNotification :: SmtpConfig -> Int32 -> ShowSchedule.HostMissingEpisode -> JobM Bool
 sendHostNotification config days ep = do
   let email = buildEpisodeReminderEmail days ep
-  result <- liftIO $ try $ Email.send config email
+  result <- Catch.try (Email.send config email)
   case result of
     Left (e :: SomeException) -> do
       Log.logAttention "Failed to send notification" $

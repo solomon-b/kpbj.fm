@@ -29,13 +29,15 @@ library
     , async
     , base
     , data-has
+    , kpbj-database
     , log-base
     , mime-mail
     , mtl
     , smtp-mail
     , string-interpolate
     , text
-    , time
+    , unliftio-core
+    , web-server-core
   exposed-modules:
     Effects.Email.Config
     Effects.Email.Send

@@ -10,6 +10,7 @@ executable episode-check
   main-is:          Main.hs
   build-depends:    base
                   , aeson
+                  , exceptions
                   , kpbj-database
                   , kpbj-email
                   , kpbj-job

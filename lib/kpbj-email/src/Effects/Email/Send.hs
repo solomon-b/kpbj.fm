@@ -1,10 +1,18 @@
+{-# LANGUAGE QuasiQuotes #-}
+
 -- | Email sending effect.
 --
 -- Provides a unified interface for sending emails via SMTP. When SMTP is not
 -- configured (development mode), emails are logged to console instead.
 --
--- This module is polymorphic in the monad @m@, requiring only 'MonadIO',
--- 'MonadReader' with a 'Has (Maybe SmtpConfig)' environment, and 'MonadLog'.
+-- Each send leaves one row in @email_sends@. The row has the status of the
+-- send and the error text, if any. The status @timeout@ means "unknown". The
+-- mail server may still have accepted the email. A failed insert writes a log
+-- line and never changes the result of the send.
+--
+-- The functions need 'MonadDB' and 'MonadLog'. 'sendAsync' also needs
+-- 'MonadUnliftIO' and a 'MonadReader' environment with
+-- 'Has (Maybe SmtpConfig)'.
 --
 -- To send an email, build an 'Email' value and pass it to 'sendAsync'.
 module Effects.Email.Send
@@ -14,7 +22,11 @@ module Effects.Email.Send
     -- * Sending
     send,
     sendAsync,
+    sendAsyncWith,
     sendMail,
+
+    -- * Records
+    record,
 
     -- * MIME Construction
     buildMail,
@@ -24,18 +36,22 @@ where
 --------------------------------------------------------------------------------
 
 import Control.Concurrent (threadDelay)
+import Control.Concurrent.Async (Async)
 import Control.Concurrent.Async qualified as Async
-import Control.Exception (SomeException, try)
+import Control.Exception (SomeAsyncException, SomeException, catch, fromException, throwIO, try)
 import Control.Monad (void)
-import Control.Monad.IO.Class (MonadIO, liftIO)
+import Control.Monad.IO.Class (liftIO)
+import Control.Monad.IO.Unlift (MonadUnliftIO, withRunInIO)
 import Control.Monad.Reader (MonadReader, asks)
-import Data.Has qualified as Has
+import Data.Aeson ((.=))
 import Data.Aeson qualified as Aeson
+import Data.Has qualified as Has
 import Data.String.Interpolate (i)
 import Data.Text (Text)
 import Data.Text qualified as Text
 import Data.Text.Lazy qualified as LT
-import Data.Time (getCurrentTime)
+import Effects.Database.Class (MonadDB, execStatement)
+import Effects.Database.Tables.EmailSends qualified as EmailSends
 import Effects.Email.Config (SmtpConfig (..))
 import Log qualified
 import Network.Mail.Mime qualified as Mime
@@ -64,34 +80,115 @@ data Email = Email
 --
 --   * Configured: sends via SMTP with 30s timeout, logs success/failure
 --   * Not configured (dev): logs the email to console
+--
+-- Both cases write a row to @email_sends@.
 sendAsync ::
-  (MonadIO m, MonadReader r m, Has.Has (Maybe SmtpConfig) r, Log.MonadLog m) =>
+  (MonadUnliftIO m, MonadDB m, MonadReader r m, Has.Has (Maybe SmtpConfig) r, Log.MonadLog m) =>
   Email ->
   m ()
 sendAsync email = do
-  asks Has.getter >>= \case
-    Nothing ->
-      Log.logInfo [i|Email skipped (SMTP not configured): #{emailLabel email}|] (emailTo email)
-    Just config -> do
-      let mail = buildMail config email
-      logEnv <- Log.getLoggerEnv
-      Log.logInfo [i|Queuing #{emailLabel email} email|] (emailTo email)
-      liftIO $ void $ Async.async $ do
-        result <- Async.race (threadDelay (30 * 1000000)) (try $ sendMail config mail)
-        case result of
-          Left () ->
-            logIO logEnv Log.LogAttention [i|Timeout sending #{emailLabel email} email|] (emailTo email)
-          Right (Left (e :: SomeException)) ->
-            logIO logEnv Log.LogAttention [i|Failed sending #{emailLabel email} email: #{show e}|] (emailTo email)
-          Right (Right ()) ->
-            logIO logEnv Log.LogInfo [i|Sent #{emailLabel email} email|] (emailTo email)
+  config <- asks Has.getter
+  void (sendAsyncWith config email)
+
+-- | The body of 'sendAsync' after it reads the config.
+--
+-- It returns the 'Async' of the send thread so that a test can wait for it.
+sendAsyncWith ::
+  (MonadUnliftIO m, MonadDB m, Log.MonadLog m) =>
+  -- | The SMTP config, or 'Nothing' when SMTP is not configured
+  Maybe SmtpConfig ->
+  Email ->
+  m (Async ())
+sendAsyncWith Nothing email = do
+  Log.logInfo [i|Email skipped (SMTP not configured): #{emailLabel email}|] (emailTo email)
+  record email EmailSends.Skipped Nothing
+  liftIO (Async.async (pure ()))
+sendAsyncWith (Just config) email = do
+  let mail = buildMail config email
+  Log.logInfo [i|Queuing #{emailLabel email} email|] (emailTo email)
+  withRunInIO $ \runInIO ->
+    Async.async $
+      runInIO (deliver mail) `catch` \(e :: SomeException) ->
+        -- A cancel must stop the thread. Any other error ends in a log line.
+        if isAsyncException e
+          then throwIO e
+          else
+            runInIO $
+              Log.logAttention [i|Unexpected error after sending #{emailLabel email} email: #{show e}|] (emailTo email)
+  where
+    deliver mail = do
+      result <- liftIO $ Async.race (threadDelay (30 * 1000000)) (try $ sendMail config mail)
+      case result of
+        Left () -> do
+          Log.logAttention [i|Timeout sending #{emailLabel email} email|] (emailTo email)
+          record email EmailSends.Timeout Nothing
+        Right (Left (e :: SomeException)) -> do
+          Log.logAttention [i|Failed sending #{emailLabel email} email: #{show e}|] (emailTo email)
+          record email EmailSends.Failed (Just (Text.pack (show e)))
+        Right (Right ()) -> do
+          Log.logInfo [i|Sent #{emailLabel email} email|] (emailTo email)
+          record email EmailSends.Sent Nothing
 
 -- | Send an email synchronously.
 --
 -- Builds and sends the email in the current thread. Suitable for batch jobs
--- where you want to ensure delivery before the process exits.
-send :: SmtpConfig -> Email -> IO ()
-send config = sendMail config . buildMail config
+-- where you want to ensure delivery before the process exits. The send writes
+-- a row to @email_sends@. When the send fails, the function rethrows the
+-- exception after it writes the row.
+send ::
+  (MonadDB m, Log.MonadLog m) =>
+  SmtpConfig ->
+  Email ->
+  m ()
+send config email =
+  liftIO (try (sendMail config (buildMail config email))) >>= \case
+    Right () -> record email EmailSends.Sent Nothing
+    Left (e :: SomeException)
+      -- An interrupt writes no row. Any other error writes a failed row.
+      | isAsyncException e -> liftIO (throwIO e)
+      | otherwise -> do
+          record email EmailSends.Failed (Just (Text.pack (show e)))
+          liftIO (throwIO e)
+
+-- | Whether an exception is asynchronous, such as a cancel or an interrupt.
+isAsyncException :: SomeException -> Bool
+isAsyncException e = case fromException e of
+  Just (_ :: SomeAsyncException) -> True
+  Nothing -> False
+
+--------------------------------------------------------------------------------
+
+-- | Insert one row for a finished send.
+--
+-- A failed insert writes a 'Log.logAttention' line and returns.
+record ::
+  (MonadDB m, Log.MonadLog m) =>
+  Email ->
+  EmailSends.Status ->
+  -- | The error text, if the send failed
+  Maybe Text ->
+  m ()
+record Email {..} status mError =
+  execStatement insertStatement >>= \case
+    Right () -> pure ()
+    Left err ->
+      Log.logAttention "Failed to record email send" $
+        Aeson.object
+          [ "label" .= emailLabel,
+            "to" .= emailTo,
+            "status" .= EmailSends.statusText status,
+            "error" .= show err
+          ]
+  where
+    insertStatement =
+      EmailSends.insert
+        EmailSends.Insert
+          { EmailSends.iLabel = emailLabel,
+            EmailSends.iRecipient = emailTo,
+            EmailSends.iSubject = emailSubject,
+            EmailSends.iStatus = status,
+            EmailSends.iError = mError
+          }
 
 --------------------------------------------------------------------------------
 
@@ -124,13 +221,3 @@ sendMail SmtpConfig {..}
         (fromIntegral smtpPort)
         (Text.unpack smtpUsername)
         (Text.unpack smtpPassword)
-
---------------------------------------------------------------------------------
-
--- | Log a message from plain IO using a captured 'LoggerEnv'.
---
--- Used in async threads that have escaped the 'MonadLog' context.
-logIO :: (Aeson.ToJSON a) => Log.LoggerEnv -> Log.LogLevel -> Text -> a -> IO ()
-logIO logEnv level msg payload = do
-  now <- getCurrentTime
-  Log.logMessageIO logEnv now level msg (Aeson.toJSON payload)
