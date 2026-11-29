@@ -87,6 +87,7 @@ just tf-validate
 | DigitalOcean project (`kpbj-fm`)     | digitalocean | `digitalocean.tf` |
 | Cloudflare DNS records               | cloudflare   | `cloudflare.tf`   |
 | Cloudflare proxy settings            | cloudflare   | `cloudflare.tf`   |
+| Cloudflare Turnstile widgets (prod + staging) | cloudflare | `cloudflare.tf` |
 | GCP Admin SDK API enablement         | google       | `google.tf`       |
 | GCP GA Data API enablement           | google       | `google.tf`       |
 | GCP service accounts + keys (Google Groups, GA Data API) | google | `google.tf` |
@@ -125,6 +126,31 @@ sops secrets/staging-web.yaml   # same
 ```
 
 The private key lives in encrypted S3 backend state and in sops-encrypted YAML — no plaintext on disk.
+
+## Turnstile setup
+
+The registration form has a Cloudflare Turnstile widget. Terraform creates one widget for prod and one for staging. The web service rejects every registration until its secrets file has both keys.
+
+```bash
+# 1. Add the Cloudflare account ID to the Terraform secrets as cloudflare_account_id.
+#    The API token also needs the account permission "Turnstile: Edit".
+just sops-edit-terraform
+
+# 2. Apply. This creates the two widgets.
+just tf-apply
+
+# 3. Read the keys
+terraform -chdir=terraform output -raw turnstile_site_key_staging
+terraform -chdir=terraform output -raw turnstile_secret_key_staging
+terraform -chdir=terraform output -raw turnstile_site_key_prod
+terraform -chdir=terraform output -raw turnstile_secret_key_prod
+
+# 4. Paste them into the web secrets as turnstile_site_key and turnstile_secret_key
+sops secrets/staging-web.yaml
+sops secrets/prod-web.yaml
+```
+
+Do step 4 before you build or deploy a system that declares these secrets in `nixos/web.nix`. sops-nix rejects a declared secret that is not in the file.
 
 ## File Overview
 

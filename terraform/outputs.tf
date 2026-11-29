@@ -70,3 +70,25 @@ output "stripe_webhook_secret_staging" {
   value       = stripe_webhook_endpoint.staging.secret
   sensitive   = true
 }
+
+output "turnstile_site_key_prod" {
+  description = "Turnstile site key (prod) — copy to secrets/prod-web.yaml as turnstile_site_key"
+  value       = cloudflare_turnstile_widget.register_prod.sitekey
+}
+
+output "turnstile_secret_key_prod" {
+  description = "Turnstile secret key (prod) — copy to secrets/prod-web.yaml as turnstile_secret_key"
+  value       = cloudflare_turnstile_widget.register_prod.secret
+  sensitive   = true
+}
+
+output "turnstile_site_key_staging" {
+  description = "Turnstile site key (staging) — copy to secrets/staging-web.yaml as turnstile_site_key"
+  value       = cloudflare_turnstile_widget.register_staging.sitekey
+}
+
+output "turnstile_secret_key_staging" {
+  description = "Turnstile secret key (staging) — copy to secrets/staging-web.yaml as turnstile_secret_key"
+  value       = cloudflare_turnstile_widget.register_staging.secret
+  sensitive   = true
+}
