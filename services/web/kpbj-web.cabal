@@ -651,6 +651,7 @@ library
     Component.NotFound
     Component.Tags
     Domain.Types.VariantsPayload
+    Domain.Attendance
     Domain.BreakPlanner
     Domain.DayTimeline
     Domain.EpisodeLength
@@ -886,6 +887,7 @@ test-suite kpbj-web-test
        App.Dashboard.ShowContextSpec
        App.DomainsSpec
        App.RequestLogSpec
+       Domain.AttendanceSpec
        Domain.BreakPlannerSpec
        Domain.DayTimelineSpec
        Domain.EpisodeLengthSpec
