@@ -41,5 +41,6 @@ TRUNCATE TABLE
     product_images,
     products,
     store_settings,
+    email_sends,
     users
 RESTART IDENTITY CASCADE;

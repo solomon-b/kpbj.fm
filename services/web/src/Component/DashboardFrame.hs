@@ -19,6 +19,7 @@ import API.Links
     dashboardAnalyticsLinks,
     dashboardAnnouncementsLinks,
     dashboardBlogsLinks,
+    dashboardEmailSendsLink,
     dashboardEphemeralUploadsLinks,
     dashboardEpisodesLinks,
     dashboardEventsLinks,
@@ -123,6 +124,9 @@ dashboardStreamSettingsGetUrl = Links.linkURI dashboardStreamSettingsLinks.get
 dashboardMissingEpisodesGetUrl :: Links.URI
 dashboardMissingEpisodesGetUrl = Links.linkURI dashboardMissingEpisodesLink
 
+dashboardEmailSendsGetUrl :: Links.URI
+dashboardEmailSendsGetUrl = Links.linkURI $ dashboardEmailSendsLink Nothing Nothing Nothing Nothing
+
 dashboardAnalyticsGetUrl :: Links.URI
 dashboardAnalyticsGetUrl = Links.linkURI $ dashboardAnalyticsLinks.get Nothing
 
@@ -184,6 +188,7 @@ data DashboardNav
   | NavStreamSettings
   | NavMissingEpisodes
   | NavAnalytics
+  | NavEmailSends
   | NavInvitations
   | NavNewsletterSubscribers
   | NavPsas
@@ -216,6 +221,7 @@ isShowScoped = \case
   NavStreamSettings -> False
   NavMissingEpisodes -> False
   NavAnalytics -> False
+  NavEmailSends -> False
   NavInvitations -> False
   NavNewsletterSubscribers -> False
   NavPsas -> False
@@ -387,6 +393,7 @@ sidebarNav placement userMeta activeNav showContext =
             when (UserMetadata.isAdmin userMeta.mUserRole) $ do
               staffNavItem "STREAM" NavStreamSettings activeNav
               staffNavItem "ANALYTICS" NavAnalytics activeNav
+              staffNavItem "EMAIL SENDS" NavEmailSends activeNav
         Lucid.div_ [class_ $ base ["border-t", Theme.borderMuted, "mt-4", "pt-4"]] $ do
           Lucid.span_ [class_ $ base [Tokens.textXs, Tokens.fgMuted, "block", Tokens.px4, Tokens.mb2]] "AIR BREAKS"
           Lucid.ul_ [class_ $ base ["space-y-2"]] $ do
@@ -596,6 +603,7 @@ staffNavUrl = \case
   NavStreamSettings -> Just dashboardStreamSettingsGetUrl
   NavMissingEpisodes -> Just dashboardMissingEpisodesGetUrl
   NavAnalytics -> Just dashboardAnalyticsGetUrl
+  NavEmailSends -> Just dashboardEmailSendsGetUrl
   NavInvitations -> Just dashboardInvitationsGetUrl
   NavNewsletterSubscribers -> Just dashboardNewsletterSubscribersGetUrl
   NavPsas -> Just dashboardPsasGetUrl
@@ -631,6 +639,7 @@ navUrl nav mShow =
         NavStreamSettings -> Just dashboardStreamSettingsGetUrl
         NavMissingEpisodes -> Just dashboardMissingEpisodesGetUrl
         NavAnalytics -> Just dashboardAnalyticsGetUrl
+        NavEmailSends -> Just dashboardEmailSendsGetUrl
         NavInvitations -> Just dashboardInvitationsGetUrl
         NavNewsletterSubscribers -> Just dashboardNewsletterSubscribersGetUrl
         NavPsas -> Just dashboardPsasGetUrl

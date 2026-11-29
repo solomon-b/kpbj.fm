@@ -5,6 +5,7 @@ All notable changes to KPBJ 95.9FM are documented in this file.
 ## [Unreleased]
 
 ### Added
+- **Email Sends page in the dashboard for admins.** The page at `/dashboard/email-sends` lists each email that the app sent, with the result of the send. A counts table shows the sends of the last 24 hours and the last 7 days for each label and status. The list has filters for the label and the status, and a search of the recipient and the subject. A failed send shows its error text under the row.
 - **The Missing Episodes page shows which hosts miss their slots.** The page at `/dashboard/missing-episodes` now has two tables. The measure in the two tables is the last 6 finished slots, not a number of days, so a monthly show and a weekly show get the same measure. A strip shows those slots as one square each, solid for a new episode and hollow for a miss, with the newest slot on the right.
   - The first table has the slots that open in the next 48 hours with no episode. Before, the page listed each such slot of the next 7 days with equal weight. Each row has the time until the slot opens, the show, the hosts, and the strip of the show. A button shows the full 7 days. The table leaves out a slot of the current day that is open or closed.
   - The second table has one row for each host of each show with a miss in the last 6 slots. Each row has the strip, the count as "3 of 6", the date of the last miss, and the count for all time. The row with the longest current run of misses is first. A button shows each host with a miss in the air record.

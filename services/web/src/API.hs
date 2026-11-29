@@ -78,6 +78,7 @@ import API.Dashboard.Blogs.Slug.Edit.Get.Handler qualified as Dashboard.Blogs.Sl
 import API.Dashboard.Blogs.Slug.Edit.Post.Handler qualified as Dashboard.Blogs.Slug.Edit.Post
 import API.Dashboard.Blogs.Slug.Get.Handler qualified as Dashboard.Blogs.Slug.Get
 import API.Dashboard.CurrentShow.Get.Handler qualified as Dashboard.CurrentShow.Get
+import API.Dashboard.EmailSends.Get.Handler qualified as Dashboard.EmailSends.Get
 import API.Dashboard.EphemeralUploads.Get.Handler qualified as Dashboard.EphemeralUploads.Get
 import API.Dashboard.EphemeralUploads.Id.Delete.Handler qualified as Dashboard.EphemeralUploads.Id.Delete
 import API.Dashboard.EphemeralUploads.Id.Edit.Get.Handler qualified as Dashboard.EphemeralUploads.Id.Edit.Get
@@ -437,6 +438,7 @@ server =
           sitePages = dashboardSitePagesRoutes,
           streamSettings = dashboardStreamSettingsRoutes,
           missingEpisodes = Dashboard.MissingEpisodes.Get.handler,
+          emailSends = Dashboard.EmailSends.Get.handler,
           analytics = dashboardAnalyticsRoutes,
           store = dashboardStoreRoutes,
           newsletterSubscribers = dashboardNewsletterSubscribersRoutes

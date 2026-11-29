@@ -27,6 +27,7 @@ import API.Dashboard.Blogs.Slug.Edit.Get.HandlerSpec qualified as DashboardBlogs
 import API.Dashboard.Blogs.Slug.Edit.Post.HandlerSpec qualified as DashboardBlogsEditPostHandler
 import API.Dashboard.Blogs.Slug.Get.HandlerSpec qualified as DashboardBlogsSlugGetHandler
 import API.Dashboard.CurrentShow.Get.HandlerSpec qualified as DashboardCurrentShowGetHandler
+import API.Dashboard.EmailSends.Get.TemplatesSpec qualified as EmailSendsTemplates
 import API.Dashboard.EphemeralUploads.Get.HandlerSpec qualified as DashboardEphemeralUploadsGetHandler
 import API.Dashboard.EphemeralUploads.Id.Delete.HandlerSpec qualified as DashboardEphemeralUploadsDeleteHandler
 import API.Dashboard.EphemeralUploads.Id.Edit.Get.HandlerSpec qualified as DashboardEphemeralUploadsEditGetHandler
@@ -136,6 +137,7 @@ import Effects.BreakPlanSpec qualified as BreakPlanEffects
 import Effects.ContentSanitizationSpec qualified as ContentSanitization
 import Effects.Database.UnderwritersSpec qualified as UnderwritersTable
 import Effects.DiffSpec qualified as Diff
+import Effects.Email.SendSpec qualified as EmailSend
 import Effects.MarkdownSpec qualified as Markdown
 import Effects.MimeTypeValidationSpec qualified as MimeTypeValidation
 import Effects.StagedUploadsSpec qualified as StagedUploadsEffects
@@ -174,6 +176,7 @@ main = do
     AnalyticsHandler.spec
     AnalyticsPage.spec
     AnalyticsTypes.spec
+    EmailSendsTemplates.spec
     IcecastStatus.spec
     BaseUrl.spec
     CustomContext.spec
@@ -221,6 +224,7 @@ main = do
     UnderwritersTable.spec
     BreakPlanEffects.spec
     TimelineEffects.spec
+    EmailSend.spec
     DashboardBreakItemsShared.spec
     DashboardPromosGetHandler.spec
     DashboardPromosApproveHandler.spec
