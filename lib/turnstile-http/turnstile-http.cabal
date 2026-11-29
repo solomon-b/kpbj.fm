@@ -1,0 +1,73 @@
+cabal-version:      3.0
+name:               turnstile-http
+version:            0.1.0.0
+synopsis:           Thin Cloudflare Turnstile siteverify client via servant-client
+license:            BSD-3-Clause
+author:             Solomon Bothwell
+maintainer:         ssbothwell@gmail.com
+build-type:         Simple
+
+--------------------------------------------------------------------------------
+
+common common-extensions
+  default-extensions:
+      DataKinds
+      DeriveAnyClass
+      DeriveGeneric
+      DerivingStrategies
+      DuplicateRecordFields
+      GeneralizedNewtypeDeriving
+      ImportQualifiedPost
+      InstanceSigs
+      LambdaCase
+      NoFieldSelectors
+      OverloadedRecordDot
+      OverloadedStrings
+      StrictData
+      TypeApplications
+      TypeOperators
+
+--------------------------------------------------------------------------------
+
+library
+  import: common-extensions
+  build-depends:
+      aeson
+    , base
+    , http-api-data
+    , http-client
+    , servant
+    , servant-client
+    , text
+    , time
+  exposed-modules:
+    Turnstile.API
+    Turnstile.Client
+    Turnstile.Types
+  hs-source-dirs: src
+  default-language: Haskell2010
+  ghc-options: -Wall -Werror -fwrite-ide-info
+
+--------------------------------------------------------------------------------
+
+test-suite turnstile-http-test
+  import: common-extensions
+  type:             exitcode-stdio-1.0
+  hs-source-dirs:   test
+  main-is:          Main.hs
+  other-modules:
+    Turnstile.IntegrationSpec
+    Turnstile.TypesSpec
+  default-language: Haskell2010
+  build-depends:
+      aeson
+    , base
+    , bytestring
+    , hspec
+    , http-api-data
+    , http-client
+    , http-client-tls
+    , text
+    , time
+    , turnstile-http
+  ghc-options: -Wall -Werror -threaded -fwrite-ide-info

@@ -100,6 +100,8 @@
 
               mailchimp-http = localPackage hfinal "mailchimp-http" ./lib/mailchimp-http;
 
+              turnstile-http = localPackage hfinal "turnstile-http" ./lib/turnstile-http;
+
               google-service-account = localPackage hfinal "google-service-account" ./lib/google-service-account;
 
               # The audio upload runs ffprobe to measure each file and refuses one
@@ -193,7 +195,7 @@
         in
         rec {
           devShell = hsPkgs.shellFor {
-            packages = p: map pkgs.haskell.lib.doCheck [ p.kpbj-types p.kpbj-storage p.kpbj-database p.kpbj-email p.kpbj-job p.kpbj-web p.stripe-http p.easypost-http p.mailchimp-http p.google-service-account p.kpbj-ui p.lucid-htmx-alpine p.lucid-tailwind p.sync-host-emails p.sync-schedule-calendar p.token-cleanup p.episode-check p.listener-snapshots p.ga-poller p.mailchimp-reconcile ];
+            packages = p: map pkgs.haskell.lib.doCheck [ p.kpbj-types p.kpbj-storage p.kpbj-database p.kpbj-email p.kpbj-job p.kpbj-web p.stripe-http p.easypost-http p.mailchimp-http p.turnstile-http p.google-service-account p.kpbj-ui p.lucid-htmx-alpine p.lucid-tailwind p.sync-host-emails p.sync-schedule-calendar p.token-cleanup p.episode-check p.listener-snapshots p.ga-poller p.mailchimp-reconcile ];
             withHoogle = false;
             buildInputs = [
               pkgs.cabal-install
@@ -249,6 +251,7 @@
               stripe-http
               easypost-http
               mailchimp-http
+              turnstile-http
               google-service-account
               kpbj-ui
               sync-host-emails
