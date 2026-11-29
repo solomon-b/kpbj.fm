@@ -63,6 +63,7 @@ library
     Effects.Database.Tables.BlogTags
     Effects.Database.Tables.BreakItems
     Effects.Database.Tables.BreakPlans
+    Effects.Database.Tables.EmailSends
     Effects.Database.Tables.EmailVerificationTokens
     Effects.Database.Tables.EphemeralUploads
     Effects.Database.Tables.Episodes
@@ -157,6 +158,7 @@ library kpbj-database-test-lib
     Test.Gen.Time
     Test.Gen.Tables.BlogPosts
     Test.Gen.Tables.BlogTags
+    Test.Gen.Tables.EmailSends
     Test.Gen.Tables.EmailVerificationTokens
     Test.Gen.Tables.EphemeralUploads
     Test.Gen.Tables.EpisodeTrack
@@ -237,6 +239,7 @@ test-suite kpbj-database-test
     Effects.Database.Tables.BreakPlansSpec
     Effects.Database.Tables.BreakWindowSpec
     Effects.Database.Tables.CurrentlyAiringSpec
+    Effects.Database.Tables.EmailSendsSpec
     Effects.Database.Tables.EmailVerificationTokensSpec
     Effects.Database.Tables.EphemeralUploadsSpec
     Effects.Database.Tables.EpisodeTrackSpec

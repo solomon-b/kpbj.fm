@@ -16,6 +16,7 @@ import Effects.Database.Tables.BreakItemsSpec qualified as BreakItems
 import Effects.Database.Tables.BreakPlansSpec qualified as BreakPlans
 import Effects.Database.Tables.BreakWindowSpec qualified as BreakWindow
 import Effects.Database.Tables.CurrentlyAiringSpec qualified as CurrentlyAiring
+import Effects.Database.Tables.EmailSendsSpec qualified as EmailSends
 import Effects.Database.Tables.EmailVerificationTokensSpec qualified as EmailVerificationTokens
 import Effects.Database.Tables.EphemeralUploadsSpec qualified as EphemeralUploads
 import Effects.Database.Tables.EpisodePlayEventsSpec qualified as EpisodePlayEvents
@@ -133,6 +134,7 @@ main = do
     EpisodePlayEvents.spec
     ListenerSnapshots.spec
     NewsletterSubscribers.spec
+    EmailSends.spec
     HostInvitation.spec
 
     -- DB Models - Special Tables
