@@ -126,6 +126,7 @@ import Component.DashboardFrameSpec qualified as DashboardFrame
 import Component.FlashSpec qualified as Flash
 import Component.ScheduleEditorSpec qualified as ScheduleEditor
 import Data.Maybe (fromMaybe)
+import Domain.AttendanceSpec qualified as Attendance
 import Domain.BreakPlannerSpec qualified as BreakPlanner
 import Domain.DayTimelineSpec qualified as DayTimeline
 import Domain.EpisodeLengthSpec qualified as EpisodeLength
@@ -196,6 +197,7 @@ main = do
     MimeTypeValidation.spec
     StagedUploadsEffects.spec
     AudioUploadHandler.spec
+    Attendance.spec
     BreakPlanner.spec
     DayTimeline.spec
     EpisodeLength.spec
