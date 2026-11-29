@@ -99,6 +99,10 @@
 \i 21_store_products.sql
 
 \echo ''
+\echo '22. Creating email sends...'
+\i 22_email_sends.sql
+
+\echo ''
 \echo '=========================================='
 \echo 'Summary'
 \echo '=========================================='

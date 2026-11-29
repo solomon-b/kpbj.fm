@@ -97,6 +97,7 @@ import API.Dashboard.Blogs.Slug.Edit.Get.Route qualified as Dashboard.Blogs.Slug
 import API.Dashboard.Blogs.Slug.Edit.Post.Route qualified as Dashboard.Blogs.Slug.Edit.Post
 import API.Dashboard.Blogs.Slug.Get.Route qualified as Dashboard.Blogs.Slug.Get
 import API.Dashboard.CurrentShow.Get.Route qualified as Dashboard.CurrentShow.Get
+import API.Dashboard.EmailSends.Get.Route qualified as Dashboard.EmailSends.Get
 import API.Dashboard.EphemeralUploads.Get.Route qualified as Dashboard.EphemeralUploads.Get
 import API.Dashboard.EphemeralUploads.Id.Delete.Route qualified as Dashboard.EphemeralUploads.Id.Delete
 import API.Dashboard.EphemeralUploads.Id.Edit.Get.Route qualified as Dashboard.EphemeralUploads.Id.Edit.Get
@@ -496,6 +497,8 @@ data DashboardAdminRoutes mode = DashboardAdminRoutes
     streamSettings :: mode :- NamedRoutes DashboardStreamSettingsRoutes,
     -- | @GET /dashboard/missing-episodes@ - Slots with no episode, and the hosts who miss slots
     missingEpisodes :: mode :- Dashboard.MissingEpisodes.Get.Route,
+    -- | @GET /dashboard/email-sends@ - The emails that the app sent, with the result of each send
+    emailSends :: mode :- Dashboard.EmailSends.Get.Route,
     -- | @/dashboard/analytics/...@ - Analytics dashboard routes
     analytics :: mode :- NamedRoutes DashboardAnalyticsRoutes,
     -- | @/dashboard/store/...@ - Store management routes

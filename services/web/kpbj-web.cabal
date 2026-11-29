@@ -227,6 +227,10 @@ library
     API.Dashboard.MissingEpisodes.Get.Handler
     API.Dashboard.MissingEpisodes.Get.Route
     API.Dashboard.MissingEpisodes.Get.Templates.Page
+    API.Dashboard.EmailSends.Get.Handler
+    API.Dashboard.EmailSends.Get.Route
+    API.Dashboard.EmailSends.Get.Templates.ItemsFragment
+    API.Dashboard.EmailSends.Get.Templates.Page
     API.Dashboard.Analytics.Get.Handler
     API.Dashboard.Analytics.Get.Route
     API.Dashboard.Analytics.Get.Templates.Page
@@ -698,6 +702,7 @@ test-suite kpbj-web-test
     ghc-options:      -Wall -Werror -threaded -rtsopts -with-rtsopts=-N -O0 -fwrite-ide-info
     build-depends:    base >=4.19.2.0
                     , aeson
+                    , async
                     , kpbj-ui
                     , kpbj-web
                     , kpbj-types
@@ -841,6 +846,7 @@ test-suite kpbj-web-test
        API.Dashboard.AirBreaks.StationIds.New.Post.HandlerSpec
        API.Dashboard.AirBreaks.StationIds.New.Get.HandlerSpec
        API.Dashboard.MissingEpisodes.Get.HandlerSpec
+       API.Dashboard.EmailSends.Get.TemplatesSpec
        API.Dashboard.Shows.Get.HandlerSpec
        API.Dashboard.Shows.New.Post.HandlerSpec
        API.Dashboard.Shows.Slug.Delete.HandlerSpec
@@ -897,6 +903,7 @@ test-suite kpbj-web-test
        Effects.ContentSanitizationSpec
        Effects.Database.UnderwritersSpec
        Effects.DiffSpec
+       Effects.Email.SendSpec
        Effects.MarkdownSpec
        Effects.MimeTypeValidationSpec
        Effects.StagedUploadsSpec

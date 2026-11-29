@@ -48,6 +48,7 @@ module API.Links
     dashboardSitePagesLinks,
     dashboardStreamSettingsLinks,
     dashboardMissingEpisodesLink,
+    dashboardEmailSendsLink,
     dashboardAnalyticsLinks,
     dashboardInvitationsLinks,
     dashboardNewsletterSubscribersLinks,
@@ -194,6 +195,10 @@ dashboardStreamSettingsLinks = dashboardAdminLinks.streamSettings
 -- | Dashboard missing episodes link
 dashboardMissingEpisodesLink :: Link
 dashboardMissingEpisodesLink = dashboardAdminLinks.missingEpisodes
+
+-- | Dashboard email sends link. The arguments are the label, the status, the search text, and the page.
+dashboardEmailSendsLink :: Maybe Text -> Maybe Text -> Maybe Text -> Maybe Int64 -> Link
+dashboardEmailSendsLink = dashboardAdminLinks.emailSends
 
 -- | Dashboard analytics route links.
 dashboardAnalyticsLinks :: DashboardAnalyticsRoutes (AsLink Link)
