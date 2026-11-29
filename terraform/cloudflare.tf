@@ -378,3 +378,36 @@ resource "cloudflare_ruleset" "waf_custom" {
     },
   ]
 }
+
+# ──────────────────────────────────────────────────────────────
+# Turnstile — CAPTCHA on the registration form
+# ──────────────────────────────────────────────────────────────
+#
+# One widget for each environment, so that the two secret keys are
+# separate. A hostname covers its subdomains, so the prod widget
+# lists www.kpbj.fm and not kpbj.fm. With kpbj.fm, the prod site
+# key would also work on staging.kpbj.fm.
+#
+# The API token needs the account permission "Turnstile: Edit".
+#
+# After the apply, copy the keys into the web secrets. See
+# "Turnstile setup" in README.md.
+# ──────────────────────────────────────────────────────────────
+
+locals {
+  cloudflare_account_id = data.sops_file.secrets.data["cloudflare_account_id"]
+}
+
+resource "cloudflare_turnstile_widget" "register_prod" {
+  account_id = local.cloudflare_account_id
+  name       = "kpbj.fm registration form (prod)"
+  domains    = ["www.kpbj.fm"]
+  mode       = "managed"
+}
+
+resource "cloudflare_turnstile_widget" "register_staging" {
+  account_id = local.cloudflare_account_id
+  name       = "kpbj.fm registration form (staging)"
+  domains    = ["staging.kpbj.fm"]
+  mode       = "managed"
+}
