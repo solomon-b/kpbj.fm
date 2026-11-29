@@ -7,7 +7,8 @@ import Control.Monad (when)
 import Data.Foldable (for_)
 import Data.Int (Int64)
 import Data.List (nub, sort)
-import Data.List.NonEmpty (NonEmpty (..))
+import Data.List.NonEmpty (NonEmpty (..), nonEmpty)
+import Data.List.NonEmpty qualified as NonEmpty
 import Data.Set qualified as Set
 import Data.Text (Text)
 import Data.Time (Day, LocalTime (..), NominalDiffTime, TimeOfDay (..), UTCTime, addUTCTime, diffUTCTime, fromGregorian)
@@ -375,14 +376,36 @@ spec = describe "Domain.Timeline" $ do
     it "picks a member of the list for any seed" $ hedgehog $ do
       seed <- forAll (Gen.int Range.linearBounded)
       xs <- forAll (Gen.nonEmpty (Range.linear 1 20) (Gen.int (Range.linear 0 1000)))
-      assert (pickSeeded seed xs `elem` xs)
+      assert (pickSeeded seed id xs `elem` xs)
 
     it "picks the only element of a list of one" $ hedgehog $ do
       seed <- forAll (Gen.int Range.linearBounded)
-      pickSeeded seed ('a' :| []) === 'a'
+      pickSeeded seed fromEnum ('a' :| []) === 'a'
 
     it "reaches more than one element across seeds" $
-      length (nub [pickSeeded seed (1 :| [2 .. 8 :: Int]) | seed <- [0 .. 99]]) `shouldSatisfy` (> 1)
+      length (nub [pickSeeded seed id (1 :| [2 .. 8 :: Int]) | seed <- [0 .. 99]]) `shouldSatisfy` (> 1)
+
+    it "keeps the pick when an element that is not the winner leaves the list" $ hedgehog $ do
+      seed <- forAll (Gen.int Range.linearBounded)
+      xs <- forAll (Gen.nonEmpty (Range.linear 2 20) (Gen.int (Range.linear 0 1000)))
+      removed <- forAll (Gen.element xs)
+      let winner = pickSeeded seed id xs
+      when (removed /= winner) $
+        for_ (nonEmpty (NonEmpty.filter (/= removed) xs)) $ \rest ->
+          pickSeeded seed id rest === winner
+
+    it "picks the old winner or the new element when an element joins the list" $ hedgehog $ do
+      seed <- forAll (Gen.int Range.linearBounded)
+      xs <- forAll (Gen.nonEmpty (Range.linear 1 20) (Gen.int (Range.linear 0 1000)))
+      added <- forAll (Gen.int (Range.linear 0 1000))
+      assert (pickSeeded seed id (NonEmpty.cons added xs) `elem` [pickSeeded seed id xs, added])
+
+    it "gives the same pick for any order of the list" $ hedgehog $ do
+      seed <- forAll (Gen.int Range.linearBounded)
+      xs <- forAll (Gen.nonEmpty (Range.linear 1 20) (Gen.int (Range.linear 0 1000)))
+      shuffled <- forAll (Gen.shuffle (NonEmpty.toList xs))
+      for_ (nonEmpty shuffled) $ \ys ->
+        pickSeeded seed id ys === pickSeeded seed id xs
 
   describe "examples" $ do
     it "places a rerun as it places a new episode" $
