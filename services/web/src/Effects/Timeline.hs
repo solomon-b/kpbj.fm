@@ -229,7 +229,10 @@ toSlotInput candidates window =
     rerun =
       case nonEmpty earlierEpisodes of
         Nothing -> NoEpisode
-        Just episodes -> Rerun (toCandidate (pickSeeded (rerunSeed window.swTemplateId window.swAirDate) episodes))
+        Just episodes -> Rerun (toCandidate (pickSeeded (rerunSeed window.swTemplateId window.swAirDate) episodeKey episodes))
+
+    episodeKey :: Episodes.SlotEpisode -> Int
+    episodeKey episode = fromIntegral (Episodes.unId episode.seId)
 
     toCandidate :: Episodes.SlotEpisode -> EpisodeCandidate
     toCandidate episode =

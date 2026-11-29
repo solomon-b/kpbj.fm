@@ -48,12 +48,14 @@ where
 
 --------------------------------------------------------------------------------
 
+import Data.Bits (xor)
+import Data.Foldable (minimumBy)
 import Data.Int (Int64)
 import Data.List (find, unfoldr)
 import Data.List.NonEmpty (NonEmpty)
-import Data.List.NonEmpty qualified as NonEmpty
 import Data.Map.Strict qualified as Map
 import Data.Maybe (listToMaybe)
+import Data.Ord (comparing)
 import Data.Set qualified as Set
 import Data.Text (Text)
 import Data.Time (UTCTime, addUTCTime, diffUTCTime)
@@ -62,7 +64,7 @@ import Domain.BreakPlanner (breakSeconds)
 import Domain.Types.Slug (Slug)
 import Effects.Database.Tables.EphemeralUploads qualified as EphemeralUploads
 import Effects.Database.Tables.Episodes qualified as Episodes
-import System.Random (StdGen, mkStdGen, uniformR)
+import System.Random (StdGen, mkStdGen, uniform, uniformR)
 
 --------------------------------------------------------------------------------
 -- The filler
@@ -250,12 +252,33 @@ buildSegment input breakTracksAt start end =
         Nothing -> []
         Just tracks -> fillBreak breakStart breakLength tracks
 
--- | Pick one element of a list. The same seed and the same list always give
--- the same element.
+-- | Pick one element of a list. The same seed and the same elements always
+-- give the same element, in any order of the list.
 --
--- The pick uses a 'StdGen' from 'mkStdGen', as 'fillEphemeral' does.
-pickSeeded :: Int -> NonEmpty a -> a
-pickSeeded seed xs = xs NonEmpty.!! fst (uniformR (0, length xs - 1) (mkStdGen seed))
+-- This is rendezvous hashing. Each element gets a score from the seed and its
+-- key, and the element with the lowest score wins. So the pick changes only
+-- when the winner leaves the list, or when a new element gets a lower score.
+-- Elements with equal scores are ordered by their keys.
+--
+-- https://en.wikipedia.org/wiki/Rendezvous_hashing
+--
+-- The score uses a 'StdGen' from 'mkStdGen', as 'fillEphemeral' does.
+pickSeeded ::
+  -- | Seed
+  Int ->
+  -- | Key of an element. Different elements must have different keys.
+  (a -> Int) ->
+  NonEmpty a ->
+  a
+pickSeeded seed key = minimumBy (comparing (\x -> (score (key x), key x)))
+  where
+    -- A sum of the seed and the key would give equal scores to (5, 10) and
+    -- (6, 9). The salt removes that relation between adjacent seeds.
+    salt :: Int
+    salt = fst (uniform (mkStdGen seed))
+
+    score :: Int -> Int
+    score k = fst (uniform (mkStdGen (salt `xor` k)))
 
 -- | Remove the cue out of a filler item at the end of a segment.
 --
