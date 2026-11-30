@@ -55,6 +55,7 @@ library
     , Component.SourceTypeBadge
     , Component.Table
     , Component.Tailwind
+    , Component.TopBar
     , Design
     , Design.FormStyles
     , Design.StyleBuilder
@@ -84,6 +85,7 @@ test-suite kpbj-ui-test
     Component.ModalSpec
     Component.SourceTypeBadgeSpec
     Component.TailwindSpec
+    Component.TopBarSpec
     Design.ThemeSpec
     Lucid.Form.Builder.RenderSpec
     Test.Classes
