@@ -1,5 +1,4 @@
 {-# LANGUAGE OverloadedRecordDot #-}
-{-# LANGUAGE QuasiQuotes #-}
 
 module API.Dashboard.Shows.Slug.Get.Templates.ShowHeader
   ( renderShowHeader,
@@ -8,17 +7,14 @@ where
 
 --------------------------------------------------------------------------------
 
-import API.Links (showsLinks)
-import API.Types
+import Component.Badge qualified as Badge
+import Component.Card qualified as Card
 import Control.Monad (forM_, unless)
 import Data.List (sortOn)
-import Data.String.Interpolate (i)
 import Data.Text (Text)
 import Data.Text qualified as Text
 import Design (base, class_, desktop)
-import Design.Theme qualified as Theme
 import Design.Tokens qualified as Tokens
-import Domain.Types.Filter (Filter (..))
 import Domain.Types.Recurrence (formatRecurrence, recurrenceFromRow)
 import Domain.Types.StorageBackend (StorageBackend, buildMediaUrl)
 import Effects.Database.Tables.ShowHost qualified as ShowHost
@@ -27,33 +23,31 @@ import Effects.Database.Tables.ShowTags qualified as ShowTags
 import Effects.Database.Tables.Shows qualified as Shows
 import Effects.Markdown (renderContent)
 import Lucid qualified
-import Lucid.HTMX
 import OrphanInstances.TimeOfDay (formatScheduleDual)
 import Rel8 (Result)
-import Servant.Links qualified as Links
 
 --------------------------------------------------------------------------------
 
 -- | Render show header with info
 renderShowHeader :: StorageBackend -> Shows.Model -> [ShowHost.ShowHostWithUser] -> [ShowSchedule.ScheduleTemplate Result] -> [ShowTags.Model] -> Lucid.Html ()
 renderShowHeader backend showModel hosts schedules tags = do
-  Lucid.section_ [class_ $ base [Tokens.bgMain, "rounded", Tokens.p8, Tokens.mb8, Tokens.fullWidth]] $ do
-    Lucid.div_ [class_ $ do { base ["grid", "grid-cols-1", Tokens.gap8]; desktop ["grid-cols-4"] }] $ do
+  Card.section Card.Detail [Tokens.mb6] $ do
+    Lucid.div_ [class_ $ do { base ["grid", "grid-cols-1", Tokens.gap6]; desktop ["grid-cols-4"] }] $ do
       -- Show Logo
       Lucid.div_ [class_ $ desktop ["col-span-1"]] $ do
-        Lucid.div_ [class_ $ base [Tokens.fullWidth, "aspect-square", Tokens.bgAlt, Tokens.border2, Theme.borderDefault, "flex", "items-center", "justify-center", Tokens.textLg]] $ do
+        Lucid.div_ [class_ $ base [Tokens.fullWidth, "aspect-square", Tokens.bgAlt, Tokens.border2, Tokens.borderMuted, "flex", "items-center", "justify-center", Tokens.textSm, Tokens.fgMuted]] $ do
           case showModel.logoUrl of
             Just logoPath -> do
               let logoAlt = showModel.title <> " logo"
               Lucid.img_ [Lucid.src_ (buildMediaUrl backend logoPath), Lucid.alt_ logoAlt, class_ $ base [Tokens.fullWidth, "h-full", "object-cover"]]
-            Nothing -> "[SHOW IMAGE]"
+            Nothing -> "No logo"
 
       -- Show Info
       Lucid.div_ [class_ $ desktop ["col-span-3"]] $ do
         Lucid.div_ [Lucid.class_ Tokens.mb4] $ do
-          Lucid.h1_ [class_ $ base [Tokens.text3xl, Tokens.fontBold, Tokens.mb2]] $ Lucid.toHtml (Text.toUpper showModel.title)
+          Lucid.h2_ [class_ $ base [Tokens.text2xl, Tokens.fontBold, Tokens.mb2]] $ Lucid.toHtml showModel.title
 
-          Lucid.div_ [class_ $ base [Tokens.textLg, Tokens.fgMuted, Tokens.mb4]] $ do
+          Lucid.div_ [class_ $ base [Tokens.textSm, Tokens.fgMuted, Tokens.mb4]] $ do
             -- Show host information
             Lucid.span_ [Lucid.class_ Tokens.fontBold] "Host: "
             case hosts of
@@ -75,28 +69,17 @@ renderShowHeader backend showModel hosts schedules tags = do
 
         -- Show Description (only if present)
         forM_ showModel.description $ \description ->
-          Lucid.div_ [Lucid.class_ Tokens.mb6] $ do
-            Lucid.h2_ [class_ $ base [Tokens.textXl, Tokens.fontBold, "mb-3", "uppercase", "border-b", Tokens.borderDefault, Tokens.pb2]] "About The Show"
+          Lucid.div_ [Lucid.class_ Tokens.mb4] $ do
+            Lucid.h3_ [class_ $ base [Tokens.textLg, Tokens.fontBold, "mb-3"]] "About The Show"
             renderContent description
 
-        -- Tags
-        unless (null tags) $ do
-          Lucid.div_ [class_ $ base ["flex", "flex-wrap", Tokens.gap2]] $ do
-            forM_ tags $ \tag -> do
-              let tagUrl = showsGetByTagUrl (ShowTags.stId tag)
-              Lucid.a_
-                [ Lucid.href_ [i|/#{tagUrl}|],
-                  hxGet_ [i|/#{tagUrl}|],
-                  hxTarget_ "#main-content",
-                  hxPushUrl_ "true",
-                  hxSwap_ "innerHTML",
-                  class_ $ base [Tokens.px3, "py-1", Tokens.textSm, "border", Theme.borderMuted, Tokens.bgAlt, Tokens.hoverBg, "transition-colors"]
-                ]
-                $ Lucid.toHtml (ShowTags.stName tag)
+        -- Tags. A tag is a badge and not a link, because the list of shows
+        -- for a tag is a public page.
+        unless (null tags) $
+          Lucid.div_ [class_ $ base ["flex", "flex-wrap", Tokens.gap2]] $
+            forM_ tags $ \tag ->
+              Badge.badge Badge.Compact Badge.Neutral (Lucid.toHtml (ShowTags.stName tag))
   where
     renderSchedule :: ShowSchedule.ScheduleTemplate Result -> Text
     renderSchedule ShowSchedule.ScheduleTemplate {stDayOfWeek = dow, stWeeksOfMonth = weeks, stStartTime = st, stEndTime = et, stReplayStartTime = mReplay} =
       formatRecurrence (recurrenceFromRow dow weeks) <> " " <> formatScheduleDual st et mReplay
-
-    showsGetByTagUrl :: ShowTags.Id -> Links.URI
-    showsGetByTagUrl tagId = Links.linkURI $ showsLinks.list Nothing (Just (Filter (Just tagId))) Nothing Nothing Nothing

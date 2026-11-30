@@ -71,6 +71,7 @@ import API.Dashboard.Shows.Slug.Edit.Post.ScheduleDiffSpec qualified as Schedule
 import API.Dashboard.Shows.Slug.Episode.New.Get.TemplatesSpec qualified as EpisodeNewTemplates
 import API.Dashboard.Shows.Slug.Episode.New.Post.HandlerSpec qualified as DashboardShowsEpisodeNewPostHandler
 import API.Dashboard.Shows.Slug.Get.HandlerSpec qualified as DashboardShowsSlugGetHandler
+import API.Dashboard.Shows.Slug.Get.TemplatesSpec qualified as ShowDetailTemplates
 import API.Dashboard.Shows.Slug.Promos.Id.Delete.HandlerSpec qualified as DashboardShowPromosDeleteHandler
 import API.Dashboard.Shows.Slug.Promos.New.Post.HandlerSpec qualified as DashboardShowPromosNewPostHandler
 import API.Dashboard.SitePages.Get.HandlerSpec qualified as DashboardSitePagesGetHandler
@@ -194,6 +195,7 @@ main = do
     EpisodeNewTemplates.spec
     ShowBlogDetailTemplates.spec
     StationBlogDetailTemplates.spec
+    ShowDetailTemplates.spec
     IcecastStatus.spec
     BaseUrl.spec
     ClientIp.spec

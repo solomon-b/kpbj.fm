@@ -47,7 +47,7 @@ template backend showModel episodes hosts schedules blogPosts tags currentPage =
     ]
     $ do
       -- Content Tabs Navigation
-      Lucid.nav_ [class_ $ base ["flex", Tokens.gap2, Tokens.mb8]] $ do
+      Lucid.nav_ [class_ $ base ["flex", Tokens.gap2, Tokens.mb6]] $ do
         tabButton "episodes" "EPISODES"
         tabButton "blog" "BLOG"
 
@@ -78,10 +78,9 @@ episodesPerPage = 10
 renderEpisodesContent :: StorageBackend -> Shows.Model -> [Episodes.Model] -> Int -> Lucid.Html ()
 renderEpisodesContent backend showModel episodes currentPage = do
   if null episodes
-    then do
-      Lucid.div_ [class_ $ base [Tokens.bgMain, "rounded", Tokens.p8, "text-center"]] $ do
-        Lucid.h2_ [class_ $ base [Tokens.textXl, Tokens.fontBold, Tokens.mb4]] "No Episodes Yet"
-        Lucid.p_ [class_ $ base [Tokens.fgMuted, Tokens.mb6]] "This show hasn't published any episodes yet. Check back soon!"
+    then Card.card Card.EmptyState [] $ do
+      Lucid.p_ [class_ $ base [Tokens.textXl, Tokens.fgMuted]] "No episodes yet."
+      Lucid.p_ [class_ $ base [Tokens.fgMuted, "mt-2"]] "This show has no episodes."
     else do
       -- Featured/Latest Episode with tracks (only on page 1)
       case episodes of
@@ -92,12 +91,12 @@ renderEpisodesContent backend showModel episodes currentPage = do
               renderLatestEpisode backend showModel latestEpisode []
               unless (null otherEpisodes) $ do
                 Card.card Card.Detail [] $ do
-                  Lucid.h3_ [class_ $ base [Tokens.textLg, Tokens.fontBold, Tokens.mb4, "uppercase", "border-b", Tokens.borderDefault, Tokens.pb2]] "Previous Episodes"
+                  Lucid.h3_ [class_ $ base [Tokens.textLg, Tokens.fontBold, "mb-3"]] "Previous Episodes"
                   mapM_ (renderEpisodeCard backend showModel) otherEpisodes
             else do
               -- On subsequent pages, show all episodes as cards
               Card.card Card.Detail [] $ do
-                Lucid.h3_ [class_ $ base [Tokens.textLg, Tokens.fontBold, Tokens.mb4, "uppercase", "border-b", Tokens.borderDefault, Tokens.pb2]] "Episodes"
+                Lucid.h3_ [class_ $ base [Tokens.textLg, Tokens.fontBold, "mb-3"]] "Episodes"
                 mapM_ (renderEpisodeCard backend showModel) episodes
 
           -- Pagination controls
@@ -137,10 +136,9 @@ renderPagination showModel currentPage episodeCount = do
 renderBlogContent :: StorageBackend -> Shows.Model -> [ShowBlogPosts.Model] -> Lucid.Html ()
 renderBlogContent backend showModel blogPosts = do
   if null blogPosts
-    then do
-      Lucid.div_ [class_ $ base [Tokens.bgMain, "rounded", Tokens.p8, "text-center"]] $ do
-        Lucid.h2_ [class_ $ base [Tokens.textXl, Tokens.fontBold, Tokens.mb4]] "No Blog Posts Yet"
-        Lucid.p_ [class_ $ base [Tokens.fgMuted, Tokens.mb6]] "This show hasn't published any blog posts yet. Check back soon!"
+    then Card.card Card.EmptyState [] $ do
+      Lucid.p_ [class_ $ base [Tokens.textXl, Tokens.fgMuted]] "No blog posts yet."
+      Lucid.p_ [class_ $ base [Tokens.fgMuted, "mt-2"]] "This show has no blog posts."
     else do
       Lucid.div_ [class_ $ do { base ["grid", "grid-cols-1", Tokens.gap6]; tablet ["grid-cols-2"]; desktop ["grid-cols-3"] }] $ do
         mapM_ (renderShowBlogPostCard backend showModel) blogPosts
