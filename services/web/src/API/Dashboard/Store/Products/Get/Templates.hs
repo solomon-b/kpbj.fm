@@ -12,6 +12,7 @@ import Component.Badge qualified as Badge
 import Component.Button ((&))
 import Component.Button qualified as Button
 import Component.Card qualified as Card
+import Component.Input qualified as Input
 import Component.Table
   ( ColumnAlign (..),
     ColumnHeader (..),
@@ -31,6 +32,7 @@ import Domain.Types.Cents qualified as Cents
 import Effects.Database.Tables.Products qualified as Products
 import Lucid qualified
 import Lucid.Alpine (xData_, xOnClick_, xOn_, xShow_)
+import Lucid.Base qualified as LucidBase
 import Lucid.HTMX (hxInclude_, hxOnAfterRequest_, hxPost_, hxSwap_, hxTarget_)
 
 --------------------------------------------------------------------------------
@@ -114,39 +116,39 @@ renderInlineCreateRow =
     $ do
       -- Name
       Lucid.td_ [class_ $ base [Tokens.p2]] $
-        Lucid.input_
+        Input.input
           [ Lucid.type_ "text",
             Lucid.name_ "name",
             Lucid.placeholder_ "Product name",
             Lucid.required_ "true",
-            class_ $ base [Tokens.bgMain, Tokens.fgPrimary, Tokens.border2, Tokens.p2, Tokens.textSm, "w-full"]
+            LucidBase.makeAttributes "aria-label" "Product name"
           ]
       -- Category
       Lucid.td_ [class_ $ base [Tokens.p2]] $
-        Lucid.input_
+        Input.input
           [ Lucid.type_ "text",
             Lucid.name_ "category",
             Lucid.placeholder_ "Category",
-            class_ $ base [Tokens.bgMain, Tokens.fgPrimary, Tokens.border2, Tokens.p2, Tokens.textSm, "w-full"]
+            LucidBase.makeAttributes "aria-label" "Category"
           ]
       -- Price
       Lucid.td_ [class_ $ base [Tokens.p2]] $
-        Lucid.input_
+        Input.input
           [ Lucid.type_ "number",
             Lucid.name_ "base_price_dollars",
             Lucid.step_ "0.01",
             Lucid.min_ "0",
             Lucid.placeholder_ "0.00",
-            class_ $ base [Tokens.bgMain, Tokens.fgPrimary, Tokens.border2, Tokens.p2, Tokens.textSm, "w-full"]
+            LucidBase.makeAttributes "aria-label" "Price in dollars"
           ]
       -- Inventory
       Lucid.td_ [class_ $ base [Tokens.p2]] $
-        Lucid.input_
+        Input.input
           [ Lucid.type_ "number",
             Lucid.name_ "inventory_count",
             Lucid.value_ "0",
             Lucid.min_ "0",
-            class_ $ base [Tokens.bgMain, Tokens.fgPrimary, Tokens.border2, Tokens.p2, Tokens.textSm, "w-full"]
+            LucidBase.makeAttributes "aria-label" "Inventory count"
           ]
       -- Actions (in the Status column position)
       Lucid.td_ [class_ $ base [Tokens.p2]] $
@@ -171,6 +173,9 @@ renderInlineCreateRow =
             "\xd7"
 
 -- | Empty row shown when no products exist.
+--
+-- It is a row of the table and not an empty state card, because the inline
+-- create row needs the table: a new product goes into the table body.
 renderEmptyRow :: Lucid.Html ()
 renderEmptyRow =
   Lucid.tr_ [xShow_ "!showCreate"]
@@ -180,7 +185,7 @@ renderEmptyRow =
       ]
     $ do
       Lucid.p_ [class_ $ base [Tokens.textXl]] "No products yet."
-      Lucid.p_ [class_ $ base ["mt-2"]] "Click + NEW above to create your first product."
+      Lucid.p_ [class_ $ base ["mt-2"]] "Click New Product above to create your first product."
 
 renderStatusBadge :: Bool -> Lucid.Html ()
 renderStatusBadge isActive

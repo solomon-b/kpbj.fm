@@ -10,10 +10,13 @@ where
 
 import API.Links (dashboardStoreProductsLinks, rootLink)
 import API.Types (DashboardStoreProductsRoutes (..))
+import Component.Badge qualified as Badge
 import Component.Button ((&))
 import Component.Button qualified as Button
 import Component.Card qualified as Card
 import Component.Form.Hints (markdownHint)
+import Component.Input qualified as Input
+import Component.Table (ColumnAlign (..), ColumnHeader (..), TableConfig (..), renderTableWithBodyId)
 import Data.Int (Int64)
 import Data.Scientific (FPFormat (..), formatScientific)
 import Data.String.Interpolate (i)
@@ -321,20 +324,21 @@ renderOptionsArea =
 -- | Render a single option row with name input, value tags, and add value input.
 renderOptionRow :: Lucid.Html ()
 renderOptionRow =
-  Lucid.div_ [class_ $ base [Tokens.border2, Tokens.p4]] $ do
+  Card.card Card.Inset [] $ do
     -- Option name + remove button
-    Lucid.div_ [class_ $ base ["flex", "items-center", "justify-between", Tokens.mb2]] $ do
-      Lucid.input_
-        [ Lucid.type_ "text",
-          Lucid.placeholder_ "Option name (e.g. Size, Color)",
-          xModel_ "opt.name",
-          class_ $ base ["flex-1", Tokens.bgMain, Tokens.fgPrimary, Tokens.border2, Tokens.p2, Tokens.textSm, Tokens.fontBold]
-        ]
+    Lucid.div_ [class_ $ base ["flex", "items-center", "justify-between", Tokens.gap2, Tokens.mb2]] $ do
+      Lucid.div_ [class_ $ base ["flex-1"]] $
+        Input.input
+          [ Lucid.type_ "text",
+            Lucid.placeholder_ "Option name (e.g. Size, Color)",
+            makeAttributes "aria-label" "Option name",
+            xModel_ "opt.name"
+          ]
       Button.render
         ( Button.defaults
             & Button.danger
             & Button.small
-            & Button.with [xOnClick_ "removeOption(optIdx)", class_ $ base ["ml-2"]]
+            & Button.with [xOnClick_ "removeOption(optIdx)"]
         )
         "REMOVE"
 
@@ -343,26 +347,27 @@ renderOptionRow =
       $ Lucid.template_
         [xFor_ "(val, valIdx) in opt.values", xKey_ "valIdx"]
       $ Lucid.span_
-        [class_ $ base ["inline-flex", "items-center", "gap-1", Tokens.border2, "px-2", "py-1", Tokens.textSm]]
+        [class_ $ base (Badge.classes Badge.Regular Badge.Plain <> ["inline-flex", "items-center", Tokens.gap2])]
       $ do
         Lucid.span_ [xText_ "val"] mempty
         Button.render
           ( Button.defaults
               & Button.danger
               & Button.small
-              & Button.with [xOnClick_ "removeValue(optIdx, valIdx)", class_ $ base ["ml-1"]]
+              & Button.with [xOnClick_ "removeValue(optIdx, valIdx)"]
           )
           "\xd7"
 
     -- Add value input
-    Lucid.div_ [class_ $ base ["flex", "gap-2", "items-end"]] $ do
-      Lucid.input_
-        [ Lucid.type_ "text",
-          Lucid.placeholder_ "Add value...",
-          xModel_ "newValueInputs[optIdx]",
-          xOn_ "keydown.enter.prevent" "addValue(optIdx, newValueInputs[optIdx] || '')",
-          class_ $ base [Tokens.bgMain, Tokens.fgPrimary, Tokens.border2, Tokens.p2, Tokens.textSm, "flex-1"]
-        ]
+    Lucid.div_ [class_ $ base ["flex", "gap-2", "items-center"]] $ do
+      Lucid.div_ [class_ $ base ["flex-1"]] $
+        Input.input
+          [ Lucid.type_ "text",
+            Lucid.placeholder_ "Add value...",
+            makeAttributes "aria-label" "New value",
+            xModel_ "newValueInputs[optIdx]",
+            xOn_ "keydown.enter.prevent" "addValue(optIdx, newValueInputs[optIdx] || '')"
+          ]
       Button.render
         (Button.defaults & Button.with [xOnClick_ "addValue(optIdx, newValueInputs[optIdx] || '')"])
         "ADD VALUE"
@@ -378,68 +383,77 @@ renderVariantsTable :: Lucid.Html ()
 renderVariantsTable =
   Lucid.div_ [xShow_ "variants.length > 0"] $ do
     Lucid.h3_ [class_ $ base [Tokens.textSm, Tokens.fontBold, Tokens.fgMuted, Tokens.mb2]] "GENERATED VARIANTS"
-    Lucid.table_ [class_ $ base ["w-full", Tokens.textSm, Tokens.border2]] $ do
-      Lucid.thead_ $
-        Lucid.tr_ [class_ $ base [Tokens.bgAlt]] $ do
-          Lucid.th_ [class_ $ base [Tokens.p2, "text-left", Tokens.fontBold]] "Variant"
-          Lucid.th_ [class_ $ base [Tokens.p2, "text-left", Tokens.fontBold]] "Price ($)"
-          Lucid.th_ [class_ $ base [Tokens.p2, "text-left", Tokens.fontBold]] "Inventory"
-          Lucid.th_ [class_ $ base [Tokens.p2, "text-left", Tokens.fontBold]] "SKU"
-          Lucid.th_ [class_ $ base [Tokens.p2, "text-left", Tokens.fontBold]] "Weight (oz)"
-          Lucid.th_ [class_ $ base [Tokens.p2, "text-left", Tokens.fontBold]] ""
-      Lucid.tbody_ $
-        Lucid.template_
-          [xFor_ "(variant, vIdx) in variants", xKey_ "vIdx"]
-          renderVariantRow
+    -- Alpine renders one row for each variant inside the body of the table.
+    renderTableWithBodyId
+      "product-variants-table-body"
+      TableConfig
+        { headers =
+            [ ColumnHeader "Variant" AlignLeft,
+              ColumnHeader "Price ($)" AlignLeft,
+              ColumnHeader "Inventory" AlignLeft,
+              ColumnHeader "SKU" AlignLeft,
+              ColumnHeader "Weight (oz)" AlignLeft,
+              ColumnHeader "" AlignLeft
+            ],
+          wrapperClass = "overflow-x-auto",
+          tableClass = "w-full"
+        }
+      $ Lucid.template_
+        [xFor_ "(variant, vIdx) in variants", xKey_ "vIdx"]
+        renderVariantRow
 
 -- | Render a single variant row in the table.
 renderVariantRow :: Lucid.Html ()
 renderVariantRow =
-  Lucid.tr_ [class_ $ base [Tokens.border2]] $ do
+  Lucid.tr_ [class_ $ base ["border-b", Tokens.borderMuted]] $ do
     -- Variant label (computed from option_values)
-    Lucid.td_ [class_ $ base [Tokens.p2, Tokens.fontBold]] $
+    Lucid.td_ [class_ $ base [Tokens.p2, Tokens.textSm, Tokens.fontBold]] $
       Lucid.span_ [xText_ "variant.option_values.join(' / ')"] mempty
 
     -- Price ($) input
     Lucid.td_ [class_ $ base [Tokens.p2]] $
-      Lucid.input_
-        [ Lucid.type_ "number",
-          makeAttributes "step" "0.01",
-          makeAttributes "min" "0",
-          Lucid.placeholder_ "Base price",
-          xBindValue_ "formatPrice(variant.price_cents)",
-          xOnChange_ "variant.price_cents = parsePriceCents($event.target.value)",
-          class_ $ base ["w-24", Tokens.bgMain, Tokens.fgPrimary, Tokens.border2, "p-1", Tokens.textSm]
-        ]
+      Lucid.div_ [class_ $ base ["w-28"]] $
+        Input.input
+          [ Lucid.type_ "number",
+            makeAttributes "step" "0.01",
+            makeAttributes "min" "0",
+            makeAttributes "aria-label" "Price in dollars",
+            Lucid.placeholder_ "Base price",
+            xBindValue_ "formatPrice(variant.price_cents)",
+            xOnChange_ "variant.price_cents = parsePriceCents($event.target.value)"
+          ]
 
     -- Inventory input
     Lucid.td_ [class_ $ base [Tokens.p2]] $
-      Lucid.input_
-        [ Lucid.type_ "number",
-          makeAttributes "min" "0",
-          xModel_ "variant.inventory_count",
-          class_ $ base ["w-20", Tokens.bgMain, Tokens.fgPrimary, Tokens.border2, "p-1", Tokens.textSm]
-        ]
+      Lucid.div_ [class_ $ base ["w-24"]] $
+        Input.input
+          [ Lucid.type_ "number",
+            makeAttributes "min" "0",
+            makeAttributes "aria-label" "Inventory count",
+            xModel_ "variant.inventory_count"
+          ]
 
     -- SKU input
     Lucid.td_ [class_ $ base [Tokens.p2]] $
-      Lucid.input_
-        [ Lucid.type_ "text",
-          Lucid.placeholder_ "SKU",
-          xModel_ "variant.sku",
-          class_ $ base ["w-24", Tokens.bgMain, Tokens.fgPrimary, Tokens.border2, "p-1", Tokens.textSm]
-        ]
+      Lucid.div_ [class_ $ base ["w-28"]] $
+        Input.input
+          [ Lucid.type_ "text",
+            Lucid.placeholder_ "SKU",
+            makeAttributes "aria-label" "SKU",
+            xModel_ "variant.sku"
+          ]
 
     -- Weight (oz) input
     Lucid.td_ [class_ $ base [Tokens.p2]] $
-      Lucid.input_
-        [ Lucid.type_ "number",
-          makeAttributes "min" "0",
-          Lucid.placeholder_ "Base",
-          xBindValue_ "variant.weight_oz === null ? '' : variant.weight_oz",
-          xOnChange_ "variant.weight_oz = $event.target.value === '' ? null : parseInt($event.target.value, 10)",
-          class_ $ base ["w-20", Tokens.bgMain, Tokens.fgPrimary, Tokens.border2, "p-1", Tokens.textSm]
-        ]
+      Lucid.div_ [class_ $ base ["w-24"]] $
+        Input.input
+          [ Lucid.type_ "number",
+            makeAttributes "min" "0",
+            makeAttributes "aria-label" "Weight in ounces",
+            Lucid.placeholder_ "Base",
+            xBindValue_ "variant.weight_oz === null ? '' : variant.weight_oz",
+            xOnChange_ "variant.weight_oz = $event.target.value === '' ? null : parseInt($event.target.value, 10)"
+          ]
 
     -- Delete button
     Lucid.td_ [class_ $ base [Tokens.p2]] $
