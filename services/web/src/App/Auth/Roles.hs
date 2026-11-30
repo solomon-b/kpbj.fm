@@ -21,7 +21,7 @@
 --
 -- @
 -- type Route =
---   "dashboard" :> "stream-settings" :> "stop"
+--   "dashboard" :> "stream-status" :> "stop"
 --     :> RequireRole "cookie-auth" 'Admin
 --     :> Servant.Post '[HTML] (Lucid.Html ())
 -- @

@@ -255,7 +255,7 @@ Enforcement: the role of a route is in its type, with `servant-auth-roles`. The 
 
 ```haskell
 type Route =
-  "dashboard" :> "stream-settings"
+  "dashboard" :> "stream-status"
     :> RequireRole "cookie-auth" 'Admin
     :> ReadFlash
     :> Servant.Header "HX-Request" HxRequest

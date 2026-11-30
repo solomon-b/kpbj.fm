@@ -500,17 +500,17 @@ library
     API.Dashboard.SitePages.Slug.Revisions.Id.Get.Templates.Page
     API.Dashboard.SitePages.Slug.Revisions.Id.Restore.Post.Handler
     API.Dashboard.SitePages.Slug.Revisions.Id.Restore.Post.Route
-    API.Dashboard.StreamSettings.Get.Handler
-    API.Dashboard.StreamSettings.Get.Route
-    API.Dashboard.StreamSettings.Get.Templates.Form
-    API.Dashboard.StreamSettings.Restart.Icecast.Post.Handler
-    API.Dashboard.StreamSettings.Restart.Icecast.Post.Route
-    API.Dashboard.StreamSettings.Restart.Liquidsoap.Post.Handler
-    API.Dashboard.StreamSettings.Restart.Liquidsoap.Post.Route
-    API.Dashboard.StreamSettings.StartStream.Post.Handler
-    API.Dashboard.StreamSettings.StartStream.Post.Route
-    API.Dashboard.StreamSettings.StopStream.Post.Handler
-    API.Dashboard.StreamSettings.StopStream.Post.Route
+    API.Dashboard.StreamStatus.Get.Handler
+    API.Dashboard.StreamStatus.Get.Route
+    API.Dashboard.StreamStatus.Get.Templates.Form
+    API.Dashboard.StreamStatus.Restart.Icecast.Post.Handler
+    API.Dashboard.StreamStatus.Restart.Icecast.Post.Route
+    API.Dashboard.StreamStatus.Restart.Liquidsoap.Post.Handler
+    API.Dashboard.StreamStatus.Restart.Liquidsoap.Post.Route
+    API.Dashboard.StreamStatus.StartStream.Post.Handler
+    API.Dashboard.StreamStatus.StartStream.Post.Route
+    API.Dashboard.StreamStatus.StopStream.Post.Handler
+    API.Dashboard.StreamStatus.StopStream.Post.Route
     API.Shows.Slug.Episode.Get.Handler
     API.Shows.Slug.Episode.Get.Route
     API.Shows.Slug.Episode.Get.Templates.Page

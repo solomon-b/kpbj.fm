@@ -34,7 +34,7 @@ module API.Types
     DashboardUnderwritingRoutes (..),
     DashboardUnderwritersRoutes (..),
     DashboardSitePagesRoutes (..),
-    DashboardStreamSettingsRoutes (..),
+    DashboardStreamStatusRoutes (..),
     DashboardAnalyticsRoutes (..),
     DashboardStoreRoutes (..),
     DashboardStoreProductsRoutes (..),
@@ -176,11 +176,11 @@ import API.Dashboard.Store.Products.Id.Edit.Post.Route qualified as Dashboard.St
 import API.Dashboard.Store.Products.Id.Get.Route qualified as Dashboard.Store.Products.Id.Get
 import API.Dashboard.Store.Settings.Get.Route qualified as Dashboard.Store.Settings.Get
 import API.Dashboard.Store.Settings.Post.Route qualified as Dashboard.Store.Settings.Post
-import API.Dashboard.StreamSettings.Get.Route qualified as Dashboard.StreamSettings.Get
-import API.Dashboard.StreamSettings.Restart.Icecast.Post.Route qualified as Dashboard.StreamSettings.Restart.Icecast.Post
-import API.Dashboard.StreamSettings.Restart.Liquidsoap.Post.Route qualified as Dashboard.StreamSettings.Restart.Liquidsoap.Post
-import API.Dashboard.StreamSettings.StartStream.Post.Route qualified as Dashboard.StreamSettings.StartStream.Post
-import API.Dashboard.StreamSettings.StopStream.Post.Route qualified as Dashboard.StreamSettings.StopStream.Post
+import API.Dashboard.StreamStatus.Get.Route qualified as Dashboard.StreamStatus.Get
+import API.Dashboard.StreamStatus.Restart.Icecast.Post.Route qualified as Dashboard.StreamStatus.Restart.Icecast.Post
+import API.Dashboard.StreamStatus.Restart.Liquidsoap.Post.Route qualified as Dashboard.StreamStatus.Restart.Liquidsoap.Post
+import API.Dashboard.StreamStatus.StartStream.Post.Route qualified as Dashboard.StreamStatus.StartStream.Post
+import API.Dashboard.StreamStatus.StopStream.Post.Route qualified as Dashboard.StreamStatus.StopStream.Post
 import API.Dashboard.Users.Delete.Route qualified as Dashboard.Users.Delete
 import API.Dashboard.Users.Detail.Get.Route qualified as Dashboard.Users.Detail.Get
 import API.Dashboard.Users.Edit.Get.Route qualified as Dashboard.Users.Edit.Get
@@ -493,8 +493,8 @@ data DashboardAdminRoutes mode = DashboardAdminRoutes
     users :: mode :- NamedRoutes DashboardUsersRoutes,
     -- | @/dashboard/site-pages/...@ - Site pages management routes
     sitePages :: mode :- NamedRoutes DashboardSitePagesRoutes,
-    -- | @/dashboard/stream-settings/...@ - Stream settings routes
-    streamSettings :: mode :- NamedRoutes DashboardStreamSettingsRoutes,
+    -- | @/dashboard/stream-status/...@ - Stream status routes
+    streamStatus :: mode :- NamedRoutes DashboardStreamStatusRoutes,
     -- | @GET /dashboard/missing-episodes@ - Slots with no episode, and the hosts who miss slots
     missingEpisodes :: mode :- Dashboard.MissingEpisodes.Get.Route,
     -- | @GET /dashboard/email-sends@ - The emails that the app sent, with the result of each send
@@ -786,21 +786,21 @@ data DashboardSitePagesRoutes mode = DashboardSitePagesRoutes
   }
   deriving stock (Generic)
 
--- | Dashboard stream settings management routes under @/dashboard/stream-settings@.
+-- | Dashboard stream status and stream control routes under @/dashboard/stream-status@.
 --
 -- Shows stream status, playback history, and container restart controls.
 -- Stream URLs are configured via environment variables (STREAM_URL, METADATA_URL).
-data DashboardStreamSettingsRoutes mode = DashboardStreamSettingsRoutes
-  { -- | @GET /dashboard/stream-settings@ - Stream settings page
-    get :: mode :- Dashboard.StreamSettings.Get.Route,
-    -- | @POST /dashboard/stream-settings/restart/icecast@ - Restart Icecast container
-    restartIcecastPost :: mode :- Dashboard.StreamSettings.Restart.Icecast.Post.Route,
-    -- | @POST /dashboard/stream-settings/restart/liquidsoap@ - Restart Liquidsoap container
-    restartLiquidsoapPost :: mode :- Dashboard.StreamSettings.Restart.Liquidsoap.Post.Route,
-    -- | @POST /dashboard/stream-settings/stop-stream@ - Stop entire stream (Liquidsoap then Icecast)
-    stopStreamPost :: mode :- Dashboard.StreamSettings.StopStream.Post.Route,
-    -- | @POST /dashboard/stream-settings/start-stream@ - Start entire stream (Icecast then Liquidsoap)
-    startStreamPost :: mode :- Dashboard.StreamSettings.StartStream.Post.Route
+data DashboardStreamStatusRoutes mode = DashboardStreamStatusRoutes
+  { -- | @GET /dashboard/stream-status@ - Stream status page
+    get :: mode :- Dashboard.StreamStatus.Get.Route,
+    -- | @POST /dashboard/stream-status/restart/icecast@ - Restart Icecast container
+    restartIcecastPost :: mode :- Dashboard.StreamStatus.Restart.Icecast.Post.Route,
+    -- | @POST /dashboard/stream-status/restart/liquidsoap@ - Restart Liquidsoap container
+    restartLiquidsoapPost :: mode :- Dashboard.StreamStatus.Restart.Liquidsoap.Post.Route,
+    -- | @POST /dashboard/stream-status/stop-stream@ - Stop entire stream (Liquidsoap then Icecast)
+    stopStreamPost :: mode :- Dashboard.StreamStatus.StopStream.Post.Route,
+    -- | @POST /dashboard/stream-status/start-stream@ - Start entire stream (Icecast then Liquidsoap)
+    startStreamPost :: mode :- Dashboard.StreamStatus.StartStream.Post.Route
   }
   deriving stock (Generic)
 

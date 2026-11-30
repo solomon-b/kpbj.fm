@@ -28,7 +28,7 @@ module API
     DashboardShowsRoutes (..),
     DashboardUsersRoutes (..),
     DashboardSitePagesRoutes (..),
-    DashboardStreamSettingsRoutes (..),
+    DashboardStreamStatusRoutes (..),
     DashboardAnalyticsRoutes (..),
     DashboardStoreRoutes (..),
     DashboardStoreProductsRoutes (..),
@@ -157,11 +157,11 @@ import API.Dashboard.Store.Products.Id.Edit.Post.Handler qualified as Dashboard.
 import API.Dashboard.Store.Products.Id.Get.Handler qualified as Dashboard.Store.Products.Id.Get
 import API.Dashboard.Store.Settings.Get.Handler qualified as Dashboard.Store.Settings.Get
 import API.Dashboard.Store.Settings.Post.Handler qualified as Dashboard.Store.Settings.Post
-import API.Dashboard.StreamSettings.Get.Handler qualified as Dashboard.StreamSettings.Get
-import API.Dashboard.StreamSettings.Restart.Icecast.Post.Handler qualified as Dashboard.StreamSettings.Restart.Icecast.Post
-import API.Dashboard.StreamSettings.Restart.Liquidsoap.Post.Handler qualified as Dashboard.StreamSettings.Restart.Liquidsoap.Post
-import API.Dashboard.StreamSettings.StartStream.Post.Handler qualified as Dashboard.StreamSettings.StartStream.Post
-import API.Dashboard.StreamSettings.StopStream.Post.Handler qualified as Dashboard.StreamSettings.StopStream.Post
+import API.Dashboard.StreamStatus.Get.Handler qualified as Dashboard.StreamStatus.Get
+import API.Dashboard.StreamStatus.Restart.Icecast.Post.Handler qualified as Dashboard.StreamStatus.Restart.Icecast.Post
+import API.Dashboard.StreamStatus.Restart.Liquidsoap.Post.Handler qualified as Dashboard.StreamStatus.Restart.Liquidsoap.Post
+import API.Dashboard.StreamStatus.StartStream.Post.Handler qualified as Dashboard.StreamStatus.StartStream.Post
+import API.Dashboard.StreamStatus.StopStream.Post.Handler qualified as Dashboard.StreamStatus.StopStream.Post
 import API.Dashboard.Users.Delete.Handler qualified as Dashboard.Users.Delete
 import API.Dashboard.Users.Detail.Get.Handler qualified as Dashboard.Users.Detail.Get
 import API.Dashboard.Users.Edit.Get.Handler qualified as Dashboard.Users.Edit.Get
@@ -436,7 +436,7 @@ server =
           events = dashboardEventsRoutes,
           users = dashboardUsersRoutes,
           sitePages = dashboardSitePagesRoutes,
-          streamSettings = dashboardStreamSettingsRoutes,
+          streamStatus = dashboardStreamStatusRoutes,
           missingEpisodes = Dashboard.MissingEpisodes.Get.handler,
           emailSends = Dashboard.EmailSends.Get.handler,
           analytics = dashboardAnalyticsRoutes,
@@ -559,13 +559,13 @@ server =
         { get = Dashboard.Analytics.Get.handler
         }
 
-    dashboardStreamSettingsRoutes =
-      DashboardStreamSettingsRoutes
-        { get = Dashboard.StreamSettings.Get.handler,
-          restartIcecastPost = Dashboard.StreamSettings.Restart.Icecast.Post.handler,
-          restartLiquidsoapPost = Dashboard.StreamSettings.Restart.Liquidsoap.Post.handler,
-          stopStreamPost = Dashboard.StreamSettings.StopStream.Post.handler,
-          startStreamPost = Dashboard.StreamSettings.StartStream.Post.handler
+    dashboardStreamStatusRoutes =
+      DashboardStreamStatusRoutes
+        { get = Dashboard.StreamStatus.Get.handler,
+          restartIcecastPost = Dashboard.StreamStatus.Restart.Icecast.Post.handler,
+          restartLiquidsoapPost = Dashboard.StreamStatus.Restart.Liquidsoap.Post.handler,
+          stopStreamPost = Dashboard.StreamStatus.StopStream.Post.handler,
+          startStreamPost = Dashboard.StreamStatus.StartStream.Post.handler
         }
 
     dashboardSitePagesRoutes =

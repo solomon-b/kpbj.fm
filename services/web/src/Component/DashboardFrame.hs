@@ -36,7 +36,7 @@ import API.Links
     dashboardStoreOrdersLinks,
     dashboardStoreProductsLinks,
     dashboardStoreSettingsLinks,
-    dashboardStreamSettingsLinks,
+    dashboardStreamStatusLinks,
     dashboardTimelineLink,
     dashboardUnderwritersLinks,
     dashboardUnderwritingLinks,
@@ -120,8 +120,8 @@ dashboardEphemeralUploadsGetUrl = Links.linkURI $ dashboardEphemeralUploadsLinks
 dashboardSitePagesGetUrl :: Links.URI
 dashboardSitePagesGetUrl = Links.linkURI dashboardSitePagesLinks.list
 
-dashboardStreamSettingsGetUrl :: Links.URI
-dashboardStreamSettingsGetUrl = Links.linkURI dashboardStreamSettingsLinks.get
+dashboardStreamStatusGetUrl :: Links.URI
+dashboardStreamStatusGetUrl = Links.linkURI dashboardStreamStatusLinks.get
 
 dashboardMissingEpisodesGetUrl :: Links.URI
 dashboardMissingEpisodesGetUrl = Links.linkURI dashboardMissingEpisodesLink
@@ -188,7 +188,7 @@ data DashboardNav
   | NavStationIds
   | NavEphemeralUploads
   | NavSitePages
-  | NavStreamSettings
+  | NavStreamStatus
   | NavMissingEpisodes
   | NavAnalytics
   | NavEmailSends
@@ -221,7 +221,7 @@ isShowScoped = \case
   NavStationIds -> False
   NavEphemeralUploads -> False
   NavSitePages -> False
-  NavStreamSettings -> False
+  NavStreamStatus -> False
   NavMissingEpisodes -> False
   NavAnalytics -> False
   NavEmailSends -> False
@@ -399,7 +399,7 @@ sidebarNav placement userMeta activeNav showContext =
           staffNavItem "Timeline" NavTimeline activeNav
           staffNavItem "Missing Episodes" NavMissingEpisodes activeNav
           when isAdmin $ do
-            staffNavItem "Status" NavStreamSettings activeNav
+            staffNavItem "Status" NavStreamStatus activeNav
             staffNavItem "Analytics" NavAnalytics activeNav
 
         navGroup "Content" $ do
@@ -633,7 +633,7 @@ staffNavUrl = \case
   NavStationIds -> Just dashboardStationIdsGetUrl
   NavEphemeralUploads -> Just dashboardEphemeralUploadsGetUrl
   NavSitePages -> Just dashboardSitePagesGetUrl
-  NavStreamSettings -> Just dashboardStreamSettingsGetUrl
+  NavStreamStatus -> Just dashboardStreamStatusGetUrl
   NavMissingEpisodes -> Just dashboardMissingEpisodesGetUrl
   NavAnalytics -> Just dashboardAnalyticsGetUrl
   NavEmailSends -> Just dashboardEmailSendsGetUrl
@@ -669,7 +669,7 @@ navUrl nav mShow =
         NavStationIds -> Just dashboardStationIdsGetUrl
         NavEphemeralUploads -> Just dashboardEphemeralUploadsGetUrl
         NavSitePages -> Just dashboardSitePagesGetUrl
-        NavStreamSettings -> Just dashboardStreamSettingsGetUrl
+        NavStreamStatus -> Just dashboardStreamStatusGetUrl
         NavMissingEpisodes -> Just dashboardMissingEpisodesGetUrl
         NavAnalytics -> Just dashboardAnalyticsGetUrl
         NavEmailSends -> Just dashboardEmailSendsGetUrl
