@@ -333,7 +333,7 @@ sidebar ::
   ShowContext ->
   Lucid.Html ()
 sidebar userMeta activeNav showContext =
-  Lucid.aside_ [class_ $ base ["w-64", Theme.bgMain, Tokens.fgInverse, "flex", "flex-col", "h-screen", "sticky", "top-0"]] $ do
+  Lucid.aside_ [class_ $ base ["w-64", Theme.bgMain, "flex", "flex-col", "h-screen", "sticky", "top-0"]] $ do
     -- Logo / Brand (h-16 = 64px to align with top bar)
     Lucid.div_ [class_ $ base [Tokens.p4, "border-b", Theme.borderMuted, "shrink-0", "h-16", "flex", "flex-col", "justify-center"]] $ do
       Lucid.a_
@@ -418,7 +418,7 @@ sidebarUser :: UserMetadata.Model -> Lucid.Html ()
 sidebarUser userMeta =
   Lucid.div_ [class_ $ base [Tokens.p4, "border-t", Theme.borderMuted, "shrink-0", "mt-auto"]] $ do
     Lucid.div_ [class_ $ base [Tokens.textSm, Tokens.fgMuted, Tokens.mb2]] $ do
-      Lucid.span_ [class_ $ base ["block", Tokens.fontBold, Tokens.fgInverse]] $
+      Lucid.span_ [class_ $ base ["block", Tokens.fontBold, Tokens.fgPrimary]] $
         Lucid.toHtml userMeta.mDisplayName
       Lucid.span_ [Lucid.class_ Tokens.textXs] $
         Lucid.toHtml $
@@ -427,12 +427,12 @@ sidebarUser userMeta =
     -- Edit Profile and Logout buttons
     Lucid.div_ [class_ $ base ["flex", "flex-col", Tokens.gap4, "mt-2"]] $ do
       Lucid.a_
-        ( [Lucid.href_ [i|/#{dashboardProfileEditUrl}|], class_ $ base [Tokens.textSm, Tokens.fgMuted, "hover:text-[var(--theme-fg-inverse)]"]]
+        ( [Lucid.href_ [i|/#{dashboardProfileEditUrl}|], class_ $ base [Tokens.textSm, Tokens.fgMuted, "hover:text-[var(--theme-fg)]"]]
             <> mainContentSwap dashboardProfileEditUrl
         )
         "Settings"
       Lucid.a_
-        [Lucid.href_ [i|/#{userLogoutGetUrl}|], class_ $ base [Tokens.textSm, Tokens.fgMuted, "hover:text-[var(--theme-fg-inverse)]"], hxGet_ [i|/#{userLogoutGetUrl}|]]
+        [Lucid.href_ [i|/#{userLogoutGetUrl}|], class_ $ base [Tokens.textSm, Tokens.fgMuted, "hover:text-[var(--theme-fg)]"], hxGet_ [i|/#{userLogoutGetUrl}|]]
         "Logout"
 
 -- | Show selector dropdown for top bar
@@ -512,7 +512,7 @@ navLink label isActive url =
   where
     baseClasses = class_' $ base ["block", Tokens.px4, Tokens.py2, Tokens.textSm, Tokens.fontBold, "transition-colors"]
     activeClasses = class_' $ base [Tokens.bgInverse, Tokens.fgInverse]
-    inactiveClasses = class_' $ base [Tokens.fgMuted, "hover:text-[var(--theme-fg-inverse)]", Tokens.hoverBg]
+    inactiveClasses = class_' $ base [Tokens.fgMuted, "hover:text-[var(--theme-fg)]", Tokens.hoverBg]
     classes = baseClasses <> " " <> if isActive then activeClasses else inactiveClasses
 
 -- | The HTMX attributes of a link that swaps the main content and pushes the
