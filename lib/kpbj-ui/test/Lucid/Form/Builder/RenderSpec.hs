@@ -18,6 +18,8 @@ import Lucid.Form.Builder
     FormBuilder,
     FormConfig (..),
     addOption,
+    addOptionSelected,
+    addOptionSelectedWithDesc,
     addOptionWithDesc,
     audioField,
     cancelButton,
@@ -43,6 +45,7 @@ import Lucid.Form.Builder
     submitButton,
     textField,
     textareaField,
+    tilesField,
     toggleField,
     urlField,
   )
@@ -234,6 +237,35 @@ inputSpec = describe "Lucid.Form.Builder.Render inputs" $ do
       html `shouldSatisfy` Text.isInfixOf "&#39;p-2 -m-2 border border-[var(--theme-error)]&#39;: showErrors &amp;&amp; !fields.choice.isValid"
       html `shouldSatisfy` Text.isInfixOf "x-model=\"fields.choice.value\""
       html `shouldSatisfy` Text.isInfixOf "x-on:change=\"showErrors &amp;&amp; validateChoice()\""
+
+  describe "a tiles field" $ do
+    let html =
+          renderFields $
+            tilesField "slot" $ do
+              label "Scheduled Date"
+              hint "Choose a slot"
+              addOptionSelectedWithDesc "a" "SUN NOV 30" "8:00 PM\nCURRENT"
+              addOption "" "UNSCHEDULED"
+
+    it "renders the group label, then the hint, then the tiles" $ do
+      let position needle = Text.length . fst $ Text.breakOn needle html
+      html `shouldSatisfy` Text.isInfixOf "<div class=\"flex flex-wrap gap-2\""
+      position ">Scheduled Date</p>" `shouldSatisfy` (< position "Choose a slot")
+      position "Choose a slot" `shouldSatisfy` (< position "<div class=\"flex flex-wrap gap-2\"")
+
+    it "renders one radio input for each option, with the name of the field" $ do
+      Text.count "type=\"radio\"" html `shouldBe` 2
+      Text.count "name=\"slot\"" html `shouldBe` 2
+      html `shouldSatisfy` Text.isInfixOf "value=\"a\" checked"
+      html `shouldSatisfy` Text.isInfixOf "id=\"slot-\""
+
+    it "renders each line of the description as a line of the tile" $ do
+      html `shouldSatisfy` Text.isInfixOf ">8:00 PM</span>"
+      html `shouldSatisfy` Text.isInfixOf ">CURRENT</span>"
+
+    it "disables each input of a disabled field" $ do
+      let off = renderFields $ tilesField "slot" (label "Slot" >> disabled >> addOptionSelected "" "UNSCHEDULED")
+      off `shouldSatisfy` Text.isInfixOf " disabled"
 
   it "emits no fb class for a basic input" $ do
     let html =

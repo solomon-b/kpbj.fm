@@ -69,6 +69,7 @@ needsValidation field = case fType field of
   NumberField {} -> hasValidationRules field
   CheckboxField -> hasValidationRules field
   RadioField -> hasValidationRules field
+  TilesField -> hasValidationRules field
   ToggleField -> False -- Toggles always have a valid value
   PlainHtmlField {} -> False
 
@@ -135,6 +136,13 @@ generateFieldInit field =
            in name <> ": { value: '" <> initialVal <> "', isValid: true }"
         RadioField ->
           -- For radio fields, use the selected option's value as initial value
+          let selectedOption = filter soSelected (fcOptions cfg)
+              initialVal = case selectedOption of
+                (opt : _) -> escapeJsString (soValue opt)
+                [] -> ""
+           in name <> ": { value: '" <> initialVal <> "', isValid: true }"
+        TilesField ->
+          -- For tiles fields, use the selected option's value as initial value
           let selectedOption = filter soSelected (fcOptions cfg)
               initialVal = case selectedOption of
                 (opt : _) -> escapeJsString (soValue opt)

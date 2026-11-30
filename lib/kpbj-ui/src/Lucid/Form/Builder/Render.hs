@@ -351,6 +351,7 @@ renderField field = case fType field of
   TextareaField rows -> renderTextareaField field rows
   SelectField -> renderSelectField field
   RadioField -> renderRadioField field
+  TilesField -> renderTilesField field
   FileField accept -> renderFileField field accept
   ImageField {} -> renderImageField field
   ImagesField {} -> renderImagesField field
@@ -622,6 +623,57 @@ renderRadioField field = do
     -- Hint
     forM_ (fcHint cfg) $ \h ->
       Field.hint (Lucid.toHtml h)
+
+--------------------------------------------------------------------------------
+-- Tiles Field
+
+-- | A group of tiles. The label of an option is the main line of its tile,
+-- and each line of the description is one more line.
+renderTilesField :: Field -> Lucid.Html ()
+renderTilesField field = do
+  let options = fcOptions (fConfig field)
+      name = fName field
+      cfg = fConfig field
+      val = fValidation field
+      isReq = vcRequired val
+      isDisabled = fcDisabled cfg
+      hasVal = needsValidation field
+      capName = capitalizeFirst name
+
+  Field.field [] $ do
+    -- Label
+    Field.groupLabel $
+      Lucid.toHtml $
+        fromMaybe name (fcLabel cfg) <> if isReq then " *" else ""
+
+    -- Hint. It is above the tiles, near the label.
+    forM_ (fcHint cfg) $ \h ->
+      Field.hintAbove (Lucid.toHtml h)
+
+    -- Tiles
+    Choice.tileGroup [Choice.radioErrorWhen (invalidCondition name) | hasVal] $
+      forM_ options $ \opt ->
+        Choice.tileOption
+          (name <> "-" <> soValue opt)
+          ( [ Lucid.name_ name,
+              Lucid.value_ (soValue opt)
+            ]
+              <> [Lucid.checked_ | soSelected opt]
+              <> [Lucid.required_ "" | isReq]
+              <> [Lucid.disabled_ "" | isDisabled]
+              <> if hasVal
+                then
+                  [ xModel_ ("fields." <> name <> ".value"),
+                    xOnChange_ ("showErrors && validate" <> capName <> "()")
+                  ]
+                else []
+          )
+          (Lucid.toHtml $ soLabel opt)
+          (Lucid.toHtml <$> foldMap Text.lines (soDescription opt))
+
+    -- Error message
+    when hasVal $
+      fieldError name "Please select an option"
 
 --------------------------------------------------------------------------------
 -- File Field

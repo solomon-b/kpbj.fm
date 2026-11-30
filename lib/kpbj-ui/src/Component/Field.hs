@@ -24,6 +24,7 @@ module Component.Field
     label,
     groupLabel,
     hint,
+    hintAbove,
     errorMessage,
 
     -- * Tailwind
@@ -67,6 +68,11 @@ labelClasses state = ["block", "font-bold", "mb-2", color]
 hintClasses :: [Text]
 hintClasses = ["text-[0.75rem]", "text-[var(--theme-fg-muted)]", "mt-1"]
 
+-- | A hint between the label and the control. The negative top margin puts
+-- it near the label, and the bottom margin keeps the control away from it.
+hintAboveClasses :: [Text]
+hintAboveClasses = ["text-[0.75rem]", "text-[var(--theme-fg-muted)]", "-mt-1", "mb-2"]
+
 errorClasses :: [Text]
 errorClasses = ["block", "mt-1", "text-[0.875rem]", "text-[var(--theme-error)]"]
 
@@ -91,6 +97,12 @@ groupLabel = Lucid.p_ [class_ $ base (labelClasses Enabled)]
 hint :: Lucid.Html () -> Lucid.Html ()
 hint = Lucid.p_ [class_ $ base hintClasses]
 
+-- | A line of help text between the label and a control. Use it for a large
+-- control, such as a group of tiles, where a hint below is far from the
+-- label.
+hintAbove :: Lucid.Html () -> Lucid.Html ()
+hintAbove = Lucid.p_ [class_ $ base hintAboveClasses]
+
 -- | An error message below a control.
 --
 -- The message starts hidden. Give it an Alpine @x-show@ attribute that shows
@@ -110,4 +122,5 @@ safelist =
     fieldClasses
       <> foldMap labelClasses [minBound .. maxBound]
       <> hintClasses
+      <> hintAboveClasses
       <> errorClasses

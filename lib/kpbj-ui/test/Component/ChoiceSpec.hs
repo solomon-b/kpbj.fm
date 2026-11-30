@@ -9,6 +9,7 @@ import Data.Text (Text)
 import Data.Text qualified as Text
 import Data.Text.Lazy qualified as LText
 import Lucid qualified
+import Test.Classes (unlisted)
 import Test.Hspec
 
 --------------------------------------------------------------------------------
@@ -56,6 +57,40 @@ spec = describe "Component.Choice" $ do
             "<span class=\"text-[0.875rem] text-[var(--theme-fg-muted)] ml-6\">The x</span>",
             "</label>"
           ]
+
+  describe "tiles" $ do
+    let tile = Choice.tileOption "d-a" [Lucid.name_ "d", Lucid.value_ "a"] "SUN NOV 30" ["8:00 PM", "CURRENT"]
+
+    it "renders a tile as a label around a radio input that is hidden from view" $ do
+      render tile `shouldSatisfy` Text.isPrefixOf "<label for=\"d-a\""
+      render tile `shouldSatisfy` Text.isInfixOf "<input type=\"radio\" id=\"d-a\" class=\"peer sr-only\" name=\"d\" value=\"a\">"
+
+    it "renders the main line, then each more line" $ do
+      let html = render tile
+          position needle = Text.length . fst $ Text.breakOn needle html
+      position "SUN NOV 30" `shouldSatisfy` (< position "8:00 PM")
+      position "8:00 PM" `shouldSatisfy` (< position "CURRENT")
+
+    it "gives the selected tile the inverse colors" $ do
+      render tile `shouldSatisfy` Text.isInfixOf "peer-checked:bg-[var(--theme-bg-inverse)]"
+      render tile `shouldSatisfy` Text.isInfixOf "peer-checked:text-[var(--theme-fg-inverse)]"
+
+    it "has a 1px border and the round corners of the buttons and the cards" $ do
+      render tile `shouldSatisfy` Text.isInfixOf " border "
+      render tile `shouldNotSatisfy` Text.isInfixOf "border-2"
+      render tile `shouldSatisfy` Text.isInfixOf " rounded "
+
+    it "shows the focus of the keyboard on the tile" $
+      render tile `shouldSatisfy` Text.isInfixOf "peer-focus-visible:outline"
+
+    it "dims the tile of a disabled input" $
+      render tile `shouldSatisfy` Text.isInfixOf "peer-disabled:opacity-50"
+
+    it "wraps the tiles of a group" $
+      render (Choice.tileGroup [] "x") `shouldBe` "<div class=\"flex flex-wrap gap-2\">x</div>"
+
+    it "has every tile class in the safelist" $
+      unlisted Choice.safelist (Choice.tileGroup [] tile) `shouldBe` []
 
 --------------------------------------------------------------------------------
 
