@@ -42,6 +42,7 @@ import API.Dashboard.Episodes.Slug.Delete.HandlerSpec qualified as DashboardEpis
 import API.Dashboard.Episodes.Slug.Edit.Get.HandlerSpec qualified as EpisodeEditHandler
 import API.Dashboard.Episodes.Slug.Edit.Post.HandlerSpec qualified as DashboardEpisodesEditPostHandler
 import API.Dashboard.Episodes.Slug.Get.HandlerSpec qualified as DashboardEpisodesSlugGetHandler
+import API.Dashboard.Episodes.Slug.Get.TemplatesSpec qualified as EpisodeDetailTemplates
 import API.Dashboard.Events.Get.HandlerSpec qualified as DashboardEventsGetHandler
 import API.Dashboard.Events.New.Get.HandlerSpec qualified as DashboardEventsNewGetHandler
 import API.Dashboard.Events.New.Post.HandlerSpec qualified as DashboardEventsNewPostHandler
@@ -182,6 +183,7 @@ main = do
     AnalyticsTypes.spec
     EmailSendsTemplates.spec
     UserDetailTemplates.spec
+    EpisodeDetailTemplates.spec
     IcecastStatus.spec
     BaseUrl.spec
     ClientIp.spec
