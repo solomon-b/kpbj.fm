@@ -416,10 +416,10 @@ created :: FlashMessage
 created = FlashMessage Success "Created" "Item created successfully."
 
 -- | The HTML inside the banner container of a frame. In the frame, the
--- container and its wrapper close right before the main element.
+-- container closes right before the main element.
 bannerContainerContent :: Text -> Text
 bannerContainerContent html =
-  fst (Text.breakOn "</div></div><main" afterOpeningTag)
+  fst (Text.breakOn "</div><main" afterOpeningTag)
   where
     afterId = snd (Text.breakOn "id=\"banner-container\"" html)
     afterOpeningTag = Text.drop 1 (Text.dropWhile (/= '>') afterId)

@@ -30,6 +30,8 @@ All notable changes to KPBJ 95.9FM are documented in this file.
   - The new show form and the edit show form share one host select, `Component.Form.HostSelect`. Before, each form had its own copy. The search field is the shared input, and the number of hosts is plain text in place of an inverse header bar.
   - The day, time, replay time, and start date fields of the schedule editor are the shared input and select. Its labels are in Title Case.
   - The audio player is an inset card with the shared primary button. `WaveformPlayer.Config` has no class fields now, because no caller set them.
+- **The notification banners float over the page.** They show in the top right corner of the window, on the public site and in the dashboard. Before, a banner was above the content and moved the page down. A banner has a solid background below its tint and round corners, and it is above a dialog. A click at any place on a banner closes it, and the Enter key and the Space key close a banner that has the focus. Before, only the × button closed it. A banner stays until the user closes it or goes to another page, as before.
+  - A banner can cover the actions of the first rows of a list until the user closes it. The invitations e2e tests close the banners before they click a row action.
 - **The dashboard sidebar has one group for each subject.** Before, the ADMIN group held 12 items with no order.
   - The groups are My Show, Air Breaks, Stream, Content, People, and Store. The role of the user sets which items of a group show.
   - My Show holds the three items that follow the show selector. Station IDs and Ephemeral are in Air Breaks for every role. Before, Station IDs moved between two groups by role.

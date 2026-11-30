@@ -82,7 +82,7 @@ pure $ do
 ```
 Wrap with `handleBannerErrors`. Return type is `AppM (Lucid.Html ())`.
 
-`renderBanner` appends the banner to `#banner-container` with an out of band swap, so banners stack. All banner markup comes from `bannerItem` in `Component.Banner`. Do not write banner markup anywhere else, in Haskell or in JavaScript. In the browser, `window.showBanner(type, title, msg)` copies a hidden template that the frame renders with `bannerItem`.
+`renderBanner` appends the banner to `#banner-container` with an out of band swap, so banners stack. The container floats over the page in the top right corner of the window, in both frames. All banner markup comes from `bannerItem` in `Component.Banner`. Do not write banner markup anywhere else, in Haskell or in JavaScript. In the browser, `window.showBanner(type, title, msg)` copies a hidden template that the frame renders with `bannerItem`.
 
 **Errors**: don't construct error banners by hand. Use the `handle*Errors` wrappers and the `throw*` helpers in `App.Handler.Error` (`throwDatabaseError`, `throwNotFound`, `throwNotAuthorized`, …). Each wrapper renders the appropriate OOB error banner (Pattern B/C) or redirect-with-flash (Pattern A) automatically.
 

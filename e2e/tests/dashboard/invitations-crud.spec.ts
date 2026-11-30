@@ -105,6 +105,22 @@ function rowForRecipient(page: Page, recipientEmail: string) {
   return page.locator("tr", { hasText: recipientEmail });
 }
 
+// Close each banner on the page. A banner floats over the top right corner
+// of the page and takes the clicks for the row actions below it.
+async function dismissBanners(page: Page): Promise<void> {
+  const banners = page.locator("#banner-container [data-banner]");
+  while ((await banners.count()) > 0) {
+    await banners.first().click();
+  }
+}
+
+// Open the list page with no banner over the row actions. The first load
+// after a create shows the flash banner of the create.
+async function openList(page: Page): Promise<void> {
+  await page.goto(LIST_URL);
+  await dismissBanners(page);
+}
+
 test.describe("Invitations CRUD", () => {
   // The tests share one schedule slot, so they run one at a time.
   test.describe.configure({ mode: "serial" });
@@ -142,7 +158,7 @@ test.describe("Invitations CRUD", () => {
     const result = await createInvitation(page, email, start);
     expect(result.hxRedirect).toBe(LIST_URL);
 
-    await page.goto(LIST_URL);
+    await openList(page);
     const row = rowForRecipient(page, email);
     await expect(row).toContainText("Pending");
     await expect(row).toContainText(listDate(start));
@@ -164,7 +180,7 @@ test.describe("Invitations CRUD", () => {
 
     await page.goto(NEW_URL);
     await createInvitation(page, origEmail);
-    await page.goto(LIST_URL);
+    await openList(page);
 
     await rowForRecipient(page, origEmail)
       .getByRole("link", { name: /^Edit$/ })
@@ -183,6 +199,7 @@ test.describe("Invitations CRUD", () => {
 
     // The server redirects to the list with a flash message.
     await expect(page.getByText(/Invitation updated/i)).toBeVisible();
+    await dismissBanners(page);
     const row = rowForRecipient(page, newEmail);
     await expect(row).toBeVisible();
     await expect(row).toContainText(listDate(DEFAULT_START));
@@ -215,7 +232,7 @@ test.describe("Invitations CRUD", () => {
     );
     expect(result.hxRedirect).toBe(LIST_URL);
 
-    await page.goto(LIST_URL);
+    await openList(page);
     const row = rowForRecipient(page, email);
     await expect(row).toContainText("1st & 3rd");
     await expect(row).toContainText(listDate(newStart));
@@ -230,7 +247,7 @@ test.describe("Invitations CRUD", () => {
     const email = `e2e-edit-cancel-${Date.now()}@example.com`;
     await page.goto(NEW_URL);
     await createInvitation(page, email);
-    await page.goto(LIST_URL);
+    await openList(page);
 
     await rowForRecipient(page, email)
       .getByRole("link", { name: /^Edit$/ })
@@ -254,7 +271,7 @@ test.describe("Invitations CRUD", () => {
     const email = `e2e-edit-existing-${Date.now()}@example.com`;
     await page.goto(NEW_URL);
     await createInvitation(page, email);
-    await page.goto(LIST_URL);
+    await openList(page);
 
     await rowForRecipient(page, email)
       .getByRole("link", { name: /^Edit$/ })
@@ -271,7 +288,7 @@ test.describe("Invitations CRUD", () => {
     ).toBeVisible();
 
     // Cleanup — full reload, then revoke the row.
-    await page.goto(LIST_URL);
+    await openList(page);
     page.on("dialog", (d) => d.accept());
     await rowForRecipient(page, email)
       .getByRole("button", { name: /Revoke/i })
@@ -287,12 +304,13 @@ test.describe("Invitations CRUD", () => {
     const email = `e2e-resend-${Date.now()}@example.com`;
     await page.goto(NEW_URL);
     await createInvitation(page, email);
-    await page.goto(LIST_URL);
+    await openList(page);
 
     const row = rowForRecipient(page, email);
     await row.getByRole("button", { name: /Resend/i }).click();
 
     await expect(page.getByText(/Re-sent invitation/i)).toBeVisible();
+    await dismissBanners(page);
     await expect(row).toBeVisible(); // not removed
 
     // Cleanup
@@ -311,7 +329,7 @@ test.describe("Invitations CRUD", () => {
     await page.goto(NEW_URL);
     const created = await createInvitation(page, email, start);
     expect(created.hxRedirect).toBe(LIST_URL);
-    await page.goto(LIST_URL);
+    await openList(page);
 
     // Revoke removes the row from the page. After a reload, the list shows
     // it again as Revoked, with a Regenerate button.
@@ -320,7 +338,7 @@ test.describe("Invitations CRUD", () => {
       .getByRole("button", { name: /Revoke/i })
       .click();
     await expect(rowForRecipient(page, email)).toBeHidden();
-    await page.goto(LIST_URL);
+    await openList(page);
     await rowForRecipient(page, email)
       .getByRole("button", { name: /Regenerate/i })
       .click();
@@ -328,6 +346,7 @@ test.describe("Invitations CRUD", () => {
     // The server redirects back to the list with a flash message. Wait for it,
     // so the redirect is done before the test reads the list.
     await expect(page.getByText(/Invitation Regenerated/i)).toBeVisible();
+    await dismissBanners(page);
 
     // The new row is pending and keeps the start date.
     const pendingRow = rowForRecipient(page, email).filter({ hasText: "Pending" });

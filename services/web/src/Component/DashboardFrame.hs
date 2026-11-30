@@ -302,10 +302,9 @@ template mGoogleAnalyticsId userMeta mFlash showContext selectorShows activeNav 
           -- Top bar with the show selector, the content that the page
           -- supplies, and the back link
           topBar InFrame activeNav selectorShows showContext page.pageTopBar
-          -- Banner container. The wrapper sets only the side padding, so it
-          -- takes no space when the container is empty.
-          Lucid.div_ [class_ $ base [Tokens.px8]] $
-            bannerContainer (foldMap renderFlash mFlash)
+          -- Banner container. It floats over the page, so its place here
+          -- sets nothing on the screen.
+          bannerContainer (foldMap renderFlash mFlash)
           -- Main content (use same ID as main site for HTMX compatibility).
           -- The side padding is the padding of the top bar. The width of
           -- the page is on an element inside, so a swap can change it.
