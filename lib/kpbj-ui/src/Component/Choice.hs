@@ -1,8 +1,9 @@
 {-# LANGUAGE QuasiQuotes #-}
 
--- | The choice controls: the checkbox and the radio buttons.
+-- | The choice controls: the checkbox, the radio buttons, and the tiles.
 --
--- The form builder draws its checkbox and radio fields with this module.
+-- The form builder draws its checkbox, radio, and tiles fields with this
+-- module.
 -- Each part copies a rule that @forms.css@ had. Put a checkbox or a radio
 -- group in a "Component.Field" wrapper.
 --
@@ -25,6 +26,10 @@ module Component.Choice
     radioGroup,
     radioErrorWhen,
     radioOption,
+
+    -- * Tiles
+    tileGroup,
+    tileOption,
 
     -- * Tailwind
     safelist,
@@ -81,6 +86,49 @@ radioOptionClasses = ["flex", "items-start", "gap-2", "cursor-pointer", "text-[v
 
 radioDescriptionClasses :: [Text]
 radioDescriptionClasses = ["text-[0.875rem]", "text-[var(--theme-fg-muted)]", "ml-6"]
+
+tileGroupClasses :: [Text]
+tileGroupClasses = ["flex", "flex-wrap", "gap-2"]
+
+tileLabelClasses :: [Text]
+tileLabelClasses = ["cursor-pointer"]
+
+-- | The radio input of a tile. It is hidden from view, and it still takes
+-- the focus of the keyboard. The tile after it reads its state with @peer@.
+tileInputClasses :: [Text]
+tileInputClasses = ["peer", "sr-only"]
+
+-- | The tile: a box with a 1px border and round corners. The tile of the checked input
+-- has the inverse colors. The tile of the focused input has an outline. The
+-- tile of a disabled input is dim.
+tileClasses :: [Text]
+tileClasses =
+  [ "block",
+    "h-full",
+    "min-w-36",
+    "px-4",
+    "py-3",
+    "border",
+    "rounded",
+    "border-[var(--theme-border)]",
+    "bg-[var(--theme-bg)]",
+    "text-[var(--theme-fg)]",
+    "peer-checked:bg-[var(--theme-bg-inverse)]",
+    "peer-checked:text-[var(--theme-fg-inverse)]",
+    "peer-checked:border-[var(--theme-bg-inverse)]",
+    "peer-focus-visible:outline",
+    "peer-focus-visible:outline-2",
+    "peer-focus-visible:outline-offset-2",
+    "peer-focus-visible:outline-[var(--theme-info)]",
+    "peer-disabled:opacity-50",
+    "peer-disabled:cursor-not-allowed"
+  ]
+
+tileMainLineClasses :: [Text]
+tileMainLineClasses = ["block", "text-sm", "font-bold"]
+
+tileLineClasses :: [Text]
+tileLineClasses = ["block", "text-xs", "mt-1"]
 
 --------------------------------------------------------------------------------
 -- Checkbox
@@ -154,6 +202,36 @@ radioOption inputId attrs labelHtml mDescription =
       Lucid.span_ [class_ $ base radioDescriptionClasses]
 
 --------------------------------------------------------------------------------
+-- Tiles
+
+-- | The box that holds the tiles of one group. The tiles wrap to more rows on
+-- a narrow window.
+tileGroup :: [Lucid.Attributes] -> Lucid.Html () -> Lucid.Html ()
+tileGroup attrs = Lucid.div_ (class_ (base tileGroupClasses) : attrs)
+
+-- | One tile: a box that the user selects with a click. The tiles of a
+-- group are radio buttons, so one tile is selected at a time, and the arrow
+-- keys move between them.
+tileOption ::
+  -- | Id of the input
+  Text ->
+  -- | More attributes of the input, such as @name@, @value@, @checked@, and
+  -- the Alpine attributes
+  [Lucid.Attributes] ->
+  -- | Main line
+  Lucid.Html () ->
+  -- | More lines, in smaller text
+  [Lucid.Html ()] ->
+  Lucid.Html ()
+tileOption inputId attrs mainLine moreLines =
+  Lucid.label_ [Lucid.for_ inputId, class_ $ base tileLabelClasses] $ do
+    Lucid.input_ ([Lucid.type_ "radio", Lucid.id_ inputId, class_ $ base tileInputClasses] <> attrs)
+    Lucid.span_ [class_ $ base tileClasses] $ do
+      Lucid.span_ [class_ $ base tileMainLineClasses] mainLine
+      forM_ moreLines $
+        Lucid.span_ [class_ $ base tileLineClasses]
+
+--------------------------------------------------------------------------------
 -- Tailwind
 
 -- | Every class that this module can render. "Component.Tailwind" puts them in
@@ -173,3 +251,9 @@ safelist =
       <> radioGroupErrorClasses
       <> radioOptionClasses
       <> radioDescriptionClasses
+      <> tileGroupClasses
+      <> tileLabelClasses
+      <> tileInputClasses
+      <> tileClasses
+      <> tileMainLineClasses
+      <> tileLineClasses

@@ -71,6 +71,7 @@ module Lucid.Form.Builder
     textareaField,
     selectField,
     radioField,
+    tilesField,
     fileField,
     imageField,
     imagesField,
@@ -208,6 +209,7 @@ import Lucid.Form.Builder.Core
     submitButton,
     textField,
     textareaField,
+    tilesField,
     toggleField,
     urlField,
   )

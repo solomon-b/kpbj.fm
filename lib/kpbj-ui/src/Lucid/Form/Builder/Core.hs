@@ -42,6 +42,7 @@ module Lucid.Form.Builder.Core
     textareaField,
     selectField,
     radioField,
+    tilesField,
     fileField,
     imageField,
     imagesField,
@@ -207,6 +208,22 @@ selectField name builder =
 radioField :: Text -> FieldBuilder -> FormBuilder
 radioField name builder =
   tellField $ buildField name RadioField builder
+
+-- | Add a group of tiles, where the user selects one. The hint of the field
+-- shows between the label and the tiles. Use it in place
+-- of a select for a few options that the user compares, such as dates.
+--
+-- The label of an option is the main line of its tile. Each line of the
+-- description of an option is one more line of the tile.
+--
+-- > tilesField "scheduled_date" do
+-- >   label "Scheduled Date"
+-- >   addOptionSelectedWithDesc "12|2025-11-30" "SUN NOV 30" "8:00 PM - 10:00 PM\nCURRENT"
+-- >   addOptionWithDesc "12|2025-12-07" "SUN DEC 7" "8:00 PM - 10:00 PM"
+-- >   addOption "" "UNSCHEDULED"
+tilesField :: Text -> FieldBuilder -> FormBuilder
+tilesField name builder =
+  tellField $ buildField name TilesField builder
 
 -- | Add a generic file upload field.
 --

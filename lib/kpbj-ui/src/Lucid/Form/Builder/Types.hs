@@ -134,6 +134,9 @@ data FieldType
     SelectField
   | -- | Radio button group (options come from FieldConfig)
     RadioField
+  | -- | A group of tiles, where the user selects one (options come
+    -- from FieldConfig)
+    TilesField
   | -- | Generic file upload
     FileField
       { ffAccept :: Maybe Text
