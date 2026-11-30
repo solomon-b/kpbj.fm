@@ -41,7 +41,7 @@ handler (Satisfies _ auth) mFlash (foldHxReq -> hxRequest) =
   handleHtmlErrors "Profile edit" apiLinks.rootGet $ do
     when (UserMetadata.isSuspended auth.raMetadata) throwUserSuspended
     vd <- action auth.raUser auth.raMetadata
-    lift $ renderDashboardTemplate hxRequest mFlash vd.pefUserMetadata NoShow NavSettings Nothing Nothing (template vd.pefStorageBackend vd.pefUser vd.pefUserMetadata)
+    lift $ renderDashboardTemplate hxRequest mFlash vd.pefUserMetadata NoShow NavProfile Nothing Nothing (template vd.pefStorageBackend vd.pefUser vd.pefUserMetadata)
 
 --------------------------------------------------------------------------------
 

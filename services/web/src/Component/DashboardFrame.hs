@@ -178,6 +178,8 @@ data DashboardNav
   | NavBlog
   | NavSchedule
   | NavSettings
+  | -- | The profile page of the user. No sidebar item has the highlight.
+    NavProfile
   | NavUsers
   | NavShows
   | NavStationBlog
@@ -211,6 +213,7 @@ isShowScoped = \case
   NavBlog -> True
   NavSchedule -> True
   NavSettings -> True
+  NavProfile -> False
   NavUsers -> False
   NavShows -> False
   NavStationBlog -> False
@@ -629,6 +632,7 @@ navUrl nav mShow =
         NavBlog -> dashboardBlogsGetUrl <$> mSlug
         NavSchedule -> dashboardEpisodesGetUrl <$> mSlug -- TODO: Add schedule route
         NavSettings -> dashboardShowSettingsUrl <$> mSlug
+        NavProfile -> Just dashboardProfileEditUrl
         NavUsers -> Just dashboardUsersGetUrl
         NavShows -> Just dashboardShowsGetUrl
         NavStationBlog -> Just dashboardStationBlogGetUrl
