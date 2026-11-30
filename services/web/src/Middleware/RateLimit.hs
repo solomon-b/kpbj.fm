@@ -3,8 +3,7 @@
 -- | WAI middleware that rate-limits specific API endpoints.
 --
 -- Uses @wai-rate-limit@ with a 'TVar'-backed in-memory store.
--- Limits are per-client-IP using the @CF-Connecting-IP@ header
--- (Cloudflare), falling back to @X-Forwarded-For@, then 'remoteHost'.
+-- Limits are per-client-IP. 'clientIp' gives the address.
 --
 -- Rate-limited endpoints:
 --
@@ -28,18 +27,15 @@ where
 
 --------------------------------------------------------------------------------
 
+import App.ClientIp (clientIp)
 import Control.Concurrent (threadDelay)
 import Control.Concurrent.Async qualified as Async
 import Control.Concurrent.STM
 import Control.Monad (forever, void)
 import Data.ByteString (ByteString)
-import Data.ByteString.Char8 qualified as BS8
 import Data.Map.Strict (Map)
 import Data.Map.Strict qualified as Map
-import Data.Maybe (fromMaybe)
 import Data.Time (UTCTime, addUTCTime, getCurrentTime)
-import Network.HTTP.Types.Header (HeaderName)
-import Network.Socket (SockAddr)
 import Network.Wai qualified as Wai
 import Network.Wai.RateLimit (rateLimiting)
 import Network.Wai.RateLimit.Backend (Backend (..))
@@ -91,28 +87,9 @@ rateLimitMiddleware = do
 --------------------------------------------------------------------------------
 -- Client IP extraction
 
--- | Extract the client IP from the request.
---
--- Checks headers in order: @CF-Connecting-IP@ (Cloudflare),
--- @X-Forwarded-For@ (first entry), then falls back to 'Wai.remoteHost'.
+-- | The key of a request for a count of requests.
 getClientIP :: Wai.Request -> IO ByteString
-getClientIP req =
-  pure $
-    fromMaybe (sockAddrToBS $ Wai.remoteHost req) $
-      lookup "CF-Connecting-IP" headers
-        <> firstForwardedFor
-  where
-    headers :: [(HeaderName, ByteString)]
-    headers = Wai.requestHeaders req
-
-    firstForwardedFor :: Maybe ByteString
-    firstForwardedFor = do
-      xff <- lookup "X-Forwarded-For" headers
-      -- Take the first (client) IP from the comma-separated list
-      pure $ BS8.strip $ fst $ BS8.break (== ',') xff
-
-    sockAddrToBS :: SockAddr -> ByteString
-    sockAddrToBS = BS8.pack . show
+getClientIP = pure . clientIp
 
 --------------------------------------------------------------------------------
 -- In-memory backend

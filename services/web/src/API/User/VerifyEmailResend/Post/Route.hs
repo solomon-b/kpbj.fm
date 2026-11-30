@@ -2,7 +2,7 @@ module API.User.VerifyEmailResend.Post.Route where
 
 --------------------------------------------------------------------------------
 
-import Data.Text (Text)
+import App.ClientIp (ClientIpHeader)
 import Domain.Types.EmailAddress (EmailAddress)
 import Effects.Turnstile (WithCaptcha)
 import Lucid qualified
@@ -21,7 +21,7 @@ type Route =
   "user"
     :> "verify-email"
     :> "resend"
-    :> Servant.Header "CF-Connecting-IP" Text
+    :> ClientIpHeader
     :> Servant.ReqBody '[Servant.FormUrlEncoded] (WithCaptcha ResendForm)
     :> Servant.Post '[HTML] (Lucid.Html ())
 
