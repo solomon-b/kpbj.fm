@@ -102,12 +102,7 @@ template backend _userMeta showModel episode tracks tags = do
           { WaveformPlayer.playerId = playerId,
             WaveformPlayer.audioUrl = audioUrl,
             WaveformPlayer.title = episodeMetadata,
-            WaveformPlayer.fileInputId = Nothing,
-            WaveformPlayer.containerClasses = Nothing,
-            WaveformPlayer.buttonClasses = Nothing,
-            WaveformPlayer.progressBarClasses = Nothing,
-            WaveformPlayer.progressFillClasses = Nothing,
-            WaveformPlayer.timeDisplayClasses = Nothing
+            WaveformPlayer.fileInputId = Nothing
           }
 
   -- Track listing section

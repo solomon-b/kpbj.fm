@@ -32,6 +32,8 @@ where
 import Component.Button ((&))
 import Component.Button qualified as Button
 import Component.Card qualified as Card
+import Component.Field qualified as Field
+import Component.Input qualified as Input
 import Data.Aeson qualified as Aeson
 import Data.ByteString.Lazy qualified as BSL
 import Data.String.Interpolate (i)
@@ -39,7 +41,7 @@ import Data.Text (Text)
 import Data.Text qualified as Text
 import Data.Text.Encoding qualified as Text
 import Data.Time (TimeOfDay (..))
-import Design (base, class_)
+import Design (base, class_, tablet)
 import Design.Tokens qualified as Tokens
 import Domain.Types.Recurrence (Recurrence, frequencyLabel, recurrenceDay, recurrenceFromRow, weekNumbers)
 import Effects.Database.Tables.ShowSchedule qualified as ShowSchedule
@@ -125,7 +127,7 @@ slotToEditorJson recurrence startTime endTime replayStartTime =
 --
 -- The component manages:
 --
--- 1. Frequency selection buttons (WEEKLY / TWICE A MONTH / ONCE A MONTH)
+-- 1. Frequency selection buttons (Weekly / Twice a Month / Once a Month)
 -- 2. Week-of-month buttons (conditional on frequency)
 -- 3. Start date picker (shown once frequency is selected)
 -- 4. Time slot rows (day dropdown, time picker with typeahead, duration buttons)
@@ -373,11 +375,11 @@ alpineState existingJson startDateText =
 renderFrequencySelector :: Lucid.Html ()
 renderFrequencySelector =
   Lucid.div_ [class_ $ base [Tokens.mb4]] $ do
-    Lucid.p_ [class_ $ base [Tokens.textSm, Tokens.fontBold, Tokens.mb2]] "HOW OFTEN DOES THIS SHOW AIR?"
+    Field.groupLabel "How often does this show air?"
     Lucid.div_ [class_ $ base ["flex", "gap-2", "flex-wrap"]] $ do
-      freqButton "weekly" "WEEKLY"
-      freqButton "twice" "TWICE A MONTH"
-      freqButton "once" "ONCE A MONTH"
+      freqButton "weekly" "Weekly"
+      freqButton "twice" "Twice a Month"
+      freqButton "once" "Once a Month"
 
 freqButton :: Text -> Text -> Lucid.Html ()
 freqButton freqVal label =
@@ -445,9 +447,9 @@ renderSlot =
     ]
     $ do
       Lucid.div_ [class_ $ base ["flex", "items-center", "justify-between", Tokens.mb2]] $
-        Lucid.span_ [class_ $ base [Tokens.textSm, Tokens.fontBold]] "TIME SLOT"
+        Lucid.span_ [class_ $ base [Tokens.textSm, Tokens.fontBold]] "Time Slot"
 
-      Lucid.div_ [class_ $ base ["grid", "grid-cols-1", "md:grid-cols-3", Tokens.gap4]] $ do
+      Lucid.div_ [class_ $ do { base ["grid", "grid-cols-1", Tokens.gap4]; tablet ["grid-cols-3"] }] $ do
         -- Day dropdown
         renderDayDropdown
 
@@ -466,11 +468,11 @@ renderSlot =
 renderDayDropdown :: Lucid.Html ()
 renderDayDropdown =
   Lucid.div_ $ do
-    Lucid.label_ [class_ $ base [Tokens.textSm, Tokens.fontBold, Tokens.mb2, "block"]] "DAY"
-    Lucid.select_
+    Field.groupLabel "Day"
+    Input.select
       [ Lucid.name_ "",
-        xModel_ "slot.day",
-        class_ $ base ["w-full", Tokens.p3, Tokens.border2, Tokens.borderMuted, Tokens.bgMain, Tokens.fgPrimary, "font-mono", Tokens.textSm]
+        LucidBase.makeAttributes "aria-label" "Day",
+        xModel_ "slot.day"
       ]
       $ do
         Lucid.option_ [Lucid.value_ ""] "-- Select Day --"
@@ -495,18 +497,18 @@ renderTimePicker =
       xOnClickOutside_ "if (timePickerOpen) closeTimePicker()"
     ]
     $ do
-      Lucid.label_ [class_ $ base [Tokens.textSm, Tokens.fontBold, Tokens.mb2, "block"]] "TIME"
+      Field.groupLabel "Time"
 
       -- Display input (opens picker)
-      Lucid.input_
+      Input.input
         [ Lucid.type_ "text",
           Lucid.placeholder_ "e.g. 8:00 PM",
+          LucidBase.makeAttributes "aria-label" "Time",
           xOnClick_ "openTimePicker()",
           xOnInput_ "timeFilter = $event.target.value",
           xBindValue_ "timePickerOpen ? timeFilter : formatTime(slot.time)",
           xOn_ "keydown.enter.prevent" "closeTimePicker()",
-          xOn_ "keydown.escape" "closeTimePicker(false)",
-          class_ $ base ["w-full", Tokens.p3, Tokens.border2, Tokens.borderMuted, Tokens.bgMain, Tokens.fgPrimary, "font-mono", Tokens.textSm]
+          xOn_ "keydown.escape" "closeTimePicker(false)"
         ]
 
       -- Dropdown list
@@ -535,7 +537,7 @@ renderTimePicker =
 renderDurationButtons :: Lucid.Html ()
 renderDurationButtons =
   Lucid.div_ $ do
-    Lucid.label_ [class_ $ base [Tokens.textSm, Tokens.fontBold, Tokens.mb2, "block"]] "DURATION"
+    Field.groupLabel "Duration"
     Lucid.div_ [class_ $ base ["flex", Tokens.gap2]] $ do
       durationButton 30 "30m"
       durationButton 60 "1hr"
@@ -562,7 +564,7 @@ renderReplayTimePicker =
     ]
     $ do
       Lucid.div_ [class_ $ base ["flex", "items-center", Tokens.gap2, Tokens.mb2]] $ do
-        Lucid.label_ [class_ $ base [Tokens.textSm, Tokens.fontBold]] "REPLAY TIME"
+        Lucid.span_ [class_ $ base [Tokens.fontBold]] "Replay Time"
         Lucid.span_ [class_ $ base [Tokens.textSm, Tokens.fgMuted]] "(optional)"
       Lucid.div_ [class_ $ base ["flex", "items-center", Tokens.gap2]] $ do
         -- Replay time input with typeahead
@@ -571,15 +573,15 @@ renderReplayTimePicker =
             xOnClickOutside_ "if (replayPickerOpen) closeReplayPicker()"
           ]
           $ do
-            Lucid.input_
+            Input.input
               [ Lucid.type_ "text",
                 Lucid.placeholder_ "e.g. 8:00 PM",
+                LucidBase.makeAttributes "aria-label" "Replay time",
                 xOnClick_ "openReplayPicker()",
                 xOnInput_ "replayFilter = $event.target.value",
                 xBindValue_ "replayPickerOpen ? replayFilter : formatTime(slot.replayTime)",
                 xOn_ "keydown.enter.prevent" "closeReplayPicker()",
-                xOn_ "keydown.escape" "closeReplayPicker(false)",
-                class_ $ base ["w-full", Tokens.p3, Tokens.border2, Tokens.borderMuted, Tokens.bgMain, Tokens.fgPrimary, "font-mono", Tokens.textSm]
+                xOn_ "keydown.escape" "closeReplayPicker(false)"
               ]
             -- Dropdown list
             Lucid.div_
@@ -604,7 +606,7 @@ renderReplayTimePicker =
         Lucid.template_ [xIf_ "slot.replayTime"] $
           Button.render
             (Button.defaults & Button.danger & Button.with [xOnClick_ "clearReplayTime()"])
-            "CLEAR"
+            "Clear"
 
 --------------------------------------------------------------------------------
 -- Start Date Picker
@@ -618,13 +620,15 @@ renderReplayTimePicker =
 renderStartDate :: Text -> Lucid.Html ()
 renderStartDate minDate =
   Lucid.div_ [xShow_ "frequency !== null", class_ $ base [Tokens.mb4]] $ do
-    Lucid.label_ [class_ $ base [Tokens.fontBold, Tokens.textSm, "block", Tokens.mb2]] "When does this schedule start?"
-    Lucid.input_ $
-      [ Lucid.type_ "date",
-        xModel_ "startDate",
-        class_ $ base [Tokens.border2, Tokens.borderMuted, Tokens.bgMain, Tokens.fgPrimary, "font-mono", "p-2"]
-      ]
-        <> [LucidBase.makeAttributes "min" minDate | not (Text.null minDate)]
+    Field.label Field.Enabled [Lucid.for_ "schedule-start-date"] "When does this schedule start?"
+    -- The shared input has the full width of its parent.
+    Lucid.div_ [class_ $ base ["max-w-xs"]] $
+      Input.input $
+        [ Lucid.type_ "date",
+          Lucid.id_ "schedule-start-date",
+          xModel_ "startDate"
+        ]
+          <> [LucidBase.makeAttributes "min" minDate | not (Text.null minDate)]
 
 -- | Hidden input that carries @startDate@ to the server on form submission.
 renderStartDateHidden :: Lucid.Html ()

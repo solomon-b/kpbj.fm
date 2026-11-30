@@ -645,6 +645,7 @@ library
     Component.ScheduleEditor
     Component.Flash
     Component.Form.Hints
+    Component.Form.HostSelect
     Component.Form.ScheduleSlot
     Component.Captcha
     Component.Card.BlogPost
@@ -873,7 +874,9 @@ test-suite kpbj-web-test
        API.Dashboard.Shows.Slug.Episode.New.Post.HandlerSpec
        API.Dashboard.Shows.Slug.Edit.Post.ScheduleDiffSpec
        Component.DashboardFrameSpec
+       Component.AudioPlayer.WaveformSpec
        Component.FlashSpec
+       Component.Form.HostSelectSpec
        Component.ScheduleEditorSpec
        API.Events.Event.Get.HandlerSpec
        API.Events.Get.HandlerSpec

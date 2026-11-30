@@ -12,9 +12,9 @@ import API.Links (apiLinks)
 import API.Types
 import Component.Card qualified as Card
 import Component.Form.Hints (markdownHint)
+import Component.Form.HostSelect (hostSelect)
 import Component.ScheduleEditor (ScheduleEditorData (..), renderScheduleEditor)
 import Data.Set (Set)
-import Data.Set qualified as Set
 import Data.String.Interpolate (i)
 import Data.Text (Text)
 import Data.Text qualified as Text
@@ -30,7 +30,6 @@ import Effects.Database.Tables.Shows qualified as Shows
 import Effects.Database.Tables.User qualified as User
 import Effects.Database.Tables.UserMetadata qualified as UserMetadata
 import Lucid qualified
-import Lucid.Alpine
 import Lucid.Form.Builder
 import Lucid.HTMX
 import Rel8 (Result)
@@ -125,7 +124,7 @@ template backend showModel userMeta isStaff schedulesJson eligibleHosts currentH
       -- Hosts Section (staff only)
       when isStaff $ do
         section "HOSTS" $ do
-          plain $ renderHostsMultiSelect eligibleHosts currentHostIds
+          plain $ hostSelect eligibleHosts currentHostIds
 
       -- Schedule Section (staff only)
       when isStaff $ do
@@ -221,73 +220,3 @@ renderSchedulePreview activeTemplates pendingTemplates pendingStartDate =
 
     padZero :: Int -> String
     padZero n = if n < 10 then "0" <> show n else show n
-
---------------------------------------------------------------------------------
--- Searchable Multi-Select for Hosts
-
--- | Render a searchable multi-select for host assignment.
-renderHostsMultiSelect :: [UserMetadata.UserWithMetadata] -> Set User.Id -> Lucid.Html ()
-renderHostsMultiSelect eligibleHosts currentHostIds = do
-  let (currentHosts, otherHosts) = partitionHosts eligibleHosts currentHostIds
-      sortedHosts = currentHosts <> otherHosts
-  Lucid.div_ [xData_ "{ search: '' }"] $ do
-    Lucid.label_ [class_ $ base ["block", Tokens.fontBold, Tokens.mb2]] "Assign Hosts"
-    Lucid.p_ [class_ $ base [Tokens.textXs, Tokens.fgMuted, Tokens.mb2]] "Select one or more hosts for this show. Regular users will be automatically promoted to Host role."
-
-    -- Search input
-    Lucid.div_ [class_ $ base [Tokens.mb2]] $ do
-      Lucid.input_
-        [ Lucid.type_ "text",
-          Lucid.placeholder_ "Search by name or email...",
-          class_ $ base [Tokens.fullWidth, Tokens.p3, Tokens.border2, Tokens.borderMuted, Tokens.bgMain, Tokens.fgPrimary, "font-mono"],
-          xModel_ "search"
-        ]
-
-    -- Results container
-    Lucid.div_ [class_ $ base [Tokens.bgAlt, Tokens.border2, Tokens.borderMuted]] $ do
-      -- Header
-      Lucid.div_ [class_ $ base [Tokens.bgInverse, Tokens.fgInverse, "border-b", Tokens.borderMuted, Tokens.p3, Tokens.fontBold, Tokens.textSm]] $
-        Lucid.toHtml ("AVAILABLE HOSTS (" <> show (length eligibleHosts) <> ")")
-
-      -- Scrollable host list
-      Lucid.div_ [class_ $ base ["max-h-64", "overflow-y-auto"]] $
-        mapM_ (renderHostOption currentHostIds) sortedHosts
-
--- | Partition hosts into current hosts and other hosts
-partitionHosts :: [UserMetadata.UserWithMetadata] -> Set User.Id -> ([UserMetadata.UserWithMetadata], [UserMetadata.UserWithMetadata])
-partitionHosts hosts currentIds =
-  let isCurrent h = Set.member h.uwmUserId currentIds
-   in (filter isCurrent hosts, filter (not . isCurrent) hosts)
-
--- | Render a single host option in the multi-select
-renderHostOption :: Set User.Id -> UserMetadata.UserWithMetadata -> Lucid.Html ()
-renderHostOption currentHostIds user =
-  let userId = user.uwmUserId
-      displayName = display user.uwmDisplayName
-      email = display user.uwmEmail
-      roleText = display user.uwmUserRole
-      userIdText = display userId
-      isCurrentHost = Set.member userId currentHostIds
-      filterCondition =
-        [i|search === '' || '#{displayName}'.toLowerCase().includes(search.toLowerCase()) || '#{email}'.toLowerCase().includes(search.toLowerCase())|]
-   in Lucid.div_
-        [ class_ $ base ["border-b", Tokens.borderMuted, Tokens.p3, Tokens.hoverBg, "cursor-pointer"],
-          xShow_ filterCondition,
-          xBindClass_ [i|{ '#{Tokens.infoBg}': $refs.host_#{userIdText}?.checked }|]
-        ]
-        $ do
-          Lucid.div_ [class_ $ base ["flex", "items-center"]] $ do
-            Lucid.input_ $
-              [ Lucid.type_ "checkbox",
-                Lucid.name_ "hosts",
-                Lucid.id_ [i|host_#{userIdText}|],
-                Lucid.value_ userIdText,
-                class_ $ base ["mr-3"],
-                xRef_ [i|host_#{userIdText}|]
-              ]
-                <> [Lucid.checked_ | isCurrentHost]
-            Lucid.label_ [Lucid.for_ [i|host_#{userIdText}|], class_ $ base ["flex-1", "cursor-pointer"]] $ do
-              Lucid.div_ [class_ $ base [Tokens.fontBold]] $ Lucid.toHtml displayName
-              Lucid.div_ [class_ $ base [Tokens.textSm, Tokens.fgMuted]] $
-                Lucid.toHtml $
-                  email <> " • " <> roleText <> if isCurrentHost then " • CURRENT HOST" else ""
