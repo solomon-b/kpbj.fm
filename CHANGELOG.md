@@ -25,6 +25,13 @@ All notable changes to KPBJ 95.9FM are documented in this file.
   - The divider in the top bar shows only between the show selector and the content after it.
 - **The user detail page in the dashboard uses the shared components.** Each section is a detail card, as on the event and station blog detail pages. Before, each section had its own 2px border. The role shows as the badge of the users list. An archived episode shows an "Archived" badge. The show and episode cards no longer change color on hover, because they are not links.
 - **The episode detail page in the dashboard uses the shared components.** The details, the audio preview, and the track list are three detail cards, as on the event detail page. The title is "Episode N". An episode with no artwork shows "No artwork" in place of the text "[EPISODE ARTWORK]". The tags are badges. The track rows no longer change color on hover, because they are not links.
+- **The show detail page in the dashboard uses the shared components and stays in the dashboard.** The page was a copy of the public show page.
+  - The header and the latest episode are detail cards, and each earlier episode is an inset card.
+  - An episode title is "Episode N" and links to the episode page of the dashboard. Before, it showed only the number and loaded the public episode page into the dashboard.
+  - The tags are badges. Before, each tag was a link that loaded the public list of shows into the dashboard.
+  - The latest episode plays with the audio player of the episode detail page, and each earlier episode has the small play button of the tables. Before, the page had two copies of its own player script.
+  - A show with no logo shows "No logo", and an episode with no artwork shows "No artwork". Before, they showed the texts "[SHOW IMAGE]" and "[EP IMG]".
+  - The empty states are the shared empty state card, with words for staff. Before, they said "Check back soon!".
 - **The Stream Settings page uses the shared components.** Each of its three panels is a detail card. The playback history is the shared table, with the dark header of the other dashboard tables. The header stays at the top while the history scrolls, as before. The history rows no longer change color on hover, because they are not links.
 - **The small forms and status texts of five dashboard pages use the shared components.**
   - The review status of a show promo is a badge, on the staff Promos page and on the Promos page of a show: yellow for a promo that waits, green for an approved one, and red for a rejected one. Before, it was bold text.
