@@ -9,8 +9,9 @@ where
 
 --------------------------------------------------------------------------------
 
-import API.Links (dashboardEphemeralUploadsLinks)
+import API.Links (dashboardEphemeralUploadsLinks, rootLink)
 import API.Types
+import App.Dashboard.Page qualified as Dashboard
 import Component.Button ((&))
 import Component.Button qualified as Button
 import Component.Card qualified as Card
@@ -23,6 +24,7 @@ import Component.Table
     renderIndexTable,
     rowAttrs,
   )
+import Component.TopBar qualified as TopBar
 import Control.Monad (forM_, when)
 import Data.Maybe (isJust)
 import Data.String.Interpolate (i)
@@ -44,6 +46,11 @@ import Servant.Links qualified as Links
 
 --------------------------------------------------------------------------------
 
+-- | The button that opens the upload form.
+uploadButton :: Lucid.Html ()
+uploadButton =
+  TopBar.action (rootLink dashboardEphemeralUploadsLinks.newGet) "Upload Ephemeral"
+
 -- | Ephemeral uploads list template
 template ::
   StorageBackend ->
@@ -51,8 +58,8 @@ template ::
   PageNumber ->
   Bool ->
   UserMetadata.Model ->
-  Lucid.Html ()
-template backend ephemeralUploads (PageNumber pageNum) hasMore userMeta = do
+  Dashboard.Page
+template backend ephemeralUploads (PageNumber pageNum) hasMore userMeta = Dashboard.page (Dashboard.TopBar mempty uploadButton) $ do
   let isStaffOrAdmin = UserMetadata.isStaffOrHigher userMeta.mUserRole
   -- Ephemeral uploads table or empty state
   Card.section Card.TablePanel [Tokens.mb8] $

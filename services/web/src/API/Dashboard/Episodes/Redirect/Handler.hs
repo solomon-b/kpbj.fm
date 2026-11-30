@@ -48,7 +48,7 @@ handler (Satisfies _ auth) cookie mFlash (foldHxReq -> hxRequest) =
     case mCurrentShow of
       Nothing ->
         -- No shows available, so render the dashboard with an empty state.
-        lift $ renderDashboardTemplate hxRequest mFlash auth.raMetadata NoShow NavEpisodes Nothing Nothing noShowsEmptyState
+        lift $ renderDashboardTemplate hxRequest mFlash auth.raMetadata NoShow NavEpisodes noShowsEmptyState
       Just currentShow -> do
         Log.logInfo "Redirecting to the episodes page of the current show" currentShow.slug
         let episodesUrl = sectionUrl SectionEpisodes currentShow

@@ -7,24 +7,20 @@ module API.Dashboard.Shows.Get.Handler (handler, action, ShowListViewData (..)) 
 
 import API.Dashboard.Shows.Get.Templates.ItemsFragment (renderItemsFragment)
 import API.Dashboard.Shows.Get.Templates.Page (template)
-import API.Links (apiLinks, dashboardShowsLinks, rootLink)
-import API.Types (DashboardShowsRoutes (..), Routes (..))
+import API.Links (apiLinks)
+import API.Types (Routes (..))
 import App.Auth.Roles (RoleAuth, Satisfies (..))
 import App.Dashboard.ShowContext (ShowContext (..))
-import App.Dashboard.Template (renderDashboardTemplate)
+import App.Dashboard.Template (renderDashboardPage)
 import App.Handler.Error (HandlerError, handleHtmlErrors, throwDatabaseError)
 import App.Monad (AppM)
-import Component.Button ((&))
-import Component.Button qualified as Button
 import Component.DashboardFrame (DashboardNav (..))
 import Component.Flash (FlashMessage)
 import Control.Monad.Trans (lift)
 import Control.Monad.Trans.Except (ExceptT)
 import Data.Int (Int64)
-import Data.Maybe (fromMaybe, isNothing)
+import Data.Maybe (fromMaybe)
 import Data.Text (Text)
-import Design (base, class_)
-import Design.Tokens qualified as Tokens
 import Domain.Types.Filter (Filter (..))
 import Domain.Types.HxRequest (HxRequest (..), foldHxReq)
 import Domain.Types.Limit (Limit)
@@ -34,7 +30,6 @@ import Effects.Database.Execute (execQuery)
 import Effects.Database.Tables.Shows qualified as Shows
 import Effects.Database.Tables.UserMetadata qualified as UserMetadata
 import Lucid qualified
-import Lucid.HTMX
 import Utils (fromRightM)
 
 --------------------------------------------------------------------------------
@@ -109,59 +104,7 @@ handler maybePage queryFilterParam statusFilterParam deletedView (Satisfies _ au
       then pure $ renderItemsFragment vd.slvIsAdmin vd.slvDeletedView vd.slvShows vd.slvPage vd.slvHasMore vd.slvQueryFilter vd.slvStatusFilter
       else do
         let showsTemplate = template vd.slvIsAdmin vd.slvDeletedView vd.slvShows vd.slvPage vd.slvHasMore vd.slvQueryFilter vd.slvStatusFilter
-            filtersContent = Just $ filtersUI vd.slvQueryFilter vd.slvStatusFilter vd.slvDeletedView
-        lift $ renderDashboardTemplate hxRequest mFlash vd.slvUserMetadata NoShow NavShows filtersContent newShowButton showsTemplate
-  where
-    newShowButton :: Maybe (Lucid.Html ())
-    newShowButton =
-      let newShowUrl = rootLink dashboardShowsLinks.newGet
-       in Just $ Button.render (Button.defaults & Button.primary & Button.dashboardLink newShowUrl) "New Show"
-
--- | Filter UI for top bar
-filtersUI :: Maybe Text -> Maybe Shows.Status -> Bool -> Lucid.Html ()
-filtersUI queryFilter statusFilter deletedView = do
-  let dashboardShowsGetUrl = rootLink $ dashboardShowsLinks.list Nothing Nothing Nothing False
-  Lucid.form_
-    [ hxGet_ dashboardShowsGetUrl,
-      hxTarget_ "#main-content",
-      hxPushUrl_ "true",
-      class_ $ base ["flex", "items-center", Tokens.gap3]
-    ]
-    $ do
-      -- Search input
-      Lucid.input_
-        [ Lucid.type_ "search",
-          Lucid.name_ "q",
-          Lucid.value_ (fromMaybe "" queryFilter),
-          Lucid.placeholder_ "Search...",
-          class_ $ base ["px-2", "py-1", Tokens.textSm, "border", Tokens.borderMuted, Tokens.bgMain, Tokens.fgPrimary, "w-32"]
-        ]
-      -- Status filter
-      Lucid.select_
-        [ Lucid.name_ "status",
-          class_ $ base ["px-2", "py-1", Tokens.textSm, "border", Tokens.borderMuted, Tokens.bgMain, Tokens.fgPrimary]
-        ]
-        $ do
-          Lucid.option_ ([Lucid.value_ ""] <> selectedWhen (isNothing statusFilter)) "All Statuses"
-          Lucid.option_ ([Lucid.value_ "active"] <> selectedWhen (statusFilter == Just Shows.Active)) "Active"
-          Lucid.option_ ([Lucid.value_ "inactive"] <> selectedWhen (statusFilter == Just Shows.Inactive)) "Inactive"
-      -- Deleted-only toggle
-      Lucid.label_
-        [class_ $ base ["flex", "items-center", "gap-1", Tokens.textSm, Tokens.fgPrimary]]
-        $ do
-          Lucid.input_
-            ( [ Lucid.type_ "checkbox",
-                Lucid.name_ "deleted",
-                Lucid.value_ "true"
-              ]
-                <> checkedWhen deletedView
-            )
-          "Deleted only"
-      -- Submit button
-      Button.render (Button.defaults & Button.small & Button.submit) "Filter"
-  where
-    selectedWhen cond = [Lucid.selected_ "selected" | cond]
-    checkedWhen cond = [Lucid.checked_ | cond]
+        lift $ renderDashboardPage hxRequest mFlash vd.slvUserMetadata NoShow NavShows showsTemplate
 
 getShowResults ::
   Limit ->

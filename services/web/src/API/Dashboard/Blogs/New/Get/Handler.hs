@@ -43,7 +43,7 @@ handler ::
 handler showSlug (Satisfies _ auth) mFlash (foldHxReq -> hxRequest) =
   handleHtmlErrors "New blog post form" apiLinks.rootGet $ do
     vd <- action auth.raUser auth.raMetadata showSlug
-    lift $ renderDashboardTemplate hxRequest mFlash vd.bnvUserMetadata (ForShow vd.bnvShowModel) NavBlog Nothing Nothing $ newBlogPostForm vd.bnvShowModel
+    lift $ renderDashboardTemplate hxRequest mFlash vd.bnvUserMetadata (ForShow vd.bnvShowModel) NavBlog $ newBlogPostForm vd.bnvShowModel
 
 --------------------------------------------------------------------------------
 

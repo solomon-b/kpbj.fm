@@ -73,8 +73,6 @@ handler productId (Satisfies _ auth) mFlash (foldHxReq -> hxRequest) =
         vd.pevUserMetadata
         NoShow
         NavStoreProducts
-        Nothing
-        Nothing
         (template vd.pevUserMetadata vd.pevProduct vd.pevImages vd.pevHasVariants vd.pevOptionsVariantsJson)
 
 --------------------------------------------------------------------------------

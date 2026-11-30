@@ -2,8 +2,12 @@ module API.Dashboard.StationBlog.Slug.Get.Templates.Page where
 
 --------------------------------------------------------------------------------
 
+import API.Links (dashboardStationBlogLinks, rootLink)
+import API.Types (DashboardStationBlogRoutes (..))
+import App.Dashboard.Page qualified as Dashboard
 import Component.Badge qualified as Badge
 import Component.Card qualified as Card
+import Component.TopBar qualified as TopBar
 import Data.Text qualified as Text
 import Data.Time (UTCTime, defaultTimeLocale, formatTime)
 import Design (base, class_)
@@ -15,13 +19,18 @@ import Effects.Database.Tables.UserMetadata qualified as UserMetadata
 import Effects.Markdown (markdownToPlainText, renderContent)
 import Lucid qualified
 
+-- | The button that opens the new post form.
+newPostButton :: Lucid.Html ()
+newPostButton =
+  TopBar.action (rootLink dashboardStationBlogLinks.newGet) "New Post"
+
 -- | Station blog post detail template
 template ::
   BlogPosts.Model ->
   [BlogTags.Model] ->
   Maybe UserMetadata.Model ->
-  Lucid.Html ()
-template post tags mAuthor = do
+  Dashboard.Page
+template post tags mAuthor = Dashboard.page (Dashboard.TopBar mempty newPostButton) $ do
   Lucid.div_ [class_ $ base [Tokens.fullWidth]] $ do
     -- Header with title
     Card.card Card.Detail [Tokens.mb6] $ do

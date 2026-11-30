@@ -114,10 +114,10 @@ renderShowDetails backend hxRequest mFlash userMetadata showModel mPage = do
     Left err -> do
       Log.logAttention "Failed to fetch show details from database" (show err)
       let content = template backend showModel [] [] [] [] [] page
-      renderDashboardTemplate hxRequest mFlash userMetadata (ForShow showModel) NavShows Nothing Nothing content
+      renderDashboardTemplate hxRequest mFlash userMetadata (ForShow showModel) NavShows content
     Right (hosts, schedule, episodes, blogPosts, tags) -> do
       let content = template backend showModel episodes hosts schedule blogPosts tags page
-      renderDashboardTemplate hxRequest mFlash userMetadata (ForShow showModel) NavShows Nothing Nothing content
+      renderDashboardTemplate hxRequest mFlash userMetadata (ForShow showModel) NavShows content
 
 fetchShowDetails ::
   UTCTime ->

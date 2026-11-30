@@ -11,8 +11,10 @@ where
 import API.Dashboard.Blogs.Get.Templates.BlogPostRow (renderStatusBadge)
 import API.Links (dashboardBlogsLinks)
 import API.Types
+import App.Dashboard.Page qualified as Dashboard
 import Component.Button ((&))
 import Component.Button qualified as Button
+import Component.TopBar qualified as TopBar
 import Control.Monad (unless)
 import Data.String.Interpolate (i)
 import Data.Text qualified as Text
@@ -42,9 +44,15 @@ blogDeleteUrl showSlug postId = Links.linkURI $ dashboardBlogsLinks.delete showS
 
 --------------------------------------------------------------------------------
 
+-- | The button that opens the new post form.
+newPostButton :: Shows.Model -> Lucid.Html ()
+newPostButton showModel =
+  let newBlogUrl = Links.linkURI $ dashboardBlogsLinks.newGet showModel.slug
+   in TopBar.action [i|/#{newBlogUrl}|] "New Post"
+
 -- | Dashboard blog post detail template
-template :: UserMetadata.Model -> Shows.Model -> ShowBlogPosts.Model -> [ShowBlogTags.Model] -> Lucid.Html ()
-template _userMeta showModel blogPost tags = do
+template :: UserMetadata.Model -> Shows.Model -> ShowBlogPosts.Model -> [ShowBlogTags.Model] -> Dashboard.Page
+template _userMeta showModel blogPost tags = Dashboard.page (Dashboard.TopBar mempty (newPostButton showModel)) $ do
   -- Back button and header
   Lucid.div_ [class_ $ base [Tokens.mb6]] $ do
     let backUrl = dashboardBlogsGetUrl showModel

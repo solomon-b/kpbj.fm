@@ -8,8 +8,9 @@ where
 
 --------------------------------------------------------------------------------
 
-import API.Links (dashboardStationIdsLinks)
+import API.Links (dashboardStationIdsLinks, rootLink)
 import API.Types
+import App.Dashboard.Page qualified as Dashboard
 import Component.Button ((&))
 import Component.Button qualified as Button
 import Component.Card qualified as Card
@@ -22,6 +23,7 @@ import Component.Table
     renderIndexTable,
     rowAttrs,
   )
+import Component.TopBar qualified as TopBar
 import Data.String.Interpolate (i)
 import Data.Text.Display (display)
 import Data.Time (UTCTime, defaultTimeLocale, formatTime)
@@ -39,14 +41,19 @@ import Servant.Links qualified as Links
 --------------------------------------------------------------------------------
 
 -- | Station IDs list template
+-- | The button that opens the upload form.
+uploadButton :: Lucid.Html ()
+uploadButton =
+  TopBar.action (rootLink dashboardStationIdsLinks.newGet) "Upload Station ID"
+
 template ::
   StorageBackend ->
   [StationIds.StationIdWithCreator] ->
   PageNumber ->
   Bool ->
   UserMetadata.Model ->
-  Lucid.Html ()
-template backend stationIds (PageNumber pageNum) hasMore _userMeta = do
+  Dashboard.Page
+template backend stationIds (PageNumber pageNum) hasMore _userMeta = Dashboard.page (Dashboard.TopBar mempty uploadButton) $ do
   -- Station IDs table or empty state
   Card.section Card.TablePanel [Tokens.mb8] $
     if null stationIds

@@ -54,8 +54,6 @@ handler (Satisfies _ auth) mFlash (foldHxReq -> hxRequest) =
         vd.ssvUserMetadata
         NoShow
         NavStreamSettings
-        Nothing
-        Nothing
         (template vd.ssvIcecastReachable vd.ssvIcecastStatus vd.ssvRecentHistory)
 
 --------------------------------------------------------------------------------

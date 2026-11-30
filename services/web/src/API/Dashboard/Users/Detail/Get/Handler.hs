@@ -87,7 +87,7 @@ handler ::
 handler targetUserId (Satisfies _ auth) mFlash (foldHxReq -> hxRequest) =
   handleHtmlErrors "User detail" dashboardLinks.home $ do
     vd <- action auth.raMetadata targetUserId
-    lift $ renderDashboardTemplate hxRequest mFlash vd.udvUserMetadata NoShow NavUsers Nothing Nothing (template vd.udvBackend vd.udvTargetUser vd.udvTargetMetadata vd.udvHostedShows vd.udvRecentEpisodes vd.udvHostedSlots)
+    lift $ renderDashboardTemplate hxRequest mFlash vd.udvUserMetadata NoShow NavUsers (template vd.udvBackend vd.udvTargetUser vd.udvTargetMetadata vd.udvHostedShows vd.udvRecentEpisodes vd.udvHostedSlots)
 
 -- | Fetch target user and their metadata, or throw NotFound
 fetchTargetUserOrNotFound ::

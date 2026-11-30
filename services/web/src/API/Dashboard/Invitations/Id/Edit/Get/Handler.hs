@@ -64,7 +64,7 @@ handler invitationId (Satisfies _ auth) mFlash (foldHxReq -> hxRequest) =
               sedMinDate = dateText (min today invitation.hiStartsOn)
             }
     lift $
-      renderDashboardTemplate hxRequest mFlash auth.raMetadata NoShow NavInvitations Nothing Nothing $
+      renderDashboardTemplate hxRequest mFlash auth.raMetadata NoShow NavInvitations $
         template invitation.hiId invitation.hiRecipientEmail editorData
 
 --------------------------------------------------------------------------------

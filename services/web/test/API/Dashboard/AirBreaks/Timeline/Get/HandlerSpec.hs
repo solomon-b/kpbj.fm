@@ -6,6 +6,7 @@ module API.Dashboard.AirBreaks.Timeline.Get.HandlerSpec where
 
 import API.Dashboard.AirBreaks.Timeline.Get.Handler (action)
 import API.Dashboard.AirBreaks.Timeline.Get.Templates.Page (DayKind (..), TimelineView (..), dayNav, template)
+import App.Dashboard.Page (Page (..), TopBar (..))
 import Control.Monad (void)
 import Control.Monad.IO.Class (liftIO)
 import Control.Monad.Trans.Except (runExceptT)
@@ -130,7 +131,7 @@ renderedDay :: AppM Lazy.Text
 renderedDay =
   runExceptT (action noon (fromGregorian 2025 1 6)) >>= \case
     Left err -> error ("Expected a view, got " <> show err)
-    Right v -> pure (Lucid.renderText (template v))
+    Right v -> pure (Lucid.renderText (pageBody (template v)))
 
 -- | The noon slot has no episode for the day and one earlier episode. The
 -- page shows the rerun, and still flags the slot.
@@ -192,7 +193,7 @@ tintRerun =
 -- holds the given first item, then ephemeral fill, and it has the given flag.
 tintPage :: Content -> Flag -> Lazy.Text
 tintPage firstContent flag =
-  Lucid.renderText . template $
+  Lucid.renderText . pageBody . template $
     TimelineView
       { tvDay = fromGregorian 2025 1 6,
         tvKind = FutureDay,
@@ -241,8 +242,12 @@ showsOnlyScheduled cfg = bracketAppM cfg $ do
       let at hour = pacificToUtc (LocalTime (fromGregorian 2025 1 6) (TimeOfDay hour 0 0))
       map (segStart . svSegment) (tvSegments v) `shouldBe` [at 11]
       -- An item airs at noon, so the page marks it.
-      Lazy.isInfixOf "id=\"now\"" (Lucid.renderText (template v)) `shouldBe` True
+      Lazy.isInfixOf "id=\"now\"" (Lucid.renderText (pageBody (template v))) `shouldBe` True
       -- The NOW link scrolls to it and adds no entry to the browser history.
       let nav = Lucid.renderText (dayNav v)
       Lazy.isInfixOf "scrollIntoView" nav `shouldBe` True
       Lazy.isInfixOf "return false" nav `shouldBe` True
+      -- The page gives the day navigation to the top bar. Only the day
+      -- navigation has the text "return false".
+      Lazy.isInfixOf "return false" (Lucid.renderText (tbLeading (pageTopBar (template v)))) `shouldBe` True
+      Lazy.isInfixOf "return false" (Lucid.renderText (pageBody (template v))) `shouldBe` False

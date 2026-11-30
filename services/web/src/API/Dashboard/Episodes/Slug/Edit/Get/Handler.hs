@@ -11,7 +11,7 @@ import API.Types
 import App.Auth.Roles (RoleAuth, Satisfies (..))
 import App.Config (Environment)
 import App.Dashboard.ShowContext (ShowContext (..))
-import App.Dashboard.Template (renderDashboardTemplate)
+import App.Dashboard.Template (renderDashboardPage)
 import App.Domains (audioUploadUrl)
 import App.Handler.Error (HandlerError, handleRedirectErrors, throwDatabaseError, throwNotAuthorized, throwNotFound, throwValidationError)
 import App.Monad (AppM)
@@ -27,7 +27,6 @@ import Data.Has (getter)
 import Data.Has qualified as Has
 import Data.Maybe (isJust)
 import Data.Text (Text)
-import Data.Text.Display (display)
 import Data.Time (getCurrentTime)
 import Domain.Types.HxRequest (HxRequest (..), foldHxReq)
 import Domain.Types.Slug (Slug)
@@ -60,17 +59,14 @@ handler ::
 handler showSlug episodeNumber (Satisfies _ auth) mFlash (foldHxReq -> hxRequest) =
   handleRedirectErrors "Episode edit" (dashboardEpisodesLinks.list showSlug Nothing) $ do
     vd <- action auth.raUser auth.raMetadata showSlug episodeNumber
-    let statsContent = Lucid.span_ [] $ Lucid.toHtml $ "Episode #" <> display vd.eevEditContext.eecEpisode.episodeNumber
     html <-
       lift $
-        renderDashboardTemplate
+        renderDashboardPage
           hxRequest
           mFlash
           vd.eevUserMetadata
           (ForShow vd.eevShowModel)
           NavEpisodes
-          (Just statsContent)
-          Nothing
           (template vd.eevEditContext)
     pure $ Servant.noHeader html
 

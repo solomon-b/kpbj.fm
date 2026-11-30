@@ -20,7 +20,6 @@ module Component.BreakItems
     renderItemsFragment,
     renderUploadForm,
     renderEditForm,
-    renderActionButton,
     audioHint,
 
     -- * Formatting
@@ -37,6 +36,7 @@ where
 
 import API.Links (dashboardUnderwritersLinks, rootLink)
 import API.Types (DashboardUnderwritersRoutes (..))
+import App.Dashboard.Page qualified as Dashboard
 import Component.Button ((&))
 import Component.Button qualified as Button
 import Component.Card qualified as Card
@@ -50,6 +50,7 @@ import Component.Table
     renderTableFragment,
     rowAttrs,
   )
+import Component.TopBar qualified as TopBar
 import Control.Monad (forM_)
 import Data.Int (Int64)
 import Data.Map.Strict (Map)
@@ -139,8 +140,8 @@ renderListPage ::
   PageNumber ->
   -- | Whether a further page exists
   Bool ->
-  Lucid.Html ()
-renderListPage backend urls mNames items (PageNumber pageNum) hasMore =
+  Dashboard.Page
+renderListPage backend urls mNames items (PageNumber pageNum) hasMore = Dashboard.page (Dashboard.TopBar mempty (renderActionButton urls)) $ do
   Card.section Card.TablePanel [Tokens.mb8] $
     if null items
       then renderEmptyState urls
@@ -270,12 +271,10 @@ renderEmptyState urls =
     Lucid.p_ [class_ $ base [Theme.fgMuted, "mt-2"]] $
       Lucid.toHtml ("Upload one to start filling break windows." :: Text)
 
--- | The button that sits in the dashboard top bar.
+-- | The upload button of the top bar.
 renderActionButton :: SectionUrls -> Lucid.Html ()
 renderActionButton urls =
-  Button.render
-    (Button.defaults & Button.primary & Button.dashboardLink newUrl)
-    (Lucid.toHtml ("Upload " <> urls.suNoun))
+  TopBar.action newUrl (Lucid.toHtml ("Upload " <> urls.suNoun))
   where
     newUri = urls.suNewGetUrl
     newUrl = [i|/#{newUri}|] :: Text

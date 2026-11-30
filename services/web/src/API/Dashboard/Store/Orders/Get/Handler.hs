@@ -41,6 +41,4 @@ handler (Satisfies _ auth) mFlash (foldHxReq -> hxRequest) =
         auth.raMetadata
         NoShow
         NavStoreOrders
-        Nothing
-        Nothing
         (template orders)

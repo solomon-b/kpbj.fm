@@ -1,12 +1,14 @@
 -- | Render a dashboard page inside the dashboard frame.
 module App.Dashboard.Template
-  ( renderDashboardTemplate,
+  ( renderDashboardPage,
+    renderDashboardTemplate,
   )
 where
 
 --------------------------------------------------------------------------------
 
 import App.Dashboard.CurrentShow (fetchDashboardShows)
+import App.Dashboard.Page (Page, page)
 import App.Dashboard.ShowContext (ShowContext (..))
 import App.Monad (AppM)
 import Component.DashboardFrame (DashboardNav)
@@ -20,14 +22,9 @@ import Lucid qualified
 
 --------------------------------------------------------------------------------
 
--- | Render a dashboard page.
+-- | Render a dashboard page that supplies nothing for the top bar.
 --
--- A full page request gets the dashboard frame. An HTMX request gets the
--- content, and the sidebar navigation and the top bar out of band. The
--- content of a page about a show has the cookie script in front of it.
---
--- The top bar needs the options of the show selector only for a page about a
--- show, so only that case runs the query. It runs for both request types.
+-- The top bar still shows, with the show selector and the back link.
 renderDashboardTemplate ::
   HxRequest ->
   -- | The flash message of the request, from 'App.Flash.ReadFlash'. Only a
@@ -36,13 +33,34 @@ renderDashboardTemplate ::
   UserMetadata.Model ->
   ShowContext ->
   DashboardNav ->
-  -- | Stats for the top bar
-  Maybe (Lucid.Html ()) ->
-  -- | Action button for the top bar
-  Maybe (Lucid.Html ()) ->
+  -- | The body of the page
   Lucid.Html () ->
   AppM (Lucid.Html ())
-renderDashboardTemplate hxRequest mFlash userMetadata showContext activeNav statsContent actionButton templateContent = do
+renderDashboardTemplate hxRequest mFlash userMetadata showContext activeNav body =
+  renderDashboardPage hxRequest mFlash userMetadata showContext activeNav (page mempty body)
+
+-- | Render a dashboard page.
+--
+-- A full page request gets the dashboard frame. An HTMX request gets the
+-- body, and the sidebar navigation and the top bar out of band. The body of
+-- a page about a show has the cookie script in front of it.
+--
+-- The top bar needs the options of the show selector only for a page about a
+-- show, so only that case runs the query. It runs for both request types.
+--
+-- The template of the page builds the 'Page'. A handler does not build a
+-- part of the top bar.
+renderDashboardPage ::
+  HxRequest ->
+  -- | The flash message of the request, from 'App.Flash.ReadFlash'. Only a
+  -- full page shows it.
+  Maybe FlashMessage ->
+  UserMetadata.Model ->
+  ShowContext ->
+  DashboardNav ->
+  Page ->
+  AppM (Lucid.Html ())
+renderDashboardPage hxRequest mFlash userMetadata showContext activeNav templateContent = do
   selectorShows <- case showContext of
     NoShow -> pure []
     ForShow _ -> fetchDashboardShows userMetadata
@@ -54,8 +72,6 @@ renderDashboardTemplate hxRequest mFlash userMetadata showContext activeNav stat
           showContext
           selectorShows
           activeNav
-          statsContent
-          actionButton
           templateContent
     IsNotHxRequest -> do
       mGoogleAnalyticsId <- asks getter
@@ -66,6 +82,4 @@ renderDashboardTemplate hxRequest mFlash userMetadata showContext activeNav stat
         showContext
         selectorShows
         activeNav
-        statsContent
-        actionButton
         templateContent

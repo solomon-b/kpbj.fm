@@ -59,4 +59,4 @@ handler (Satisfies _ auth) mFlash (foldHxReq -> hxRequest) =
   handleHtmlErrors "Ephemeral upload form" apiLinks.rootGet $ do
     vd <- action auth.raMetadata
     let content = ephemeralUploadForm vd.unvUploadUrl
-    lift $ renderDashboardTemplate hxRequest mFlash vd.unvUserMetadata NoShow NavEphemeralUploads Nothing Nothing content
+    lift $ renderDashboardTemplate hxRequest mFlash vd.unvUserMetadata NoShow NavEphemeralUploads content

@@ -7,6 +7,7 @@ module API.Dashboard.Store.Products.Get.Templates (template, renderProductRow) w
 
 import API.Links (dashboardStoreProductsLinks, rootLink)
 import API.Types (DashboardStoreProductsRoutes (..))
+import App.Dashboard.Page qualified as Dashboard
 import Component.Badge qualified as Badge
 import Component.Button ((&))
 import Component.Button qualified as Button
@@ -19,6 +20,7 @@ import Component.Table
     renderIndexTable,
     rowAttrs,
   )
+import Component.TopBar qualified as TopBar
 import Data.String.Interpolate (i)
 import Data.Text (Text)
 import Data.Text.Display (display)
@@ -33,9 +35,19 @@ import Lucid.HTMX (hxInclude_, hxOnAfterRequest_, hxPost_, hxSwap_, hxTarget_)
 
 --------------------------------------------------------------------------------
 
+-- | The "New Product" button of the top bar.
+--
+-- It sends the 'show-create' event. The page listens for it with
+-- @\@show-create.window@ and shows the inline create row.
+newProductButton :: Lucid.Html ()
+newProductButton =
+  TopBar.actionWith
+    (Button.with [Lucid.onclick_ "window.dispatchEvent(new CustomEvent('show-create'))"])
+    "New Product"
+
 -- | Products list template.
-template :: [Products.Model] -> Lucid.Html ()
-template products =
+template :: [Products.Model] -> Dashboard.Page
+template products = Dashboard.page (Dashboard.TopBar mempty newProductButton) $ do
   Lucid.div_
     [ xData_ "{ showCreate: false }",
       xOn_ "show-create.window" "showCreate = true",

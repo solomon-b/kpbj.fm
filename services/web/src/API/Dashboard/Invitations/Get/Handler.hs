@@ -5,16 +5,14 @@ module API.Dashboard.Invitations.Get.Handler (handler) where
 --------------------------------------------------------------------------------
 
 import API.Dashboard.Invitations.Get.Templates.Page (template)
-import API.Links (apiLinks, dashboardInvitationsLinks, rootLink)
-import API.Types (DashboardInvitationsRoutes (..), Routes (..))
+import API.Links (apiLinks)
+import API.Types (Routes (..))
 import App.Auth.Roles (RoleAuth, Satisfies (..))
 import App.BaseUrl qualified
 import App.Dashboard.ShowContext (ShowContext (..))
-import App.Dashboard.Template (renderDashboardTemplate)
+import App.Dashboard.Template (renderDashboardPage)
 import App.Handler.Error (handleHtmlErrors, throwDatabaseError)
 import App.Monad (AppM)
-import Component.Button ((&))
-import Component.Button qualified as Button
 import Component.DashboardFrame (DashboardNav (..))
 import Component.Flash (FlashMessage)
 import Control.Monad.Trans (lift)
@@ -38,19 +36,10 @@ handler (Satisfies _ auth) mFlash (foldHxReq -> hxRequest) =
     invitations <- fromRightM throwDatabaseError $ execQuery HostInvitation.getAllWithCreator
     appBaseUrl <- lift App.BaseUrl.baseUrl
     lift $
-      renderDashboardTemplate
+      renderDashboardPage
         hxRequest
         mFlash
         auth.raMetadata
         NoShow
         NavInvitations
-        Nothing
-        (Just actionButton)
         (template appBaseUrl invitations)
-
--- | Action button for creating a new invitation.
-actionButton :: Lucid.Html ()
-actionButton =
-  Button.render (Button.defaults & Button.primary & Button.dashboardLink newInvitationUrl) "New Invitation"
-  where
-    newInvitationUrl = rootLink dashboardInvitationsLinks.newGet

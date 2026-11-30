@@ -18,6 +18,7 @@ import API.Dashboard.StationBlog.Slug.Get.Templates.Page qualified as DashboardS
 import API.Shows.Slug.Episode.Get.Templates.Page qualified as PublicEpisodePage
 import API.Shows.Slug.Get.Templates.ShowHeader qualified as PublicShowHeader
 import API.Store.Products.Slug.Get.Templates qualified as PublicProductPage
+import App.Dashboard.Page (Page (..))
 import Component.Card.BlogPost (BlogPostCardData (..), renderBlogPostCard)
 import Data.Text (Text)
 import Data.Text qualified as Text
@@ -92,15 +93,15 @@ spec = describe "Markdown in long text fields" $ do
       render html `shouldSatisfy` rendersBold
 
     it "renders the station blog content" $ do
-      let html = DashboardStationBlogPage.template (sampleBlogPost Nothing boldMarkdown) [] Nothing
+      let html = pageBody $ DashboardStationBlogPage.template (sampleBlogPost Nothing boldMarkdown) [] Nothing
       render html `shouldSatisfy` rendersBold
 
     it "renders the show blog content" $ do
-      let html = DashboardShowBlogPage.template sampleUserMetadata (sampleShow Nothing) (sampleShowBlogPost Nothing boldMarkdown) []
+      let html = pageBody $ DashboardShowBlogPage.template sampleUserMetadata (sampleShow Nothing) (sampleShowBlogPost Nothing boldMarkdown) []
       render html `shouldSatisfy` rendersBold
 
     it "renders the event description" $ do
-      let html = DashboardEventPage.template (sampleEvent boldMarkdown) Nothing
+      let html = pageBody $ DashboardEventPage.template (sampleEvent boldMarkdown) Nothing
       render html `shouldSatisfy` rendersBold
 
   describe "dashboard summaries strip Markdown" $ do
@@ -109,11 +110,11 @@ spec = describe "Markdown in long text fields" $ do
       render html `shouldSatisfy` stripsBold
 
     it "strips Markdown from the station blog excerpt" $ do
-      let html = DashboardStationBlogPage.template (sampleBlogPost (Just boldMarkdown) "Plain content") [] Nothing
+      let html = pageBody $ DashboardStationBlogPage.template (sampleBlogPost (Just boldMarkdown) "Plain content") [] Nothing
       render html `shouldSatisfy` stripsBold
 
     it "strips Markdown from the show blog excerpt" $ do
-      let html = DashboardShowBlogPage.template sampleUserMetadata (sampleShow Nothing) (sampleShowBlogPost (Just boldMarkdown) "Plain content") []
+      let html = pageBody $ DashboardShowBlogPage.template sampleUserMetadata (sampleShow Nothing) (sampleShowBlogPost (Just boldMarkdown) "Plain content") []
       render html `shouldSatisfy` stripsBold
 
     it "strips Markdown from the episode row snippet" $ do

@@ -9,11 +9,13 @@ module Component.DashboardFrameSpec (spec) where
 
 import API.Links (dashboardEphemeralUploadsLinks, dashboardLinks, rootLink)
 import API.Types (DashboardEphemeralUploadsRoutes (..), DashboardRoutes (..))
+import App.Dashboard.Page qualified as Dashboard
 import App.Dashboard.ShowContext (ShowContext (..), ShowSection (..))
 import Component.Banner (BannerType (..))
 import Component.DashboardFrame (DashboardNav (..), sectionUrl)
 import Component.DashboardFrame qualified as DashboardFrame
 import Component.Flash (FlashMessage (..))
+import Component.TopBar qualified as TopBar
 import Data.Int (Int64)
 import Data.String.Interpolate (i)
 import Data.Text (Text)
@@ -92,6 +94,44 @@ spec = describe "Component.DashboardFrame" $ do
       html `shouldSatisfy` Text.isInfixOf "id=\"dashboard-nav\""
       html `shouldSatisfy` Text.isInfixOf "id=\"dashboard-top-bar\""
       html `shouldNotSatisfy` Text.isInfixOf "hx-swap-oob"
+
+  describe "top bar" $ do
+    it "is on a page that supplies no top bar content" $ do
+      let bar = topBarPart (renderFrame NoShow [] NavEvents)
+      bar `shouldSatisfy` Text.isInfixOf "Back to Site"
+
+    it "has the show selector on a show page" $
+      topBarPart (renderFrame (ForShow showB) [showA, showB] NavEpisodes)
+        `shouldSatisfy` Text.isInfixOf "id=\"show-selector\""
+
+    it "has the content of the page between the selector and the Back to Site link" $ do
+      let bar = topBarPart (renderHtmxResponse (ForShow showB) [showA, showB] NavEpisodes)
+          position needle = Text.length . fst $ Text.breakOn needle bar
+      position "id=\"show-selector\"" `shouldSatisfy` (< position "the leading part")
+      position "the leading part" `shouldSatisfy` (< position "the trailing part")
+      position "the trailing part" `shouldSatisfy` (< position "Back to Site")
+
+    it "keeps the content of the page out of the body" $ do
+      let html = renderHtmxResponse NoShow [] NavEvents
+          (beforeBar, _bar) = Text.breakOn "id=\"dashboard-top-bar\"" html
+      beforeBar `shouldSatisfy` Text.isInfixOf "<p>content</p>"
+      beforeBar `shouldNotSatisfy` Text.isInfixOf "the leading part"
+
+    it "has a divider only between the selector and the content of the page" $ do
+      topBarPart (renderHtmxResponse (ForShow showB) [showA, showB] NavEpisodes)
+        `shouldSatisfy` Text.isInfixOf "border-l"
+      topBarPart (renderHtmxResponse NoShow [] NavEvents)
+        `shouldNotSatisfy` Text.isInfixOf "border-l"
+
+    it "gives the selector the box of the other top bar controls" $ do
+      let tag = openingTag "<select id=\"show-selector\"" (renderFrame (ForShow showB) [showA, showB] NavEpisodes)
+      filter (\c -> not (Text.isInfixOf c tag)) TopBar.controlClasses `shouldBe` []
+      tag `shouldNotSatisfy` Text.isInfixOf "theme-bg-inverse"
+
+    it "has no selector and no Back to Site link in the sidebar" $ do
+      let sidebar = sidebarPart (renderFrame (ForShow showB) [showA, showB] NavEpisodes)
+      sidebar `shouldNotSatisfy` Text.isInfixOf "id=\"show-selector\""
+      sidebar `shouldNotSatisfy` Text.isInfixOf "Back to Site"
 
   describe "sidebar colors" $ do
     it "uses the inverse text color only on the active item" $ do
@@ -223,12 +263,9 @@ spec = describe "Component.DashboardFrame" $ do
       openingTag "<nav id=\"dashboard-nav\"" (renderHtmxResponse NoShow [] NavEvents)
         `shouldSatisfy` Text.isInfixOf "hx-swap-oob=\"innerHTML\""
 
-    it "sends the top bar out of band" $ do
-      let html = renderHtmxResponse NoShow [] NavEvents
-      openingTag "<header id=\"dashboard-top-bar\"" html
+    it "sends the top bar out of band" $
+      openingTag "<header id=\"dashboard-top-bar\"" (renderHtmxResponse NoShow [] NavEvents)
         `shouldSatisfy` Text.isInfixOf "hx-swap-oob=\"true\""
-      html `shouldSatisfy` Text.isInfixOf "the stats"
-      html `shouldSatisfy` Text.isInfixOf "the action"
 
     it "has no document head" $
       renderHtmxResponse NoShow [] NavEvents
@@ -255,9 +292,14 @@ renderHtmxResponse showContext selectorShows activeNav =
       showContext
       selectorShows
       activeNav
-      (Just (Lucid.span_ "the stats"))
-      (Just (Lucid.span_ "the action"))
-      (Lucid.p_ "content")
+      ( Dashboard.page
+          (Dashboard.TopBar (Lucid.span_ "the leading part") (Lucid.span_ "the trailing part"))
+          (Lucid.p_ "content")
+      )
+
+-- | The top bar: the text from the @header@ element to its end tag.
+topBarPart :: Text -> Text
+topBarPart = fst . Text.breakOn "</header>" . snd . Text.breakOn "id=\"dashboard-top-bar\""
 
 -- | The sidebar: the text from the @aside@ element to its end tag.
 sidebarPart :: Text -> Text
@@ -280,9 +322,7 @@ renderFrameWithFlash mFlash showContext selectorShows activeNav =
         showContext
         selectorShows
         activeNav
-        Nothing
-        Nothing
-        mempty
+        (Dashboard.page mempty mempty)
 
 -- | A flash message.
 created :: FlashMessage

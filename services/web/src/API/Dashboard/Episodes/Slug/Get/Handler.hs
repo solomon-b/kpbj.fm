@@ -99,8 +99,6 @@ handler showSlug episodeNumber (Satisfies _ auth) mFlash (foldHxReq -> hxRequest
         vd.edvUserMetadata
         (ForShow vd.edvShowModel)
         NavEpisodes
-        Nothing
-        Nothing
         content
 
 -- | Which episodes a role may open in the dashboard.

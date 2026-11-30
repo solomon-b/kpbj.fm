@@ -6,15 +6,13 @@ module API.Dashboard.StationBlog.Slug.Get.Handler (handler, action, StationBlogD
 --------------------------------------------------------------------------------
 
 import API.Dashboard.StationBlog.Slug.Get.Templates.Page (template)
-import API.Links (dashboardStationBlogLinks, rootLink)
+import API.Links (dashboardStationBlogLinks)
 import API.Types (DashboardStationBlogRoutes (..))
 import App.Auth.Roles (RoleAuth, Satisfies (..))
 import App.Dashboard.ShowContext (ShowContext (..))
-import App.Dashboard.Template (renderDashboardTemplate)
+import App.Dashboard.Template (renderDashboardPage)
 import App.Handler.Error (HandlerError, handleHtmlErrors, throwDatabaseError, throwNotFound)
 import App.Monad (AppM)
-import Component.Button ((&))
-import Component.Button qualified as Button
 import Component.DashboardFrame (DashboardNav (..))
 import Component.Flash (FlashMessage)
 import Control.Monad.Trans (lift)
@@ -68,21 +66,13 @@ handler postId _slug (Satisfies _ auth) mFlash (foldHxReq -> hxRequest) =
     vd <- action auth.raMetadata postId
     let postTemplate = template vd.sbdvPost vd.sbdvTags vd.sbdvAuthor
     lift $
-      renderDashboardTemplate
+      renderDashboardPage
         hxRequest
         mFlash
         vd.sbdvUserMetadata
         NoShow
         NavStationBlog
-        Nothing
-        (Just actionButton)
         postTemplate
-
--- | Action button for creating new blog post
-actionButton :: Lucid.Html ()
-actionButton =
-  let newPostUrl = rootLink dashboardStationBlogLinks.newGet
-   in Button.render (Button.defaults & Button.primary & Button.dashboardLink newPostUrl) "New Post"
 
 -- | Fetch blog post with tags and author, throwing on error or not found.
 fetchBlogPostOrNotFound ::

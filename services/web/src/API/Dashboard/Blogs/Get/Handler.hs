@@ -1,4 +1,3 @@
-{-# LANGUAGE QuasiQuotes #-}
 {-# LANGUAGE ViewPatterns #-}
 
 module API.Dashboard.Blogs.Get.Handler where
@@ -7,16 +6,14 @@ module API.Dashboard.Blogs.Get.Handler where
 
 import API.Dashboard.Blogs.Get.Templates.ItemsFragment (renderItemsFragment)
 import API.Dashboard.Blogs.Get.Templates.Page (template)
-import API.Links (apiLinks, dashboardBlogsLinks)
+import API.Links (apiLinks)
 import API.Types
 import App.Auth.Roles (RoleAuth, Satisfies (..))
 import App.Dashboard.CurrentShow (fetchDashboardShows)
 import App.Dashboard.ShowContext (ShowContext (..))
-import App.Dashboard.Template (renderDashboardTemplate)
+import App.Dashboard.Template (renderDashboardPage)
 import App.Handler.Error (HandlerError, handleHtmlErrors, throwDatabaseError, throwNotFound)
 import App.Monad (AppM)
-import Component.Button ((&))
-import Component.Button qualified as Button
 import Component.DashboardFrame (DashboardNav (..))
 import Component.Flash (FlashMessage)
 import Control.Monad.Trans (lift)
@@ -24,7 +21,6 @@ import Control.Monad.Trans.Except (ExceptT)
 import Data.Int (Int64)
 import Data.List (find)
 import Data.Maybe (fromMaybe, listToMaybe)
-import Data.String.Interpolate (i)
 import Domain.Types.HxRequest (HxRequest (..), foldHxReq)
 import Domain.Types.Limit (Limit)
 import Domain.Types.Offset (Offset)
@@ -35,7 +31,6 @@ import Effects.Database.Tables.Shows qualified as Shows
 import Effects.Database.Tables.UserMetadata qualified as UserMetadata
 import Hasql.Transaction qualified as Txn
 import Lucid qualified
-import Servant.Links qualified as Links
 import Utils (fromRightM)
 
 --------------------------------------------------------------------------------
@@ -60,21 +55,9 @@ handler showSlug maybePage (Satisfies _ auth) mFlash (foldHxReq -> hxRequest) =
           pure $ renderItemsFragment showModel vd.blvPosts vd.blvPage vd.blvHasMore
       else case vd.blvCurrentShow of
         Nothing ->
-          lift $ renderDashboardTemplate hxRequest mFlash vd.blvUserMetadata NoShow NavBlog (statsContent []) Nothing (template Nothing [] vd.blvPage False)
+          lift $ renderDashboardPage hxRequest mFlash vd.blvUserMetadata NoShow NavBlog (template Nothing [] vd.blvPage False)
         Just showModel ->
-          lift $ renderDashboardTemplate hxRequest mFlash vd.blvUserMetadata (ForShow showModel) NavBlog (statsContent vd.blvPosts) (actionButton showModel) (template (Just showModel) vd.blvPosts vd.blvPage vd.blvHasMore)
-  where
-    statsContent :: [ShowBlogPosts.Model] -> Maybe (Lucid.Html ())
-    statsContent blogPosts =
-      Just $
-        Lucid.span_ [] $
-          Lucid.toHtml $
-            show (length blogPosts) <> " posts"
-
-    actionButton :: Shows.Model -> Maybe (Lucid.Html ())
-    actionButton showModel =
-      let newBlogUrl = Links.linkURI $ dashboardBlogsLinks.newGet showModel.slug
-       in Just $ Button.render (Button.defaults & Button.primary & Button.dashboardLink [i|/#{newBlogUrl}|]) "New Post"
+          lift $ renderDashboardPage hxRequest mFlash vd.blvUserMetadata (ForShow showModel) NavBlog (template (Just showModel) vd.blvPosts vd.blvPage vd.blvHasMore)
 
 --------------------------------------------------------------------------------
 

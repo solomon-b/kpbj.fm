@@ -2,8 +2,12 @@ module API.Dashboard.Events.Slug.Get.Templates.Page where
 
 --------------------------------------------------------------------------------
 
+import API.Links (dashboardEventsLinks, rootLink)
+import API.Types (DashboardEventsRoutes (..))
+import App.Dashboard.Page qualified as Dashboard
 import Component.Badge qualified as Badge
 import Component.Card qualified as Card
+import Component.TopBar qualified as TopBar
 import Data.Time (UTCTime, defaultTimeLocale, formatTime)
 import Design (base, class_)
 import Design.Tokens qualified as Tokens
@@ -13,12 +17,17 @@ import Effects.Database.Tables.UserMetadata qualified as UserMetadata
 import Effects.Markdown (renderContent)
 import Lucid qualified
 
+-- | The button that opens the new event form.
+newEventButton :: Lucid.Html ()
+newEventButton =
+  TopBar.action (rootLink dashboardEventsLinks.newGet) "New Event"
+
 -- | Event detail template
 template ::
   Events.Model ->
   Maybe UserMetadata.Model ->
-  Lucid.Html ()
-template event mAuthor = do
+  Dashboard.Page
+template event mAuthor = Dashboard.page (Dashboard.TopBar mempty newEventButton) $ do
   Lucid.div_ [Lucid.class_ Tokens.fullWidth] $ do
     -- Header with title
     Card.card Card.Detail [Tokens.mb6] $ do

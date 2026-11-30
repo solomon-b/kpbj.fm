@@ -122,7 +122,7 @@ handler slug host@(Satisfies _ auth) mFlash (foldHxReq -> hxRequest) =
     void $ authorizeShow host slug
     vd <- action auth.raMetadata slug
     let editTemplate = template vd.sevBackend vd.sevShowModel vd.sevUserMetadata vd.sevIsStaff vd.sevSchedulesJson vd.sevEligibleHosts vd.sevCurrentHostIds vd.sevExistingTags vd.sevScheduleStartDate vd.sevScheduleMinDate vd.sevCurrentScheduleTemplates vd.sevPendingScheduleTemplates
-    lift $ renderDashboardTemplate hxRequest mFlash vd.sevUserMetadata (ForShow vd.sevShowModel) NavSettings Nothing Nothing editTemplate
+    lift $ renderDashboardTemplate hxRequest mFlash vd.sevUserMetadata (ForShow vd.sevShowModel) NavSettings editTemplate
 
 -- | Fetch show by slug, throwing NotFound if not found
 fetchShowOrNotFound ::

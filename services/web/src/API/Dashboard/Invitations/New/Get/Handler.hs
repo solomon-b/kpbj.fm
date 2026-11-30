@@ -29,4 +29,4 @@ handler ::
   AppM (Lucid.Html ())
 handler (Satisfies _ auth) mFlash (foldHxReq -> hxRequest) =
   handleHtmlErrors "New invitation form" apiLinks.rootGet $ do
-    lift $ renderDashboardTemplate hxRequest mFlash auth.raMetadata NoShow NavInvitations Nothing Nothing template
+    lift $ renderDashboardTemplate hxRequest mFlash auth.raMetadata NoShow NavInvitations template

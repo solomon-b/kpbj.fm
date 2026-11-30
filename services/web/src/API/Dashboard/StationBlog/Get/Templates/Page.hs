@@ -9,8 +9,9 @@ where
 
 --------------------------------------------------------------------------------
 
-import API.Links (blogLinks, dashboardStationBlogLinks)
+import API.Links (blogLinks, dashboardStationBlogLinks, rootLink)
 import API.Types
+import App.Dashboard.Page qualified as Dashboard
 import Component.Badge qualified as Badge
 import Component.Button ((&))
 import Component.Button qualified as Button
@@ -24,6 +25,7 @@ import Component.Table
     renderIndexTable,
     rowAttrs,
   )
+import Component.TopBar qualified as TopBar
 import Data.Int (Int64)
 import Data.String.Interpolate (i)
 import Data.Text.Display (display)
@@ -37,13 +39,18 @@ import Lucid qualified
 import Lucid.HTMX
 import Servant.Links qualified as Links
 
+-- | The button that opens the new post form.
+newPostButton :: Lucid.Html ()
+newPostButton =
+  TopBar.action (rootLink dashboardStationBlogLinks.newGet) "New Post"
+
 -- | Station blog posts list template
 template ::
   [BlogPosts.Model] ->
   Int64 ->
   Bool ->
-  Lucid.Html ()
-template posts currentPage hasMore = do
+  Dashboard.Page
+template posts currentPage hasMore = Dashboard.page (Dashboard.TopBar mempty newPostButton) $ do
   -- Blog posts table or empty state
   Card.section Card.TablePanel [Tokens.mb8] $
     if null posts

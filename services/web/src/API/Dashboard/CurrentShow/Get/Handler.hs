@@ -56,7 +56,7 @@ handler section (Satisfies _ auth) cookie mFlash (foldHxReq -> hxRequest) =
     mUrl <- action cookie auth.raMetadata section
     case mUrl of
       Nothing ->
-        lift $ renderDashboardTemplate hxRequest mFlash auth.raMetadata NoShow (navFor section) Nothing Nothing noShowsEmptyState
+        lift $ renderDashboardTemplate hxRequest mFlash auth.raMetadata NoShow (navFor section) noShowsEmptyState
       Just url -> do
         Log.logInfo "Redirecting to the current show" (show url)
         lift $ case hxRequest of

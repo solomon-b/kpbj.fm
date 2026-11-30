@@ -7,15 +7,13 @@ module API.Dashboard.StationBlog.Get.Handler (handler, action, StationBlogListVi
 
 import API.Dashboard.StationBlog.Get.Templates.ItemsFragment (renderItemsFragment)
 import API.Dashboard.StationBlog.Get.Templates.Page (template)
-import API.Links (apiLinks, dashboardStationBlogLinks, rootLink)
+import API.Links (apiLinks)
 import API.Types
 import App.Auth.Roles (RoleAuth, Satisfies (..))
 import App.Dashboard.ShowContext (ShowContext (..))
-import App.Dashboard.Template (renderDashboardTemplate)
+import App.Dashboard.Template (renderDashboardPage)
 import App.Handler.Error (HandlerError, handleHtmlErrors, throwDatabaseError)
 import App.Monad (AppM)
-import Component.Button ((&))
-import Component.Button qualified as Button
 import Component.DashboardFrame (DashboardNav (..))
 import Component.Flash (FlashMessage)
 import Control.Monad.Trans (lift)
@@ -86,21 +84,13 @@ handler maybePage (Satisfies _ auth) mFlash (foldHxReq -> hxRequest) =
       else do
         let postsTemplate = template vd.sbvdPosts vd.sbvdPage vd.sbvdHasMore
         lift $
-          renderDashboardTemplate
+          renderDashboardPage
             hxRequest
             mFlash
             vd.sbvdUserMetadata
             NoShow
             NavStationBlog
-            Nothing
-            (Just actionButton)
             postsTemplate
-
--- | Action button for creating new blog post
-actionButton :: Lucid.Html ()
-actionButton =
-  let newPostUrl = rootLink dashboardStationBlogLinks.newGet
-   in Button.render (Button.defaults & Button.primary & Button.dashboardLink newPostUrl) "New Post"
 
 fetchBlogPosts ::
   Limit ->

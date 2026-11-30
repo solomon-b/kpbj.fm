@@ -1,5 +1,4 @@
 {-# LANGUAGE OverloadedRecordDot #-}
-{-# LANGUAGE QuasiQuotes #-}
 {-# LANGUAGE ViewPatterns #-}
 
 module API.Dashboard.Blogs.Slug.Get.Handler where
@@ -7,21 +6,18 @@ module API.Dashboard.Blogs.Slug.Get.Handler where
 --------------------------------------------------------------------------------
 
 import API.Dashboard.Blogs.Slug.Get.Templates.Page (template)
-import API.Links (apiLinks, dashboardBlogsLinks)
+import API.Links (apiLinks)
 import API.Types
 import App.Auth.Roles (RoleAuth, Satisfies (..))
 import App.Dashboard.ShowContext (ShowContext (..))
-import App.Dashboard.Template (renderDashboardTemplate)
+import App.Dashboard.Template (renderDashboardPage)
 import App.Handler.Error (HandlerError, handleHtmlErrors, throwDatabaseError, throwNotAuthorized, throwNotFound)
 import App.Monad (AppM)
-import Component.Button ((&))
-import Component.Button qualified as Button
 import Component.DashboardFrame (DashboardNav (..))
 import Component.Flash (FlashMessage)
 import Control.Monad.Trans (lift)
 import Control.Monad.Trans.Except (ExceptT)
 import Data.Either (fromRight)
-import Data.String.Interpolate (i)
 import Domain.Types.HxRequest (HxRequest, foldHxReq)
 import Domain.Types.Slug (Slug)
 import Effects.Database.Execute (execQuery)
@@ -31,7 +27,6 @@ import Effects.Database.Tables.Shows qualified as Shows
 import Effects.Database.Tables.User qualified as User
 import Effects.Database.Tables.UserMetadata qualified as UserMetadata
 import Lucid qualified
-import Servant.Links qualified as Links
 import Utils (fromMaybeM, fromRightM)
 
 --------------------------------------------------------------------------------
@@ -48,12 +43,7 @@ handler showSlug postId (Satisfies _ auth) mFlash (foldHxReq -> hxRequest) =
   handleHtmlErrors "Show blog post detail" apiLinks.rootGet $ do
     vd <- action auth.raUser auth.raMetadata showSlug postId
     let content = template vd.bdvUserMetadata vd.bdvShowModel vd.bdvBlogPost vd.bdvTags
-    lift $ renderDashboardTemplate hxRequest mFlash vd.bdvUserMetadata (ForShow vd.bdvShowModel) NavBlog Nothing (actionButton vd.bdvShowModel) content
-  where
-    actionButton :: Shows.Model -> Maybe (Lucid.Html ())
-    actionButton showModel =
-      let newBlogUrl = Links.linkURI $ dashboardBlogsLinks.newGet showModel.slug
-       in Just $ Button.render (Button.defaults & Button.primary & Button.dashboardLink [i|/#{newBlogUrl}|]) "New Post"
+    lift $ renderDashboardPage hxRequest mFlash vd.bdvUserMetadata (ForShow vd.bdvShowModel) NavBlog content
 
 --------------------------------------------------------------------------------
 

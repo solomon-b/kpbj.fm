@@ -11,6 +11,7 @@ where
 
 import API.Links (dashboardUsersLinks)
 import API.Types
+import App.Dashboard.Page qualified as Dashboard
 import Component.Badge qualified as Badge
 import Component.Button ((&))
 import Component.Button qualified as Button
@@ -24,9 +25,11 @@ import Component.Table
     renderIndexTable,
     rowAttrs,
   )
+import Component.TopBar (Option (..))
+import Component.TopBar qualified as TopBar
 import Control.Monad (when)
 import Data.Int (Int64)
-import Data.Maybe (isJust)
+import Data.Maybe (isJust, isNothing)
 import Data.String.Interpolate (i)
 import Data.Text (Text)
 import Data.Text.Display (display)
@@ -41,7 +44,32 @@ import Lucid qualified
 import Lucid.HTMX
 import Servant.Links qualified as Links
 
--- | Users list template (filters are now in the top bar)
+-- | The filter form of the top bar.
+filtersUI :: Maybe Text -> Maybe UserMetadata.UserRole -> UserSortBy -> Lucid.Html ()
+filtersUI queryFilter roleFilter sortBy =
+  TopBar.filters [i|/#{dashboardUsersGetUrl}|] $ do
+    TopBar.search "q" "Search..." queryFilter
+    TopBar.select
+      "role"
+      [ Option "" "All Roles" (isNothing roleFilter),
+        Option "User" "User" (roleFilter == Just UserMetadata.User),
+        Option "Host" "Host" (roleFilter == Just UserMetadata.Host),
+        Option "Staff" "Staff" (roleFilter == Just UserMetadata.Staff),
+        Option "Admin" "Admin" (roleFilter == Just UserMetadata.Admin)
+      ]
+    TopBar.select
+      "sort"
+      [ Option "newest" "Newest" (sortBy == JoinDateNewest),
+        Option "oldest" "Oldest" (sortBy == JoinDateOldest),
+        Option "name" "Name A-Z" (sortBy == NameAZ),
+        Option "shows" "Show Count" (sortBy == ShowCount),
+        Option "status" "Status" (sortBy == StatusSuspended)
+      ]
+  where
+    dashboardUsersGetUrl :: Links.URI
+    dashboardUsersGetUrl = Links.linkURI $ dashboardUsersLinks.list Nothing Nothing Nothing Nothing
+
+-- | Users list template: the filters for the top bar, and the table.
 template ::
   -- | Viewer's user ID (to prevent self-deletion)
   User.Id ->
@@ -54,8 +82,8 @@ template ::
   Maybe Text ->
   Maybe UserMetadata.UserRole ->
   UserSortBy ->
-  Lucid.Html ()
-template viewerId viewerRole now users currentPage hasMore maybeQuery maybeRoleFilter sortBy = do
+  Dashboard.Page
+template viewerId viewerRole now users currentPage hasMore maybeQuery maybeRoleFilter sortBy = Dashboard.page (Dashboard.TopBar (filtersUI maybeQuery maybeRoleFilter sortBy) mempty) $ do
   -- User table or empty state
   Card.section Card.TablePanel [Tokens.mb8] $
     if null users

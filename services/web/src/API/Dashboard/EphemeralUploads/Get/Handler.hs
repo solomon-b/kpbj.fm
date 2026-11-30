@@ -7,15 +7,13 @@ module API.Dashboard.EphemeralUploads.Get.Handler (handler, action, UploadListVi
 
 import API.Dashboard.EphemeralUploads.Get.Templates.ItemsFragment (renderItemsFragment)
 import API.Dashboard.EphemeralUploads.Get.Templates.Page (template)
-import API.Links (apiLinks, dashboardEphemeralUploadsLinks, rootLink)
+import API.Links (apiLinks)
 import API.Types
 import App.Auth.Roles (RoleAuth, Satisfies (..))
 import App.Dashboard.ShowContext (ShowContext (..))
-import App.Dashboard.Template (renderDashboardTemplate)
+import App.Dashboard.Template (renderDashboardPage)
 import App.Handler.Error (HandlerError, handleHtmlErrors, throwDatabaseError)
 import App.Monad (AppM)
-import Component.Button ((&))
-import Component.Button qualified as Button
 import Component.DashboardFrame (DashboardNav (..))
 import Component.Flash (FlashMessage)
 import Control.Monad.Reader (asks)
@@ -94,15 +92,9 @@ handler maybePage (Satisfies _ auth) mFlash (foldHxReq -> hxRequest) =
       then pure $ renderItemsFragment vd.ulvBackend vd.ulvIsStaffOrAdmin vd.ulvEphemeralUploads vd.ulvPage vd.ulvHasMore
       else do
         let ephemeralUploadsTemplate = template vd.ulvBackend vd.ulvEphemeralUploads vd.ulvPage vd.ulvHasMore vd.ulvUserMetadata
-        lift $ renderDashboardTemplate hxRequest mFlash vd.ulvUserMetadata NoShow NavEphemeralUploads Nothing (Just actionButton) ephemeralUploadsTemplate
+        lift $ renderDashboardPage hxRequest mFlash vd.ulvUserMetadata NoShow NavEphemeralUploads ephemeralUploadsTemplate
 
 fetchEphemeralUploads :: Bool -> Limit -> Offset -> ExceptT HandlerError AppM [EphemeralUploads.EphemeralUploadWithCreator]
 fetchEphemeralUploads includeFlagged limit offset =
   fromRightM throwDatabaseError $
     execQuery (EphemeralUploads.getAllEphemeralUploads includeFlagged (limit + 1) offset)
-
--- | Action button for creating new ephemeral upload
-actionButton :: Lucid.Html ()
-actionButton =
-  let newEphemeralUploadUrl = rootLink dashboardEphemeralUploadsLinks.newGet
-   in Button.render (Button.defaults & Button.primary & Button.dashboardLink newEphemeralUploadUrl) "Upload Ephemeral"

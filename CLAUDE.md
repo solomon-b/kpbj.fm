@@ -31,7 +31,8 @@ See [ARCHITECTURE.md](ARCHITECTURE.md) for system topology and CI/CD. See [READM
 - HTMX swaps HTML fragments (no JSON API + SPA)
 - `renderTemplate hxRequest mFlash mUserInfo content` returns full page or fragment based on `HX-Request` header
 - `renderUnauthTemplate hxRequest mFlash content` for unauthenticated pages
-- `renderDashboardTemplate hxRequest mFlash userMetadata showContext nav stats actionButton content` (in `App.Dashboard.Template`) for dashboard pages. Pass `NoShow` for a page that is not about a show, and `ForShow show` for a page about one show. Do not load shows for the sidebar in a handler.
+- `renderDashboardTemplate hxRequest mFlash userMetadata showContext nav content` (in `App.Dashboard.Template`) for a dashboard page that puts nothing in the top bar. Pass `NoShow` for a page that is not about a show, and `ForShow show` for a page about one show. Do not load shows for the top bar in a handler.
+- `renderDashboardPage hxRequest mFlash userMetadata showContext nav page` for a dashboard page that puts a summary, filters, date navigation, or an action button in the top bar. The template of the page builds the `Page` with `Dashboard.page (Dashboard.TopBar leading trailing) body` (`App.Dashboard.Page`). The frame draws the top bar on every page, and adds the show selector and the "Back to Site" link. Do not build a part of the top bar in a handler. Build the two sides only from the parts in `Component.TopBar`.
 - `mFlash` is the flash message of the request. Every page route has the `ReadFlash` combinator (`App.Flash`), which gives the handler a `Maybe FlashMessage`. Pass it to the frame function. A full page renders it as a banner, and `Middleware.Flash` then deletes the `_flash` cookie.
 - Persistent music player survives navigation
 
@@ -166,7 +167,7 @@ functionName ::
 - `Component.Banner`: flash and status banners (see HTMX Response Patterns).
 - `Component.PageHeader`: the page title on mobile and tablet.
 - `Component.InfiniteScroll`: lists that load more rows on scroll.
-
+- `Component.TopBar`: the parts of the dashboard top bar. `summary` for counts and other summary text, `filters` with `search`, `select`, `checkbox`, and `date` for a filter form, `label` for strong text, `button` for a small secondary button, and `action` for the main action of the page. A filter form has no submit button. An action label is in Title Case, with the verb first and no symbol.
 **Style with the `Design` DSL.** Write `class_ $ base [...]`, and add `tablet [...]` or `desktop [...]` for responsive classes. Use a `Design.Tokens` token when its output is exactly the class that you need. Add a token only for a design value (a color, a spacing, or a type size) that has no token and appears in 3 or more places. Layout classes such as `flex` get no token. Do not write a raw `Lucid.class_ "…"` with Tailwind classes. Semantic CSS class names such as `fb-*` and `eg-*` are the exception.
 
 **Theme colors.** Theme colors come from CSS variables through the tokens. Do not use Tailwind palette colors such as `gray-*` or `red-*`. Do not use a `--theme-*` variable that the themes do not define. For a status tint, use the `color-mix` token, such as `Tokens.warningBg`. Do not put an opacity modifier on a `var()` color, such as `bg-[var(--theme-warning)]/10`, because Tailwind v3 writes no rule for it.

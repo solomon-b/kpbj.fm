@@ -15,6 +15,7 @@ where
 
 import API.Links (dashboardInvitationsLinks, inviteLinks, rootLink)
 import API.Types (DashboardInvitationsRoutes (..), InviteRoutes (..))
+import App.Dashboard.Page qualified as Dashboard
 import Component.Badge qualified as Badge
 import Component.Button ((&))
 import Component.Button qualified as Button
@@ -26,6 +27,7 @@ import Component.Table
     renderIndexTable,
     rowAttrs,
   )
+import Component.TopBar qualified as TopBar
 import Data.Aeson (Value (..))
 import Data.Aeson.KeyMap qualified as KeyMap
 import Data.Int (Int64)
@@ -48,14 +50,19 @@ import Servant.Links qualified as Links
 
 --------------------------------------------------------------------------------
 
+-- | The button that opens the new invitation form.
+newInvitationButton :: Lucid.Html ()
+newInvitationButton =
+  TopBar.action (rootLink dashboardInvitationsLinks.newGet) "New Invitation"
+
 -- | Template for the invitations list page.
 template ::
   -- | Base URL for building invite links
   Text ->
   -- | List of invitations with creator info
   [HostInvitation.ModelWithCreator] ->
-  Lucid.Html ()
-template appBaseUrl invitations =
+  Dashboard.Page
+template appBaseUrl invitations = Dashboard.page (Dashboard.TopBar mempty newInvitationButton) $ do
   Card.section Card.TablePanel [Tokens.mb8] $
     if null invitations
       then renderEmptyState

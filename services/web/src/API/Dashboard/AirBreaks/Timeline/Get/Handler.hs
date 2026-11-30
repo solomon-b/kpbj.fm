@@ -8,12 +8,12 @@ where
 
 --------------------------------------------------------------------------------
 
-import API.Dashboard.AirBreaks.Timeline.Get.Templates.Page (DayKind (..), TimelineView (..), dayNav, template)
+import API.Dashboard.AirBreaks.Timeline.Get.Templates.Page (DayKind (..), TimelineView (..), template)
 import API.Links (apiLinks)
 import API.Types (Routes (..))
 import App.Auth.Roles (RoleAuth, Satisfies (..))
 import App.Dashboard.ShowContext (ShowContext (..))
-import App.Dashboard.Template (renderDashboardTemplate)
+import App.Dashboard.Template (renderDashboardPage)
 import App.Handler.Error (HandlerError, handleHtmlErrors, throwDatabaseError)
 import App.Monad (AppM)
 import Component.DashboardFrame (DashboardNav (..))
@@ -47,14 +47,12 @@ handler mDay (Satisfies _ auth) mFlash (foldHxReq -> hxRequest) =
     let day = fromMaybe (pacificDay now) (mDay >>= parseDateYMD)
     view <- action now day
     lift $
-      renderDashboardTemplate
+      renderDashboardPage
         hxRequest
         mFlash
         auth.raMetadata
         NoShow
         NavTimeline
-        (Just (dayNav view))
-        Nothing
         (template view)
 
 -- | The timeline of a day.

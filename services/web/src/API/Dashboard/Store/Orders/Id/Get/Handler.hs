@@ -50,6 +50,4 @@ handler orderId (Satisfies _ auth) mFlash (foldHxReq -> hxRequest) =
         auth.raMetadata
         NoShow
         NavStoreOrders
-        Nothing
-        Nothing
         (template order items)

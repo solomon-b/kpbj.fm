@@ -10,8 +10,9 @@ where
 
 --------------------------------------------------------------------------------
 
-import API.Links (dashboardEventsLinks, eventsLinks)
+import API.Links (dashboardEventsLinks, eventsLinks, rootLink)
 import API.Types
+import App.Dashboard.Page qualified as Dashboard
 import Component.Badge qualified as Badge
 import Component.Button ((&))
 import Component.Button qualified as Button
@@ -25,6 +26,7 @@ import Component.Table
     renderIndexTable,
     rowAttrs,
   )
+import Component.TopBar qualified as TopBar
 import Data.Int (Int64)
 import Data.String.Interpolate (i)
 import Data.Text (Text)
@@ -39,13 +41,18 @@ import Lucid qualified
 import Lucid.HTMX
 import Servant.Links qualified as Links
 
+-- | The button that opens the new event form.
+newEventButton :: Lucid.Html ()
+newEventButton =
+  TopBar.action (rootLink dashboardEventsLinks.newGet) "New Event"
+
 -- | Events list template
 template ::
   [Events.Model] ->
   Int64 ->
   Bool ->
-  Lucid.Html ()
-template events currentPage hasMore = do
+  Dashboard.Page
+template events currentPage hasMore = Dashboard.page (Dashboard.TopBar mempty newEventButton) $ do
   -- Events table or empty state
   Card.section Card.TablePanel [Tokens.mb8] $
     if null events

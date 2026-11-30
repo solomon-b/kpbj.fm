@@ -41,8 +41,6 @@ handler (Satisfies _ auth) mFlash (foldHxReq -> hxRequest) =
         vd.plvUserMetadata
         NoShow
         NavSitePages
-        Nothing
-        Nothing
         (template vd.plvPages)
 
 --------------------------------------------------------------------------------

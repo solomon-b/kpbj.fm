@@ -105,8 +105,6 @@ handler blogPostId urlSlug (Satisfies _ auth) mFlash (foldHxReq -> hxRequest) =
             vd.sbevUserMetadata
             NoShow
             NavStationBlog
-            Nothing
-            Nothing
             editTemplate
       else do
         Log.logInfo "Redirecting to canonical blog edit URL" vd.sbevCanonicalUrl
