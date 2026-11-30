@@ -88,10 +88,7 @@ renderStatusBadge = \case
   Deleted -> Badge.badge Badge.Regular Badge.Error "Deleted"
 
 renderTag :: BlogTags.Model -> Lucid.Html ()
-renderTag tag =
-  Lucid.span_
-    [class_ $ base ["px-3", "py-1", Tokens.textSm, Tokens.bgAlt, "rounded"]]
-    $ Lucid.toHtml tag.btmName
+renderTag tag = Badge.badge Badge.Compact Badge.Neutral (Lucid.toHtml tag.btmName)
 
 formatDateTime :: UTCTime -> String
 formatDateTime = formatTime defaultTimeLocale "%b %d, %Y at %l:%M %p"
