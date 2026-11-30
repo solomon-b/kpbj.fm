@@ -36,13 +36,13 @@ spec = describe "Component.Card" $ do
     classSet (Card.card Inset [] "x")
       `shouldBe` sort ["bg-[var(--theme-bg-alt)]", "border-2", "border-[var(--theme-border-muted)]", "p-4"]
 
-  it "renders a table panel card with the old classes" $
+  it "renders a table panel card with rounded corners that clip its content" $
     classSet (Card.card TablePanel [] "x")
-      `shouldBe` sort ["bg-[var(--theme-bg)]", "rounded", "overflow-hidden"]
+      `shouldBe` sort ["bg-[var(--theme-bg)]", "rounded", "overflow-hidden", "*:rounded-b"]
 
   it "renders a table panel section with a bottom margin" $
     render (Card.section TablePanel ["mb-8"] "x")
-      `shouldBe` "<section class=\"bg-[var(--theme-bg)] rounded overflow-hidden mb-8\">x</section>"
+      `shouldBe` "<section class=\"bg-[var(--theme-bg)] rounded overflow-hidden *:rounded-b mb-8\">x</section>"
 
   it "adds the extra classes of the caller" $
     classSet (Card.card Auth ["text-center"] "x")

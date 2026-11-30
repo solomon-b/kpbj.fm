@@ -54,6 +54,12 @@ data Variant
     Inset
   | -- | The box around the table of a dashboard list page: the page
     -- background and rounded corners. It clips the table to the corners.
+    --
+    -- The panel rounds the corners, and the table does not. The header of
+    -- the table fills the top corners. The border of the table is a direct
+    -- child of the panel, so the panel gives it the radius at the bottom. A
+    -- table that is deeper in the panel, below other content, keeps square
+    -- corners.
     TablePanel
   deriving stock (Eq, Show, Enum, Bounded)
 
@@ -68,7 +74,7 @@ classes = \case
   Auth -> [Tokens.bgMain, Tokens.p8]
   Detail -> [Tokens.bgMain, "rounded", Tokens.p6]
   Inset -> [Tokens.bgAlt, Tokens.border2, Tokens.borderMuted, Tokens.p4]
-  TablePanel -> [Tokens.bgMain, "rounded", "overflow-hidden"]
+  TablePanel -> [Tokens.bgMain, "rounded", "overflow-hidden", "*:rounded-b"]
 
 --------------------------------------------------------------------------------
 -- Rendering
