@@ -19,6 +19,8 @@ import API.Links (dashboardStoreOrdersLinks, rootLink)
 import API.Types (DashboardStoreOrdersRoutes (..))
 import Component.Button ((&))
 import Component.Button qualified as Button
+import Component.Card qualified as Card
+import Component.Input qualified as Input
 import Component.Table (ColumnAlign (..), ColumnHeader (..), TableConfig (..), renderTableWithBodyId, rowAttrs)
 import Data.String.Interpolate (i)
 import Data.Text (Text)
@@ -32,6 +34,7 @@ import Domain.Types.Cents qualified as Cents
 import Effects.Database.Tables.OrderItems qualified as OrderItems
 import Effects.Database.Tables.Orders qualified as Orders
 import Lucid qualified
+import Lucid.Base qualified as LucidBase
 import Lucid.HTMX (hxPost_, hxSwap_, hxTarget_)
 
 --------------------------------------------------------------------------------
@@ -43,7 +46,7 @@ template :: Orders.Model -> [OrderItems.Model] -> Lucid.Html ()
 template order items =
   Lucid.div_
     [ Lucid.id_ "order-detail",
-      class_ $ base [Tokens.bgMain, Tokens.p6]
+      class_ $ base (Card.classes Card.Detail)
     ]
     (orderDetailContent order items)
 
@@ -131,7 +134,7 @@ renderShippingAddress order =
     Lucid.h2_
       [class_ $ base [Tokens.fontBold, Tokens.mb4, "uppercase", Tokens.textSm, Tokens.fgMuted]]
       "Shipping Address"
-    Lucid.div_ [class_ $ base [Tokens.bgAlt, Tokens.p4, "border", Tokens.borderDefault]] $ do
+    Card.card Card.Inset [] $ do
       Lucid.p_ [class_ $ base [Tokens.textSm]] $
         Lucid.toHtml (order.oShippingFirstName <> " " <> order.oShippingLastName)
       Lucid.p_ [class_ $ base [Tokens.textSm]] $
@@ -159,18 +162,16 @@ renderOrderTotals order =
         Lucid.h2_
           [class_ $ base [Tokens.fontBold, Tokens.mb4, "uppercase", Tokens.textSm, Tokens.fgMuted]]
           "Order Totals"
-        Lucid.div_
-          [class_ $ base [Tokens.bgAlt, Tokens.p4, "border", Tokens.borderDefault, "space-y-1"]]
-          $ do
-            renderTotalLine "Subtotal" (Cents.formatDisplay order.oSubtotalCents)
-            renderTotalLine shippingLabel (Cents.formatDisplay order.oShippingCents)
-            renderTotalLine "Tax" (Cents.formatDisplay order.oTaxCents)
-            Lucid.div_
-              [class_ $ base ["flex", "justify-between", "border-t", Tokens.borderDefault, "pt-1", "mt-1"]]
-              $ do
-                Lucid.span_ [class_ $ base [Tokens.textSm, Tokens.fontBold]] "Total"
-                Lucid.span_ [class_ $ base [Tokens.textSm, Tokens.fontBold]] $
-                  Lucid.toHtml (Cents.formatDisplay order.oTotalCents)
+        Card.card Card.Inset ["space-y-1"] $ do
+          renderTotalLine "Subtotal" (Cents.formatDisplay order.oSubtotalCents)
+          renderTotalLine shippingLabel (Cents.formatDisplay order.oShippingCents)
+          renderTotalLine "Tax" (Cents.formatDisplay order.oTaxCents)
+          Lucid.div_
+            [class_ $ base ["flex", "justify-between", "border-t", Tokens.borderDefault, "pt-1", "mt-1"]]
+            $ do
+              Lucid.span_ [class_ $ base [Tokens.textSm, Tokens.fontBold]] "Total"
+              Lucid.span_ [class_ $ base [Tokens.textSm, Tokens.fontBold]] $
+                Lucid.toHtml (Cents.formatDisplay order.oTotalCents)
 
 renderTotalLine :: Text -> Text -> Lucid.Html ()
 renderTotalLine label amount =
@@ -187,11 +188,9 @@ renderStripeInfo order =
         Lucid.h2_
           [class_ $ base [Tokens.fontBold, Tokens.mb4, "uppercase", Tokens.textSm, Tokens.fgMuted]]
           "Stripe"
-        Lucid.div_
-          [class_ $ base [Tokens.bgAlt, Tokens.p4, "border", Tokens.borderDefault]]
-          $ do
-            Lucid.p_ [class_ $ base [Tokens.textSm, Tokens.fgMuted]] "Payment Intent ID"
-            Lucid.p_ [class_ $ base [Tokens.textSm, "font-mono"]] $ Lucid.toHtml piId
+        Card.card Card.Inset [] $ do
+          Lucid.p_ [class_ $ base [Tokens.textSm, Tokens.fgMuted]] "Payment Intent ID"
+          Lucid.p_ [class_ $ base [Tokens.textSm, "font-mono"]] $ Lucid.toHtml piId
 
 renderTrackingSection :: Orders.Model -> Lucid.Html ()
 renderTrackingSection order =
@@ -203,28 +202,26 @@ renderTrackingSection order =
       Nothing ->
         Lucid.p_ [class_ $ base [Tokens.textSm, Tokens.fgMuted]] "No tracking information yet."
       Just trackingNum ->
-        Lucid.div_
-          [class_ $ base [Tokens.bgAlt, Tokens.p4, "border", Tokens.borderDefault, "space-y-2"]]
-          $ do
-            Lucid.div_ $ do
-              Lucid.span_ [class_ $ base [Tokens.textSm, Tokens.fgMuted]] "Tracking Number: "
-              Lucid.span_ [class_ $ base [Tokens.textSm, "font-mono"]] $ Lucid.toHtml trackingNum
-            case order.oLabelUrl of
-              Nothing -> pure ()
-              Just labelUrl ->
-                Lucid.div_ $
-                  Lucid.a_
-                    [ Lucid.href_ labelUrl,
-                      Lucid.download_ "",
-                      class_ $
-                        base
-                          [ Tokens.textSm,
-                            Tokens.fontBold,
-                            Tokens.successText,
-                            "underline"
-                          ]
-                    ]
-                    "Download Shipping Label"
+        Card.card Card.Inset ["space-y-2"] $ do
+          Lucid.div_ $ do
+            Lucid.span_ [class_ $ base [Tokens.textSm, Tokens.fgMuted]] "Tracking Number: "
+            Lucid.span_ [class_ $ base [Tokens.textSm, "font-mono"]] $ Lucid.toHtml trackingNum
+          case order.oLabelUrl of
+            Nothing -> pure ()
+            Just labelUrl ->
+              Lucid.div_ $
+                Lucid.a_
+                  [ Lucid.href_ labelUrl,
+                    Lucid.download_ "",
+                    class_ $
+                      base
+                        [ Tokens.textSm,
+                          Tokens.fontBold,
+                          Tokens.successText,
+                          "underline"
+                        ]
+                  ]
+                  "Download Shipping Label"
 
 renderNotesSection :: Orders.Model -> Lucid.Html ()
 renderNotesSection order =
@@ -240,21 +237,10 @@ renderNotesSection order =
             class_ $ base ["space-y-2"]
           ]
           $ do
-            Lucid.textarea_
+            Input.textarea
               [ Lucid.name_ "notes",
                 Lucid.rows_ "4",
-                class_ $
-                  base
-                    [ "w-full",
-                      Tokens.bgMain,
-                      Tokens.fgPrimary,
-                      "border",
-                      Tokens.borderDefault,
-                      Tokens.p2,
-                      Tokens.textSm,
-                      "font-mono",
-                      "resize-y"
-                    ]
+                LucidBase.makeAttributes "aria-label" "Notes"
               ]
               $ Lucid.toHtml order.oNotes
             Button.render (Button.defaults & Button.submit) "Save Notes"

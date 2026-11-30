@@ -23,6 +23,8 @@ import API.Types (DashboardStoreOrdersRoutes (..))
 import Component.Banner (BannerType (..), renderBanner)
 import Component.Button ((&))
 import Component.Button qualified as Button
+import Component.Card qualified as Card
+import Component.Choice qualified as Choice
 import Data.Foldable (for_)
 import Data.Text (Text)
 import Data.Text qualified as Text
@@ -70,54 +72,23 @@ ratesTemplate shipment rates orderId =
                 Lucid.name_ "shipment_id",
                 Lucid.value_ shipment.id
               ]
-            Lucid.div_
-              [class_ $ base [Tokens.mb4]]
-              $ for_ rates renderRateOption
+            Lucid.div_ [class_ $ base [Tokens.mb4]] $
+              Choice.tileGroup [] $
+                for_ rates renderRateOption
             Button.render (Button.defaults & Button.primary & Button.submit) "Purchase Label"
   where
     labelUrl :: Text
     labelUrl = rootLink $ dashboardStoreOrdersLinks.purchaseLabel orderId
 
--- | Render a single rate radio button row.
+-- | One rate as a tile: the carrier and the service, then the price, then
+-- the delivery time. The tiles are the tiles of the episode schedule.
 renderRateOption :: Rate -> Lucid.Html ()
 renderRateOption r =
-  Lucid.label_
-    [ class_ $
-        base
-          [ "flex",
-            "items-center",
-            "justify-between",
-            Tokens.border2,
-            Tokens.borderDefault,
-            Tokens.p4,
-            Tokens.mb2,
-            "cursor-pointer"
-          ]
-    ]
-    $ do
-      Lucid.div_
-        [class_ $ base ["flex", "items-center", Tokens.gap4]]
-        $ do
-          Lucid.input_
-            [ Lucid.type_ "radio",
-              Lucid.name_ "rate_id",
-              Lucid.value_ r.id,
-              Lucid.required_ "true",
-              class_ $ base ["cursor-pointer"]
-            ]
-          Lucid.div_ $ do
-            Lucid.span_
-              [class_ $ base [Tokens.fontBold, Tokens.fgPrimary]]
-              $ Lucid.toHtml (r.carrier <> " " <> r.service)
-            case r.deliveryDays of
-              Nothing -> mempty
-              Just days ->
-                Lucid.span_
-                  [class_ $ base [Tokens.textSm, Tokens.fgMuted, "ml-2"]]
-                  $ Lucid.toHtml (deliveryDaysLabel days)
-      Lucid.span_
-        [class_ $ base [Tokens.fontBold, Tokens.fgPrimary]]
-        $ Lucid.toHtml displayPrice
+  Choice.tileOption
+    ("rate-" <> r.id)
+    [Lucid.name_ "rate_id", Lucid.value_ r.id, Lucid.required_ "true"]
+    (Lucid.toHtml (r.carrier <> " " <> r.service))
+    (Lucid.toHtml displayPrice : foldMap (pure . Lucid.toHtml . deliveryDaysLabel) r.deliveryDays)
   where
     displayPrice :: Text
     displayPrice =
@@ -142,32 +113,29 @@ successTemplate ::
   Lucid.Html ()
 successTemplate trackingNumber mLabelUrl = do
   renderBanner Success "Label Purchased" "Shipping label purchased and saved."
-  Lucid.div_
-    [ class_ $ base [Tokens.bgAlt, Tokens.p4, "border", Tokens.borderDefault, "space-y-2"]
-    ]
-    $ do
-      Lucid.p_
-        [class_ $ base [Tokens.textSm, Tokens.fontBold, Tokens.successText]]
-        "Label purchased successfully."
-      if Text.null trackingNumber
-        then pure ()
-        else Lucid.div_ $ do
-          Lucid.span_ [class_ $ base [Tokens.textSm, Tokens.fgMuted]] "Tracking Number: "
-          Lucid.span_ [class_ $ base [Tokens.textSm, "font-mono"]] $
-            Lucid.toHtml trackingNumber
-      case mLabelUrl of
-        Nothing -> pure ()
-        Just labelUrl ->
-          Lucid.div_ $
-            Lucid.a_
-              [ Lucid.href_ labelUrl,
-                Lucid.download_ "",
-                class_ $
-                  base
-                    [ Tokens.textSm,
-                      Tokens.fontBold,
-                      Tokens.successText,
-                      "underline"
-                    ]
-              ]
-              "Download Shipping Label"
+  Card.card Card.Inset ["space-y-2"] $ do
+    Lucid.p_
+      [class_ $ base [Tokens.textSm, Tokens.fontBold, Tokens.successText]]
+      "Label purchased successfully."
+    if Text.null trackingNumber
+      then pure ()
+      else Lucid.div_ $ do
+        Lucid.span_ [class_ $ base [Tokens.textSm, Tokens.fgMuted]] "Tracking Number: "
+        Lucid.span_ [class_ $ base [Tokens.textSm, "font-mono"]] $
+          Lucid.toHtml trackingNumber
+    case mLabelUrl of
+      Nothing -> pure ()
+      Just labelUrl ->
+        Lucid.div_ $
+          Lucid.a_
+            [ Lucid.href_ labelUrl,
+              Lucid.download_ "",
+              class_ $
+                base
+                  [ Tokens.textSm,
+                    Tokens.fontBold,
+                    Tokens.successText,
+                    "underline"
+                  ]
+            ]
+            "Download Shipping Label"
