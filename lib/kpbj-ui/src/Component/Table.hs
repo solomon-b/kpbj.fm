@@ -19,6 +19,10 @@ module Component.Table
     rowAttrs,
     clickableCellAttrs,
 
+    -- * Dense tables with groups of rows
+    groupRow,
+    compactCellClasses,
+
     -- * Pagination
     PaginationConfig (..),
     renderNoscriptPagination,
@@ -232,6 +236,38 @@ clickableCellAttrs url =
     hxTarget_ "#main-content",
     hxPushUrl_ "true"
   ]
+
+--------------------------------------------------------------------------------
+-- Dense Tables with Groups of Rows
+--------------------------------------------------------------------------------
+
+-- | A row that heads a group of rows, such as the segment of a day: one cell
+-- across every column, with the alternate background and bold text.
+--
+-- Example usage:
+--
+-- @
+-- Table.groupRow "segment-1" 5 "1:00 PM – 2:00 PM"
+-- @
+groupRow ::
+  -- | Id of the row, for a link to the group
+  Text ->
+  -- | Number of columns
+  Int ->
+  Lucid.Html () ->
+  Lucid.Html ()
+groupRow rowId columnCount =
+  Lucid.tr_ [Lucid.id_ rowId]
+    . Lucid.td_
+      [ Lucid.colspan_ [i|#{columnCount}|],
+        class_ $ base [Tokens.px4, Tokens.py2, Tokens.fontBold, Tokens.bgAlt, "border-t", Theme.borderMuted]
+      ]
+
+-- | The classes of a cell in a dense table, such as a table with a row for
+-- each item of a day. The cell has the horizontal padding of a header cell,
+-- and its text stays on one line.
+compactCellClasses :: [Text]
+compactCellClasses = [Tokens.px4, "py-1", "border-t", Theme.borderMuted, "whitespace-nowrap"]
 
 --------------------------------------------------------------------------------
 -- Pagination

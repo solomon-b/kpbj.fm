@@ -35,8 +35,11 @@ import API.Types
     DashboardUnderwritingRoutes (..),
   )
 import App.Dashboard.Page qualified as Dashboard
+import Component.Badge qualified as Badge
 import Component.Button qualified as Button
+import Component.Card qualified as Card
 import Component.SourceTypeBadge (sourceTypeBadge)
+import Component.Table qualified as Table
 import Component.TopBar qualified as TopBar
 import Control.Monad (forM_, when)
 import Data.Int (Int64)
@@ -100,7 +103,7 @@ dayNav view = do
       ( Button.pageLink "#now"
           . Button.with [Lucid.onclick_ "document.getElementById('now').scrollIntoView(); return false;"]
       )
-      "NOW"
+      "Now"
   where
     day = view.tvDay
 
@@ -125,16 +128,15 @@ shortDay = Text.toUpper . Text.pack . formatTime defaultTimeLocale "%a %b %d"
 renderProblems :: [Problem] -> Lucid.Html ()
 renderProblems [] = mempty
 renderProblems ps =
-  Lucid.section_ [class_ $ base [Tokens.bgMain, "border-2", Tokens.errorBorder, Tokens.p4, "flex", "flex-wrap", "items-center", "gap-x-6", "gap-y-2", Tokens.textSm]] $ do
-    Lucid.span_ [class_ $ base [Tokens.fontBold, Tokens.errorText]] $
-      Lucid.toHtml (problemCount (length ps))
+  Card.section Card.Detail ["border-2", Tokens.errorBorder, "flex", "flex-wrap", "items-center", "gap-x-6", "gap-y-2", Tokens.textSm] $ do
+    Badge.badge Badge.Regular Badge.Error (Lucid.toHtml (problemCount (length ps)))
     forM_ ps $ \p ->
       Lucid.a_ [Lucid.href_ ("#" <> segmentAnchor p.problemSegmentStart), class_ $ base ["underline"]] $
         Lucid.toHtml (problemText p)
   where
     problemCount :: Int -> Text
-    problemCount 1 = "1 PROBLEM"
-    problemCount n = [i|#{n} PROBLEMS|]
+    problemCount 1 = "1 Problem"
+    problemCount n = [i|#{n} Problems|]
 
 -- | The problem bar line of a problem.
 problemText :: Problem -> Text
@@ -164,29 +166,29 @@ showTitle window = Text.toUpper window.swShowTitle
 renderTable :: TimelineView -> Lucid.Html ()
 renderTable view
   | null view.tvSegments =
-      Lucid.p_ [class_ $ base [Tokens.p4, Tokens.textSm, Tokens.fgMuted]] "Nothing is scheduled for this day."
+      Card.card Card.EmptyState [] $
+        Lucid.p_ [class_ $ base [Tokens.textXl, Tokens.fgMuted]] "Nothing is scheduled for this day."
   | otherwise =
       Lucid.div_
-        [ class_ $ base [Tokens.bgMain, "border-2", Tokens.borderDefault, "overflow-x-auto"],
-          xData_ "{}",
+        [ xData_ "{}",
           xInit_ "$nextTick(() => document.getElementById('now')?.scrollIntoView({block: 'center'}))"
         ]
-        $ Lucid.table_ [class_ $ base ["w-full", "border-collapse", Tokens.textSm]]
-        $ do
-          Lucid.thead_ $
-            Lucid.tr_ $
-              forM_ ["START", "LENGTH", "TYPE", "TITLE", "CUE"] $ \heading ->
-                Lucid.th_ [Lucid.scope_ "col", class_ $ base ["text-left", Tokens.textXs, Tokens.fgMuted, Tokens.fontBold, Tokens.px3, Tokens.py2, "border-b-2", Tokens.borderDefault]] heading
-          Lucid.tbody_ $
-            forM_ view.tvSegments (renderSegment view)
+        $ Card.section Card.TablePanel []
+        $ Table.renderTableWithBodyId
+          "timeline-table-body"
+          Table.TableConfig
+            { Table.headers = [Table.ColumnHeader heading Table.AlignLeft | heading <- ["Start", "Length", "Type", "Title", "Cue"]],
+              Table.wrapperClass = "overflow-x-auto",
+              Table.tableClass = Text.unwords ["w-full", Tokens.textSm]
+            }
+        $ forM_ view.tvSegments (renderSegment view)
 
 renderSegment :: TimelineView -> SegmentView -> Lucid.Html ()
 renderSegment view sv = do
-  Lucid.tr_ [Lucid.id_ (segmentAnchor segment.segStart)] $
-    Lucid.td_ [Lucid.colspan_ "5", class_ $ base [Tokens.px3, Tokens.py2, Tokens.fontBold, Tokens.bgAlt, "border-t-2", Tokens.borderDefault]] $ do
-      Lucid.toHtml (clockTime segment.segStart <> " – " <> clockTime segment.segEnd <> " · " <> maybe "UNSCHEDULED" showTitle sv.svSlot)
-      forM_ sv.svFlags $ \flag ->
-        Lucid.span_ [class_ $ base [Tokens.errorText]] $ Lucid.toHtml (" · " <> flagText flag)
+  Table.groupRow (segmentAnchor segment.segStart) 5 $ do
+    Lucid.toHtml (clockTime segment.segStart <> " – " <> clockTime segment.segEnd <> " · " <> maybe "UNSCHEDULED" showTitle sv.svSlot)
+    forM_ sv.svFlags $ \flag ->
+      Lucid.span_ [class_ $ base [Tokens.errorText]] $ Lucid.toHtml (" · " <> flagText flag)
   forM_ (fillerRuns segment.segItems) $ \case
     Single item -> renderItem view sv item
     FillerRun first rest -> do
@@ -215,12 +217,13 @@ renderItem view sv item = do
       Lucid.toHtml (clockTimeSeconds (itemPlannedStart item))
     Lucid.td_ [class_ $ base cellClasses] $ Lucid.toHtml (duration (itemSeconds item))
     Lucid.td_ [class_ $ base cellClasses] $ sourceTypeBadge sourceType
-    Lucid.td_ [class_ $ base ["w-full", "whitespace-normal", Tokens.px3, "py-1", "border-t", Tokens.borderMuted]] $ do
+    Lucid.td_ [class_ $ base ["w-full", "whitespace-normal", Tokens.px4, "py-1", "border-t", Tokens.borderMuted]] $ do
       case itemLink sv (itemContent item) of
         Just uri -> Lucid.a_ [Lucid.href_ [i|/#{uri}|], class_ $ base ["underline"]] (Lucid.toHtml title)
         Nothing -> Lucid.toHtml title
       when isCurrent $
-        Lucid.span_ [class_ $ base [Tokens.textXs, Tokens.fontBold, Tokens.warningText, "ml-2"]] "ON AIR"
+        Lucid.span_ [class_ $ base ["ml-2"]] $
+          Badge.badge Badge.Compact Badge.Warning "On Air"
     Lucid.td_ [class_ $ base cellClasses] $ Lucid.toHtml (cueText item)
   where
     (sourceType, title) = describe (itemContent item)
@@ -262,7 +265,7 @@ isOnlyFill = \case
   _ -> False
 
 cellClasses :: [Text]
-cellClasses = [Tokens.px3, "py-1", "border-t", Tokens.borderMuted, "whitespace-nowrap"]
+cellClasses = Table.compactCellClasses
 
 -- | The source type and the title of an item, as @/api/playout/now@ names
 -- them. The title of a rerun also has the episode number, so staff see which
