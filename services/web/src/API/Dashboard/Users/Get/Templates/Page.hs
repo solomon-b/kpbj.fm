@@ -4,6 +4,7 @@
 module API.Dashboard.Users.Get.Templates.Page
   ( template,
     renderUserRow,
+    renderRoleBadge,
   )
 where
 

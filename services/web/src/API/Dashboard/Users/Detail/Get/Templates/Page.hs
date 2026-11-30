@@ -4,16 +4,19 @@ module API.Dashboard.Users.Detail.Get.Templates.Page where
 
 --------------------------------------------------------------------------------
 
+import API.Dashboard.Users.Get.Templates.Page (renderRoleBadge)
 import API.Links (dashboardMissingEpisodesLink)
+import Component.Badge qualified as Badge
 import Component.Button ((&))
 import Component.Button qualified as Button
-import Control.Monad (forM_, unless)
+import Component.Card qualified as Card
+import Control.Monad (forM_, unless, when)
 import Data.Maybe (fromMaybe, isJust)
 import Data.String.Interpolate (i)
-import Data.Text qualified as Text
+import Data.Text (Text)
 import Data.Text.Display (display)
 import Data.Time (UTCTime, defaultTimeLocale, formatTime)
-import Design (base, class_)
+import Design (base, class_, tablet)
 import Design.Tokens qualified as Tokens
 import Domain.Attendance (Tally (..), missedSlots, tallySlot)
 import Domain.Types.StorageBackend (StorageBackend, buildMediaUrl)
@@ -37,41 +40,53 @@ template ::
   Lucid.Html ()
 template backend user metadata userShows userEpisodes hostedSlots = do
   -- User profile section
-  Lucid.section_ [class_ $ base [Tokens.bgMain, Tokens.border2, Tokens.borderDefault, Tokens.p8, Tokens.mb8, Tokens.fullWidth]] $ do
-    Lucid.div_ [class_ $ base ["flex", "justify-between", "items-start"]] $ do
-      -- Avatar and name
-      Lucid.div_ [class_ $ base ["flex", "items-center", Tokens.gap6]] $ do
-        renderHeaderAvatar backend metadata.mAvatarUrl
-        Lucid.div_ $ do
-          Lucid.h1_ [class_ $ base [Tokens.text3xl, Tokens.fontBold, Tokens.mb2]] $
-            Lucid.toHtml (display metadata.mDisplayName)
-          Lucid.p_ [class_ $ base [Tokens.fgMuted, Tokens.textLg]] $
-            Lucid.toHtml (display user.mEmail)
-
-    -- User metadata grid
-    Lucid.div_ [class_ $ base ["grid", "grid-cols-1", "md:grid-cols-2", Tokens.gap6, "mt-6", "pt-6", "border-t-2", Tokens.borderMuted]] $ do
-      renderField "Full Name" (Text.unpack $ display metadata.mFullName)
-      renderField "Role" (Text.unpack $ display metadata.mUserRole)
+  Card.section Card.Detail [Tokens.mb6] $ do
+    -- Avatar and name
+    Lucid.div_ [class_ $ base ["flex", "items-center", Tokens.gap6]] $ do
+      renderHeaderAvatar backend metadata.mAvatarUrl
+      Lucid.div_ $ do
+        Lucid.h2_ [class_ $ base [Tokens.text2xl, Tokens.fontBold, Tokens.mb2]] $
+          Lucid.toHtml (display metadata.mDisplayName)
+        Lucid.p_ [class_ $ base [Tokens.fgMuted]] $
+          Lucid.toHtml (display user.mEmail)
+    renderFields metadata
 
   -- Shows section
-  unless (null userShows) $ do
-    Lucid.section_ [class_ $ base [Tokens.bgMain, Tokens.border2, Tokens.borderDefault, Tokens.p8, Tokens.mb8, Tokens.fullWidth]] $ do
-      Lucid.h2_ [class_ $ base [Tokens.text2xl, Tokens.fontBold, Tokens.mb4]] "SHOWS"
+  unless (null userShows) $
+    renderSection "SHOWS" $
       Lucid.div_ [class_ $ base ["space-y-4"]] $
         mapM_ renderShowCard userShows
 
   -- Missed episodes section
-  unless (null hostedSlots) $ do
-    Lucid.section_ [class_ $ base [Tokens.bgMain, Tokens.border2, Tokens.borderDefault, Tokens.p8, Tokens.mb8, Tokens.fullWidth]] $ do
-      Lucid.h2_ [class_ $ base [Tokens.text2xl, Tokens.fontBold, Tokens.mb4]] "MISSED EPISODES"
+  unless (null hostedSlots) $
+    renderSection "MISSED EPISODES" $
       renderMissedEpisodes hostedSlots
 
   -- Episodes section
-  unless (null userEpisodes) $ do
-    Lucid.section_ [class_ $ base [Tokens.bgMain, Tokens.border2, Tokens.borderDefault, Tokens.p8, Tokens.mb8, Tokens.fullWidth]] $ do
-      Lucid.h2_ [class_ $ base [Tokens.text2xl, Tokens.fontBold, Tokens.mb4]] "RECENT EPISODES"
+  unless (null userEpisodes) $
+    renderSection "RECENT EPISODES" $
       Lucid.div_ [class_ $ base ["space-y-4"]] $
         mapM_ renderEpisodeCard userEpisodes
+
+-- | A section of the page: a detail card with a title.
+renderSection :: Text -> Lucid.Html () -> Lucid.Html ()
+renderSection title content =
+  Card.section Card.Detail [Tokens.mb6] $ do
+    Lucid.h3_ [class_ $ base [Tokens.textLg, Tokens.fontBold, "mb-3"]] (Lucid.toHtml title)
+    content
+
+-- | The fields of the user below the name: one column on a narrow window, and
+-- two columns on a wider one.
+renderFields :: UserMetadata.Model -> Lucid.Html ()
+renderFields metadata =
+  Lucid.dl_
+    [ class_ $ do
+        base ["grid", "grid-cols-1", Tokens.gap4, Tokens.textSm, "mt-4", "pt-4", "border-t", Tokens.borderMuted]
+        tablet ["grid-cols-2"]
+    ]
+    $ do
+      renderField "Full Name" (Lucid.toHtml (display metadata.mFullName))
+      renderField "Role" (renderRoleBadge metadata.mUserRole)
 
 -- | The count of the slots that the user missed, each missed slot, and a link
 -- to the missing episodes page.
@@ -89,13 +104,14 @@ renderMissedEpisodes hostedSlots = do
         Lucid.toHtml slot.psShowTitle
   Button.render (Button.defaults & Button.small & Button.dashboardLink [i|/#{reportUri}|]) "Missing Episodes"
 
-renderField :: String -> String -> Lucid.Html ()
-renderField label value = do
+-- | One field of a description list.
+renderField :: Text -> Lucid.Html () -> Lucid.Html ()
+renderField label value =
   Lucid.div_ $ do
-    Lucid.dt_ [class_ $ base [Tokens.fontBold, Tokens.fgPrimary, "mb-1"]] $ Lucid.toHtml label
-    Lucid.dd_ [class_ $ base [Tokens.fgPrimary]] $ Lucid.toHtml value
+    Lucid.dt_ [class_ $ base [Tokens.fontBold, Tokens.fgMuted, "mb-1"]] $ Lucid.toHtml label
+    Lucid.dd_ [] value
 
-renderHeaderAvatar :: StorageBackend -> Maybe Text.Text -> Lucid.Html ()
+renderHeaderAvatar :: StorageBackend -> Maybe Text -> Lucid.Html ()
 renderHeaderAvatar backend mAvatarPath =
   case mAvatarPath of
     Nothing ->
@@ -111,25 +127,27 @@ renderHeaderAvatar backend mAvatarPath =
           class_ $ base ["w-20", "h-20", "rounded-full", "object-cover", Tokens.border2, Tokens.borderDefault]
         ]
 
+-- | A show of the user. The card is not a link, so it has no hover color.
 renderShowCard :: Shows.Model -> Lucid.Html ()
-renderShowCard showModel = do
-  Lucid.div_ [class_ $ base [Tokens.border2, Tokens.borderMuted, Tokens.p4, Tokens.hoverBg]] $ do
-    Lucid.h3_ [class_ $ base [Tokens.fontBold, Tokens.textLg]] $ Lucid.toHtml showModel.title
+renderShowCard showModel =
+  Card.card Card.Inset [] $
+    Lucid.h4_ [class_ $ base [Tokens.fontBold]] $
+      Lucid.toHtml showModel.title
 
+-- | An episode of the user. The card is not a link, so it has no hover color.
 renderEpisodeCard :: Episodes.Model -> Lucid.Html ()
-renderEpisodeCard episode = do
-  Lucid.div_ [class_ $ base [Tokens.border2, Tokens.borderMuted, Tokens.p4, Tokens.hoverBg]] $ do
-    Lucid.h3_ [class_ $ base [Tokens.fontBold, Tokens.textLg]] $ Lucid.toHtml (("Episode " <> show episode.episodeNumber) :: String)
-    -- Show archived status if applicable
-    when (isJust episode.deletedAt) $
-      Lucid.p_ [class_ $ base [Tokens.fgMuted, Tokens.textSm, "mt-1"]] $
-        Lucid.toHtml ("Status: Archived" :: String)
+renderEpisodeCard episode =
+  Card.card Card.Inset [] $ do
+    Lucid.div_ [class_ $ base ["flex", "items-center", Tokens.gap2]] $ do
+      Lucid.h4_ [class_ $ base [Tokens.fontBold]] $
+        Lucid.toHtml (("Episode " <> show episode.episodeNumber) :: String)
+      -- Show archived status if applicable
+      when (isJust episode.deletedAt) $
+        Badge.badge Badge.Compact Badge.Neutral "Archived"
     when (isJust episode.publishedAt) $
-      Lucid.p_ [class_ $ base [Tokens.fgMuted, Tokens.textSm]] $
+      Lucid.p_ [class_ $ base [Tokens.fgMuted, Tokens.textSm, "mt-1"]] $
         Lucid.toHtml $
           "Published: " <> formatDate (fromMaybe episode.createdAt episode.publishedAt)
-  where
-    when cond action = if cond then action else mempty
 
 formatDate :: UTCTime -> String
 formatDate = formatTime defaultTimeLocale "%Y-%m-%d %l:%M %p"

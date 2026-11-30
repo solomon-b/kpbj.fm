@@ -83,6 +83,7 @@ import API.Dashboard.StationBlog.Slug.Edit.Post.HandlerSpec qualified as Dashboa
 import API.Dashboard.StationBlog.Slug.Get.HandlerSpec qualified as DashboardStationBlogSlugGetHandler
 import API.Dashboard.Users.Delete.HandlerSpec qualified as DashboardUsersDeleteHandler
 import API.Dashboard.Users.Detail.Get.HandlerSpec qualified as DashboardUsersDetailGetHandler
+import API.Dashboard.Users.Detail.Get.TemplatesSpec qualified as UserDetailTemplates
 import API.Dashboard.Users.Edit.Get.HandlerSpec qualified as DashboardUsersEditGetHandler
 import API.Dashboard.Users.Edit.Post.HandlerSpec qualified as DashboardUsersEditPostHandler
 import API.Dashboard.Users.Get.HandlerSpec qualified as DashboardUsersGetHandler
@@ -180,6 +181,7 @@ main = do
     AnalyticsPage.spec
     AnalyticsTypes.spec
     EmailSendsTemplates.spec
+    UserDetailTemplates.spec
     IcecastStatus.spec
     BaseUrl.spec
     ClientIp.spec
