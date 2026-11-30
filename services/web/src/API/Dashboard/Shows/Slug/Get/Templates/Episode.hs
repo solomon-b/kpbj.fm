@@ -62,12 +62,7 @@ renderLatestEpisode backend showModel episode tracks =
             { WaveformPlayer.playerId = playerId,
               WaveformPlayer.audioUrl = buildMediaUrl backend audioPath,
               WaveformPlayer.title = playerTitle,
-              WaveformPlayer.fileInputId = Nothing,
-              WaveformPlayer.containerClasses = Nothing,
-              WaveformPlayer.buttonClasses = Nothing,
-              WaveformPlayer.progressBarClasses = Nothing,
-              WaveformPlayer.progressFillClasses = Nothing,
-              WaveformPlayer.timeDisplayClasses = Nothing
+              WaveformPlayer.fileInputId = Nothing
             }
 
     -- Track Listing

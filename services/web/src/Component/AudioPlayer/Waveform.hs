@@ -3,23 +3,17 @@
 module Component.AudioPlayer.Waveform
   ( Config (..),
     render,
-
-    -- * Default Styles
-    defaultContainerClasses,
-    defaultButtonClasses,
-    defaultProgressBarClasses,
-    defaultProgressFillClasses,
-    defaultTimeDisplayClasses,
   )
 where
 
 --------------------------------------------------------------------------------
 
-import Data.Maybe (fromMaybe)
+import Component.Button ((&))
+import Component.Button qualified as Button
+import Component.Card qualified as Card
 import Data.String.Interpolate (i)
 import Data.Text (Text)
-import Design (base, class_, class_')
-import Design.Theme qualified as Theme
+import Design (base, class_)
 import Design.Tokens qualified as Tokens
 import Lucid qualified
 import Lucid.Alpine
@@ -42,44 +36,23 @@ data Config = Config
     title :: Text,
     -- | Optional file input ID to watch for new file selections.
     -- When a file is selected, the player will switch to preview that file instead.
-    fileInputId :: Maybe Text,
-    -- | Optional CSS classes for the outer container (default: gray background with border)
-    containerClasses :: Maybe Text,
-    -- | Optional CSS classes for the play/pause button
-    buttonClasses :: Maybe Text,
-    -- | Optional CSS classes for the progress bar container
-    progressBarClasses :: Maybe Text,
-    -- | Optional CSS classes for the progress bar fill
-    progressFillClasses :: Maybe Text,
-    -- | Optional CSS classes for the time display
-    timeDisplayClasses :: Maybe Text
+    fileInputId :: Maybe Text
   }
 
 --------------------------------------------------------------------------------
 
--- | Default CSS classes for each element.
-defaultContainerClasses, defaultButtonClasses, defaultProgressBarClasses, defaultProgressFillClasses, defaultTimeDisplayClasses :: Text
-defaultContainerClasses = class_' $ base [Tokens.bgAlt, "border", Theme.borderMuted, Tokens.p6]
-defaultButtonClasses = class_' $ base [Tokens.bgInverse, Tokens.fgInverse, "px-8", "py-3", Tokens.fontBold, "hover:opacity-80", Tokens.textLg]
-defaultProgressBarClasses = class_' $ base ["flex-grow", Tokens.bgAlt, "h-8", "relative", "cursor-pointer", "rounded", "border", Tokens.borderMuted]
-defaultProgressFillClasses = class_' $ base [Tokens.bgInverse, "h-8", "rounded", "absolute", "top-0", "left-0", "transition-all", "duration-100"]
-defaultTimeDisplayClasses = class_' $ base [Tokens.textSm, "font-mono", "w-28", "text-right"]
-
 -- | Render an audio player with play/pause, seek, and time display.
+--
+-- The player is an inset card, and its button is the shared primary button.
 --
 -- If 'fileInputId' is provided, the player will watch that file input and
 -- automatically switch to previewing newly selected files.
 render :: Config -> Lucid.Html ()
 render Config {..} = do
   let fileInputSelector = maybe "" ("#" <>) fileInputId
-      containerCls = fromMaybe defaultContainerClasses containerClasses
-      buttonCls = fromMaybe defaultButtonClasses buttonClasses
-      progressBarCls = fromMaybe defaultProgressBarClasses progressBarClasses
-      progressFillCls = fromMaybe defaultProgressFillClasses progressFillClasses
-      timeDisplayCls = fromMaybe defaultTimeDisplayClasses timeDisplayClasses
 
   Lucid.div_
-    [ Lucid.class_ containerCls,
+    [ class_ $ base (Card.classes Card.Inset),
       xData_ (alpineScript playerId audioUrl title fileInputSelector)
     ]
     $ do
@@ -87,30 +60,35 @@ render Config {..} = do
 
       -- Play/pause button and progress bar
       Lucid.div_ [class_ $ base ["flex", "items-center", Tokens.gap4]] $ do
-        Lucid.button_
-          [ Lucid.type_ "button",
-            Lucid.class_ buttonCls,
-            xOnClick_ "toggle()",
-            xText_ "isPlaying ? 'PAUSE' : 'PLAY'"
-          ]
-          "PLAY"
+        -- The fixed width keeps the progress bar in place when the label
+        -- changes.
+        Button.render
+          ( Button.defaults
+              & Button.primary
+              & Button.with
+                [ class_ $ base ["w-20"],
+                  xOnClick_ "toggle()",
+                  xText_ "isPlaying ? 'Pause' : 'Play'"
+                ]
+          )
+          "Play"
 
         -- Progress bar container
         Lucid.div_
-          [ Lucid.class_ progressBarCls,
+          [ class_ $ base ["flex-grow", Tokens.bgMain, "h-8", "relative", "cursor-pointer", "rounded", "border", Tokens.borderMuted, "overflow-hidden"],
             xOnClick_ "seek($event)"
           ]
           $ do
             -- Progress fill
             Lucid.div_
-              [ Lucid.class_ progressFillCls,
+              [ class_ $ base [Tokens.bgInverse, "h-8", "absolute", "top-0", "left-0", "transition-all", "duration-100"],
                 xBindStyle_ "{ width: progress + '%' }"
               ]
               mempty
 
         -- Time display
         Lucid.span_
-          [ Lucid.class_ timeDisplayCls,
+          [ class_ $ base [Tokens.textSm, "font-mono", "w-28", "text-right"],
             xText_ "formatTime(currentTime) + ' / ' + formatTime(duration)"
           ]
           "0:00 / 0:00"

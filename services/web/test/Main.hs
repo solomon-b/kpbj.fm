@@ -133,8 +133,10 @@ import App.FormFieldSpec qualified as FormField
 import App.Handler.CombinatorsSpec qualified as Combinators
 import App.Handler.ErrorSpec qualified as ErrorHandler
 import App.RequestLogSpec qualified as RequestLog
+import Component.AudioPlayer.WaveformSpec qualified as WaveformPlayer
 import Component.DashboardFrameSpec qualified as DashboardFrame
 import Component.FlashSpec qualified as Flash
+import Component.Form.HostSelectSpec qualified as HostSelect
 import Component.ScheduleEditorSpec qualified as ScheduleEditor
 import Data.Maybe (fromMaybe)
 import Domain.AttendanceSpec qualified as Attendance
@@ -207,6 +209,8 @@ main = do
     Roles.spec
     RequestLog.spec
     ScheduleDiff.spec
+    WaveformPlayer.spec
+    HostSelect.spec
     ScheduleEditor.spec
     DashboardFrame.spec
     Flash.spec
