@@ -620,6 +620,7 @@ library
     App.Analytics
     App.Auth.Roles
     App.BaseUrl
+    App.ClientIp
     App.Common
     App.Domains
     App.CustomContext
@@ -893,6 +894,7 @@ test-suite kpbj-web-test
        API.User.VerifyEmailResend.Post.HandlerSpec
        API.Uploads.Audio.Post.HandlerSpec
        App.BaseUrlSpec
+       App.ClientIpSpec
        App.CustomContextSpec
        App.Dashboard.CurrentShowSpec
        App.Dashboard.ShowContextSpec

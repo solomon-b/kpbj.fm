@@ -79,7 +79,7 @@ action sockAddr mUserAgent ForgotPasswordForm {..} = do
 handler ::
   SockAddr ->
   Maybe Text ->
-  -- | The IP address of the visitor, from the @CF-Connecting-IP@ header
+  -- | The IP address of the visitor, from 'App.ClientIp.ClientIpHeader'
   Maybe Text ->
   Maybe FlashMessage ->
   Maybe HxRequest ->

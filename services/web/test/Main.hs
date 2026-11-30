@@ -115,6 +115,7 @@ import API.User.VerifyEmailResend.Post.HandlerSpec qualified as UserVerifyEmailR
 import App.Auth.GateSpec qualified as Gate
 import App.Auth.RolesSpec qualified as Roles
 import App.BaseUrlSpec qualified as BaseUrl
+import App.ClientIpSpec qualified as ClientIp
 import App.CustomContextSpec qualified as CustomContext
 import App.Dashboard.CurrentShowSpec qualified as CurrentShow
 import App.Dashboard.ShowContextSpec qualified as ShowContext
@@ -181,6 +182,7 @@ main = do
     EmailSendsTemplates.spec
     IcecastStatus.spec
     BaseUrl.spec
+    ClientIp.spec
     CustomContext.spec
     ShowContext.spec
     Domains.spec

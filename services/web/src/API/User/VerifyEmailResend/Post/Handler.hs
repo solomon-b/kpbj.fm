@@ -57,7 +57,7 @@ action ResendForm {..} = do
           pure ResendSuccess
 
 handler ::
-  -- | The IP address of the visitor, from the @CF-Connecting-IP@ header
+  -- | The IP address of the visitor, from 'App.ClientIp.ClientIpHeader'
   Maybe Text ->
   WithCaptcha ResendForm ->
   AppM (Lucid.Html ())

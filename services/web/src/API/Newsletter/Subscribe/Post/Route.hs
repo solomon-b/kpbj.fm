@@ -2,6 +2,7 @@ module API.Newsletter.Subscribe.Post.Route where
 
 --------------------------------------------------------------------------------
 
+import App.ClientIp (ClientIpHeader)
 import App.FormField (emailField)
 import Data.Text (Text)
 import Domain.Types.EmailAddress (EmailAddress)
@@ -33,6 +34,6 @@ type Route =
   "api"
     :> "newsletter"
     :> "subscribe"
-    :> Servant.Header "CF-Connecting-IP" Text
+    :> ClientIpHeader
     :> Servant.ReqBody '[Servant.FormUrlEncoded] (WithCaptcha SubscribeForm)
     :> Servant.Post '[HTML] (Lucid.Html ())

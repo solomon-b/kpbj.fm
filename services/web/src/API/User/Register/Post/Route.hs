@@ -2,6 +2,7 @@ module API.User.Register.Post.Route where
 
 --------------------------------------------------------------------------------
 
+import App.ClientIp (ClientIpHeader)
 import App.FormField (emailField)
 import Data.Aeson (FromJSON, ToJSON)
 import Data.Password.Argon2 (Argon2, Password, PasswordHash, mkPassword)
@@ -67,6 +68,6 @@ type Route =
     :> "register"
     :> Servant.RemoteHost
     :> Servant.Header "User-Agent" Text
-    :> Servant.Header "CF-Connecting-IP" Text
+    :> ClientIpHeader
     :> Servant.ReqBody '[Servant.FormUrlEncoded] (WithCaptcha Register)
     :> Servant.Post '[HTML] (Servant.Headers '[Servant.Header "Set-Cookie" Text, Servant.Header "HX-Redirect" Text] Servant.NoContent)

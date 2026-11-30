@@ -2,6 +2,7 @@ module API.User.ForgotPassword.Post.Route where
 
 --------------------------------------------------------------------------------
 
+import App.ClientIp (ClientIpHeader)
 import App.Flash (ReadFlash)
 import App.FormField (emailField)
 import Data.Text (Text)
@@ -37,7 +38,7 @@ type Route =
     :> "forgot-password"
     :> Servant.RemoteHost
     :> Servant.Header "User-Agent" Text
-    :> Servant.Header "CF-Connecting-IP" Text
+    :> ClientIpHeader
     :> ReadFlash
     :> Servant.Header "HX-Request" HxRequest
     :> Servant.ReqBody '[Servant.FormUrlEncoded] (WithCaptcha ForgotPasswordForm)
