@@ -11,7 +11,7 @@ import Data.Text.Lazy qualified as LText
 import Effects.Database.Class (MonadDB (..))
 import Effects.Database.Tables.EmailVerificationTokens qualified as VerificationTokens
 import Effects.Database.Tables.UserMetadata qualified as UserMetadata
-import Effects.Turnstile (WithCaptcha (..))
+import Effects.Turnstile (withCaptcha)
 import Hasql.Transaction qualified as TRX
 import Hasql.Transaction.Sessions qualified as TRX
 import Lucid qualified
@@ -44,11 +44,7 @@ test_captchaRejectionCreatesNoToken :: TestDBConfig -> IO ()
 test_captchaRejectionCreatesNoToken cfg = do
   userInsert <- mkUserInsert "resend-captcha" UserMetadata.User
   let email = mkEmailAddressUnsafe "resend-captcha@test.example.com"
-      form =
-        WithCaptcha
-          { wcToken = Just (Token "XXXX.DUMMY.TOKEN.XXXX"),
-            wcForm = ResendForm {rfEmail = email}
-          }
+      form = withCaptcha (Just (Token "XXXX.DUMMY.TOKEN.XXXX")) ResendForm {rfEmail = email}
   bracketAppM cfg $ do
     dbResult <-
       runDB $

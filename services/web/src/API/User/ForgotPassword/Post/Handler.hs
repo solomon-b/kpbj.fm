@@ -34,7 +34,7 @@ import Effects.Database.Tables.PasswordResetTokens qualified as ResetTokens
 import Effects.Database.Tables.User qualified as User
 import Effects.Email.Send qualified as Email
 import Effects.PasswordReset qualified as PasswordReset
-import Effects.Turnstile (WithCaptcha (..))
+import Effects.Turnstile (WithCaptcha)
 import Effects.Turnstile qualified as Turnstile
 import Log qualified
 import Lucid qualified
@@ -85,15 +85,15 @@ handler ::
   Maybe HxRequest ->
   WithCaptcha ForgotPasswordForm ->
   AppM (Lucid.Html ())
-handler sockAddr mUserAgent mClientIp mFlash (foldHxReq -> hxRequest) WithCaptcha {wcToken = mToken, wcForm = form} = do
+handler sockAddr mUserAgent mClientIp mFlash (foldHxReq -> hxRequest) body = do
   -- The CAPTCHA check runs before the address lookup, so its result does not
   -- show if an address has an account.
-  verdict <- Turnstile.verify mToken (RemoteIp <$> mClientIp)
+  verdict <- Turnstile.check (RemoteIp <$> mClientIp) body
   case verdict of
-    Turnstile.Rejected reason ->
+    Turnstile.Rejected reason _ ->
       -- A full page load makes a new widget.
       throwHxRedirect [i|/#{forgotPasswordGetUrl}|] (Just (requestFailed (Turnstile.visitorMessage reason)))
-    Turnstile.Passed -> do
+    Turnstile.Passed form -> do
       -- Always show success regardless of outcome (prevents email enumeration)
       _ <- runExceptT $ action sockAddr mUserAgent form
       renderSuccess hxRequest mFlash

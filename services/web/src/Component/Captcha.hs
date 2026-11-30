@@ -5,7 +5,7 @@
 -- The widget puts a hidden @cf-turnstile-response@ field in its element, so
 -- the element must be inside the form. The handler of the form reads the
 -- field with 'Effects.Turnstile.WithCaptcha' and checks it with
--- 'Effects.Turnstile.verify'.
+-- 'Effects.Turnstile.check'.
 --
 -- See <https://developers.cloudflare.com/turnstile/get-started/client-side-rendering/>.
 module Component.Captcha

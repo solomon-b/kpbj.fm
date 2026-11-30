@@ -11,7 +11,7 @@ import Data.Maybe (isJust)
 import Effects.Database.Class (MonadDB (..))
 import Effects.Database.Tables.PasswordResetTokens qualified as ResetTokens
 import Effects.Database.Tables.UserMetadata qualified as UserMetadata
-import Effects.Turnstile (WithCaptcha (..))
+import Effects.Turnstile (withCaptcha)
 import Hasql.Transaction qualified as TRX
 import Hasql.Transaction.Sessions qualified as TRX
 import Network.Socket (SockAddr (..))
@@ -81,11 +81,7 @@ test_captchaRejectionCreatesNoToken :: TestDBConfig -> IO ()
 test_captchaRejectionCreatesNoToken cfg = do
   userInsert <- mkUserInsert "forgot-pw-captcha" UserMetadata.User
   let email = mkEmailAddressUnsafe "forgot-pw-captcha@test.example.com"
-      form =
-        WithCaptcha
-          { wcToken = Just (Token "XXXX.DUMMY.TOKEN.XXXX"),
-            wcForm = ForgotPasswordForm email
-          }
+      form = withCaptcha (Just (Token "XXXX.DUMMY.TOKEN.XXXX")) (ForgotPasswordForm email)
   bracketAppM cfg $ do
     dbResult <-
       runDB $

@@ -19,7 +19,7 @@ import Effects.Database.Execute (execQuery)
 import Effects.Database.Tables.NewsletterSubscribers qualified as NewsletterSubscribers
 import Effects.Database.Tables.User qualified as User
 import Effects.Database.Tables.UserMetadata qualified as UserMetadata
-import Effects.Turnstile (WithCaptcha (..))
+import Effects.Turnstile (withCaptcha)
 import Hasql.Transaction.Sessions qualified as TRX
 import Network.Socket (SockAddr (..))
 import Servant qualified
@@ -125,10 +125,9 @@ test_captchaRejectionCreatesNothing :: TestDBConfig -> IO ()
 test_captchaRejectionCreatesNothing cfg = do
   let email = mkEmailAddressUnsafe "register-captcha@test.example.com"
       form =
-        WithCaptcha
-          { wcToken = Just (Token "XXXX.DUMMY.TOKEN.XXXX"),
-            wcForm = validRegisterForm {urEmail = email, urNewsletter = Just True}
-          }
+        withCaptcha
+          (Just (Token "XXXX.DUMMY.TOKEN.XXXX"))
+          validRegisterForm {urEmail = email, urNewsletter = Just True}
   bracketAppM cfg $ do
     response <- handler testSockAddr Nothing Nothing form
     mUser <- execQuery (User.getUserByEmail email)

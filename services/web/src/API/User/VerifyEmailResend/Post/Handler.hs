@@ -15,7 +15,7 @@ import Design.Tokens qualified as Tokens
 import Effects.Database.Execute (execQuery)
 import Effects.Database.Tables.User qualified as User
 import Effects.EmailVerification qualified as EmailVerification
-import Effects.Turnstile (WithCaptcha (..))
+import Effects.Turnstile (WithCaptcha)
 import Effects.Turnstile qualified as Turnstile
 import Log qualified
 import Lucid qualified
@@ -61,18 +61,18 @@ handler ::
   Maybe Text ->
   WithCaptcha ResendForm ->
   AppM (Lucid.Html ())
-handler mClientIp WithCaptcha {wcToken = mToken, wcForm = form} = do
+handler mClientIp body = do
   -- The CAPTCHA check runs before the address lookup, so its result does not
   -- show if an address has an account.
-  verdict <- Turnstile.verify mToken (RemoteIp <$> mClientIp)
+  verdict <- Turnstile.check (RemoteIp <$> mClientIp) body
   case verdict of
-    Turnstile.Rejected reason -> do
+    Turnstile.Rejected reason form -> do
       -- The form comes back with a new widget, so the visitor can try again.
       mSiteKey <- Turnstile.siteKey
       pure $ do
         errorMessage (Turnstile.visitorMessage reason)
         Lucid.div_ [class_ $ base [Tokens.mt4]] $ resendForm mSiteKey (rfEmail form)
-    Turnstile.Passed -> do
+    Turnstile.Passed form -> do
       result <- runExceptT $ action form
       case result of
         Left _ -> pure $ errorMessage "An unexpected error occurred. Please try again."

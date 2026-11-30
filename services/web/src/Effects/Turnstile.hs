@@ -2,11 +2,15 @@
 
 -- | The CAPTCHA check for a public form.
 --
--- 'verify' sends the token of the Cloudflare Turnstile widget to the
+-- 'check' sends the token of the Cloudflare Turnstile widget to the
 -- siteverify API. The form handler continues only on 'Passed'.
+--
+-- 'WithCaptcha' is abstract. 'check' is the only function that gives the
+-- fields of the form, so a handler cannot read them and skip the check.
 module Effects.Turnstile
   ( -- * Form
-    WithCaptcha (..),
+    WithCaptcha,
+    withCaptcha,
     siteKey,
 
     -- * Verdict
@@ -16,7 +20,7 @@ module Effects.Turnstile
     visitorMessage,
 
     -- * Check
-    verify,
+    check,
   )
 where
 
@@ -60,17 +64,25 @@ instance (FromForm a) => FromForm (WithCaptcha a) where
       <$> fmap (fmap Token) (FormUrlEncoded.parseMaybe "cf-turnstile-response" f)
       <*> fromForm f
 
+-- | Make the body of a form from its parts. The route decodes the body with
+-- 'fromForm', so only a test of a handler uses this function.
+withCaptcha :: Maybe Token -> a -> WithCaptcha a
+withCaptcha = WithCaptcha
+
 -- | The site key for the widget of a form. With 'Nothing', the page shows no
--- widget and 'verify' rejects the form.
+-- widget and 'check' rejects the form.
 siteKey :: AppM (Maybe SiteKey)
 siteKey = asks (fmap tcSiteKey . getter @(Maybe TurnstileConfig))
 
 --------------------------------------------------------------------------------
 
--- | The result of a CAPTCHA check.
-data Verdict
-  = Passed
-  | Rejected Reason
+-- | The result of a CAPTCHA check, with the fields of the form.
+--
+-- 'Rejected' has the fields so that the handler can show the form again with
+-- its values. It must do no other work with them.
+data Verdict a
+  = Passed a
+  | Rejected Reason a
   deriving stock (Show, Eq)
 
 -- | Why a CAPTCHA check did not pass.
@@ -85,13 +97,14 @@ data Reason
     Unreachable
   deriving stock (Show, Eq)
 
--- | Read the result of a siteverify call. 'Nothing' is a timeout.
-judge :: Maybe (Either TurnstileClientError SiteverifyResponse) -> Verdict
+-- | Read the result of a siteverify call. 'Nothing' is a timeout. 'Right' is
+-- a token that passed.
+judge :: Maybe (Either TurnstileClientError SiteverifyResponse) -> Either Reason ()
 judge = \case
-  Nothing -> Rejected Unreachable
-  Just (Left _) -> Rejected Unreachable
-  Just (Right SiteverifyResponse {success = True}) -> Passed
-  Just (Right SiteverifyResponse {errorCodes = codes}) -> Rejected (Refused codes)
+  Nothing -> Left Unreachable
+  Just (Left _) -> Left Unreachable
+  Just (Right SiteverifyResponse {success = True}) -> Right ()
+  Just (Right SiteverifyResponse {errorCodes = codes}) -> Left (Refused codes)
 
 -- | The text that tells the visitor why the form did not go through.
 visitorMessage :: Reason -> Text
@@ -109,22 +122,31 @@ visitorMessage = \case
 
 --------------------------------------------------------------------------------
 
--- | Check the token that a form carried.
+-- | Check the token of a form and give its fields with the result.
 --
 -- Every 'Rejected' must stop the form handler. There is no environment in
 -- which a missing key lets a request pass.
+check ::
+  -- | The IP address of the visitor
+  Maybe RemoteIp ->
+  WithCaptcha a ->
+  AppM (Verdict a)
+check mRemoteIp WithCaptcha {wcToken = mToken, wcForm = form} =
+  either (`Rejected` form) (const (Passed form)) <$> verify mToken mRemoteIp
+
+-- | Check the token that a form carried.
 verify ::
   -- | The token from the form
   Maybe Token ->
   -- | The IP address of the visitor
   Maybe RemoteIp ->
-  AppM Verdict
+  AppM (Either Reason ())
 verify mToken mRemoteIp = do
   mConfig <- asks (getter @(Maybe TurnstileConfig))
   case (mConfig, mToken) of
     (Nothing, _) -> do
       Log.logAttention_ "Turnstile check rejected: no TURNSTILE_SITE_KEY or TURNSTILE_SECRET_KEY"
-      pure (Rejected NotConfigured)
+      pure (Left NotConfigured)
     (Just _, Nothing) -> missingToken
     (Just _, Just (Token token)) | Text.null (Text.strip token) -> missingToken
     (Just config, Just token) -> do
@@ -138,10 +160,10 @@ verify mToken mRemoteIp = do
           Log.logInfo "Turnstile refused the token" (Aeson.object ["error_codes" .= map errorCodeText codes])
       pure (judge result)
   where
-    missingToken :: AppM Verdict
+    missingToken :: AppM (Either Reason ())
     missingToken = do
       Log.logInfo_ "Turnstile check rejected: the form had no token"
-      pure (Rejected MissingToken)
+      pure (Left MissingToken)
 
     tenSeconds :: Int
     tenSeconds = 10_000_000

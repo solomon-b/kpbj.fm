@@ -32,7 +32,7 @@ import Effects.Database.Tables.User qualified as User
 import Effects.Database.Tables.UserMetadata qualified as UserMetadata
 import Effects.EmailVerification qualified as EmailVerification
 import Effects.Mailchimp.Sync (SyncOp (..), syncAsync)
-import Effects.Turnstile (WithCaptcha (..))
+import Effects.Turnstile (WithCaptcha)
 import Effects.Turnstile qualified as Turnstile
 import Hasql.Interpolate (OneRow (..))
 import Log qualified
@@ -81,23 +81,23 @@ handler ::
          ]
         Servant.NoContent
     )
-handler sockAddr mUserAgent mClientIp WithCaptcha {wcToken = mToken, wcForm = req} = do
-  result <- runExceptT $ do
-    verdict <- lift $ Turnstile.verify mToken (RemoteIp <$> mClientIp)
-    case verdict of
-      Turnstile.Passed -> action sockAddr mUserAgent req
-      Turnstile.Rejected reason ->
-        pure $ RegisterFailure (registerPageUrl req) (registrationFailed (Turnstile.visitorMessage reason))
-  case result of
-    Left err -> do
-      logHandlerError "Register" err
-      pure $
-        Servant.addHeader (flashCookie (Just $ registrationFailed "Something went wrong. Try again.")) $
-          Servant.addHeader (registerPageUrl req) Servant.NoContent
-    Right (RegisterSuccess redirectUrl) ->
-      pure $ Servant.noHeader $ Servant.addHeader redirectUrl Servant.NoContent
-    Right (RegisterFailure redirectUrl flash) ->
-      pure $ Servant.addHeader (flashCookie (Just flash)) $ Servant.addHeader redirectUrl Servant.NoContent
+handler sockAddr mUserAgent mClientIp body = do
+  verdict <- Turnstile.check (RemoteIp <$> mClientIp) body
+  result <- case verdict of
+    Turnstile.Rejected reason req ->
+      pure $ RegisterFailure (registerPageUrl req) (registrationFailed (Turnstile.visitorMessage reason))
+    Turnstile.Passed req -> do
+      outcome <- runExceptT $ action sockAddr mUserAgent req
+      case outcome of
+        Left err -> do
+          logHandlerError "Register" err
+          pure $ RegisterFailure (registerPageUrl req) (registrationFailed "Something went wrong. Try again.")
+        Right registered -> pure registered
+  pure $ case result of
+    RegisterSuccess redirectUrl ->
+      Servant.noHeader $ Servant.addHeader redirectUrl Servant.NoContent
+    RegisterFailure redirectUrl flash ->
+      Servant.addHeader (flashCookie (Just flash)) $ Servant.addHeader redirectUrl Servant.NoContent
 
 --------------------------------------------------------------------------------
 

@@ -11,7 +11,7 @@ import Data.Text qualified as Text
 import Data.Text.Lazy qualified as LText
 import Effects.Database.Class (MonadDB (..))
 import Effects.Database.Tables.NewsletterSubscribers qualified as NewsletterSubscribers
-import Effects.Turnstile (WithCaptcha (..))
+import Effects.Turnstile (withCaptcha)
 import Hasql.Transaction qualified as TRX
 import Hasql.Transaction.Sessions qualified as TRX
 import Lucid qualified
@@ -110,11 +110,7 @@ test_bouncedAddressKeepsForm = do
 test_captchaRejectionAddsNothing :: TestDBConfig -> IO ()
 test_captchaRejectionAddsNothing cfg = bracketAppM cfg $ do
   let email = mkEmailAddressUnsafe "captcha-subscriber@test.example.com"
-      form =
-        WithCaptcha
-          { wcToken = Just (Token "XXXX.DUMMY.TOKEN.XXXX"),
-            wcForm = SubscribeForm {sfEmail = email}
-          }
+      form = withCaptcha (Just (Token "XXXX.DUMMY.TOKEN.XXXX")) SubscribeForm {sfEmail = email}
   response <- handler Nothing form
   countResult <-
     runDB $

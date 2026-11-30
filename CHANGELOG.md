@@ -14,7 +14,7 @@ All notable changes to KPBJ 95.9FM are documented in this file.
   - The check runs before the address lookup, so a rejection does not show if an address has an account.
   - The end to end job in CI starts the server with the Cloudflare test keys, so its tests of these forms need a network connection to Cloudflare.
   - Each of the three routes has a limit of 5 requests in 60 seconds for each IP address.
-  - The new module `Component.Captcha` holds the widget. The new type `Effects.Turnstile.WithCaptcha` reads the token of a form. The registration form now uses both.
+  - The new module `Component.Captcha` holds the widget. The new type `Effects.Turnstile.WithCaptcha` reads the token of a form. The type is abstract, and `Effects.Turnstile.check` is the only function that gives the fields of the form, so a handler cannot read them and skip the check. The registration form now uses both.
   - No new keys. Each form of an environment uses the Turnstile widget that the environment already has. The two widgets have new names in Terraform, "kpbj.fm public forms (prod)" and "kpbj.fm public forms (staging)", so the next `terraform apply` changes the names in place.
 
 ### Fixed
