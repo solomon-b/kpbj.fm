@@ -642,6 +642,7 @@ library
     Component.ScheduleEditor
     Component.Flash
     Component.Form.Hints
+    Component.Captcha
     Component.Card.BlogPost
     Component.Card.Episode
     Component.Card.Event
@@ -889,6 +890,7 @@ test-suite kpbj-web-test
        API.User.ForgotPassword.Post.HandlerSpec
        API.User.Login.Post.HandlerSpec
        API.User.Register.Post.HandlerSpec
+       API.User.VerifyEmailResend.Post.HandlerSpec
        API.Uploads.Audio.Post.HandlerSpec
        App.BaseUrlSpec
        App.CustomContextSpec

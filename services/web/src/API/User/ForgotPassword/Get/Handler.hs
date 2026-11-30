@@ -17,6 +17,7 @@ import App.Monad (AppM)
 import Component.Flash (FlashMessage, throwHxRedirect)
 import Data.String.Interpolate (i)
 import Domain.Types.HxRequest (HxRequest (..), foldHxReq)
+import Effects.Turnstile qualified as Turnstile
 import Lucid qualified
 import Servant.Links qualified as Links
 
@@ -37,5 +38,6 @@ handler mFlash (foldHxReq -> hxRequest) = do
       -- Logged in users should change their password in settings
       throwHxRedirect [i|/#{dashboardGetUrl}|] Nothing
     Nothing -> do
-      let content = Templates.template
+      mSiteKey <- Turnstile.siteKey
+      let content = Templates.template mSiteKey
       renderUnauthTemplate hxRequest mFlash content

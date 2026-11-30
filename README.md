@@ -42,9 +42,10 @@ export APP_SMTP_FROM_NAME="KPBJ 95.9FM"
 # Optional - for streaming integration
 export PLAYOUT_SECRET="your-secret"
 
-# Required for the registration form. These are the Cloudflare Turnstile test
-# keys. The widget always passes. With no keys, POST /user/register rejects
-# every request.
+# Required for the public forms: registration, forgot password, resend
+# verification, and newsletter. These are the Cloudflare Turnstile test keys.
+# The widget always passes. With no keys, the server rejects every request
+# from these forms.
 export TURNSTILE_SITE_KEY="1x00000000000000000000AA"
 export TURNSTILE_SECRET_KEY="1x0000000000000000000000000000000AA"
 ```

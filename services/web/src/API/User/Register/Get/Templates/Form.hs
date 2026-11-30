@@ -12,22 +12,22 @@ import API.Links (apiLinks, userLinks)
 import API.Types
 import Component.Button ((&))
 import Component.Button qualified as Button
+import Component.Captcha qualified as Captcha
 import Component.Card qualified as Card
 import Component.PageHeader (pageHeader)
 import Data.String.Interpolate (i)
 import Data.Text (Text)
 import Data.Text.Display (display)
-import Design (base, class_, tablet)
+import Design (base, class_)
 import Design.Tokens qualified as Tokens
 import Domain.Types.DisplayName (DisplayName)
 import Domain.Types.EmailAddress (EmailAddress)
 import Domain.Types.FullName (FullName)
 import Lucid qualified
-import Lucid.Alpine
 import Lucid.Form.Builder
 import Lucid.HTMX
 import Servant.Links qualified as Link
-import Turnstile.Types (SiteKey (..))
+import Turnstile.Types (SiteKey)
 
 --------------------------------------------------------------------------------
 
@@ -127,7 +127,7 @@ registerForm mSiteKey displayNameValue fullNameValue emailValue = do
 
   -- CAPTCHA, at the left of the submit button. With no site key there is no
   -- widget, and the server rejects the form.
-  footerContent (foldMap captchaWidget mSiteKey)
+  footerContent (foldMap Captcha.footerWidget mSiteKey)
 
   submitButton "CREATE MY ACCOUNT"
 
@@ -141,62 +141,6 @@ passwordRequirements =
     Lucid.div_ "• At least 8 characters long"
     Lucid.div_ "• Include uppercase and lowercase letters"
     Lucid.div_ "• Include at least one number"
-
--- | The Cloudflare Turnstile widget.
---
--- The widget puts a hidden @cf-turnstile-response@ field in this element, so
--- the element must be inside the form.
---
--- The render is explicit because the page can arrive in an HTMX swap, after
--- the Turnstile script scanned the document. Alpine runs @x-init@ for a full
--- page load and for a swap. The script tag is added one time, so @api.js@
--- loads one time for each full page load.
---
--- Below the tablet width, the element fills the footer row and the submit
--- button is below it. From the tablet width up, the element is 300 px wide at
--- the left of the row, and the button is at the right.
---
--- See <https://developers.cloudflare.com/turnstile/get-started/client-side-rendering/>.
-captchaWidget :: SiteKey -> Lucid.Html ()
-captchaWidget (SiteKey siteKey) =
-  Lucid.div_
-    [ class_ $ base ["w-full", "mr-auto"] >> tablet ["max-w-[300px]"],
-      Lucid.data_ "sitekey" siteKey,
-      Lucid.data_ "theme" captchaTheme,
-      Lucid.data_ "size" captchaSize,
-      xInit_
-        [i|
-const el = $el;
-const render = () => {
-  if (!document.body.contains(el)) return;
-  turnstile.render(el, { sitekey: el.dataset.sitekey, theme: el.dataset.theme, size: el.dataset.size });
-};
-if (window.turnstile) {
-  render();
-} else {
-  let script = document.getElementById('turnstile-script');
-  if (!script) {
-    script = document.createElement('script');
-    script.id = 'turnstile-script';
-    script.src = 'https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit';
-    script.async = true;
-    document.head.appendChild(script);
-  }
-  script.addEventListener('load', render);
-}
-|]
-    ]
-    mempty
-
--- | The color theme of the widget: @auto@, @light@, or @dark@. @auto@ follows
--- the setting of the operating system, not the theme of the site.
-captchaTheme :: Text
-captchaTheme = "auto"
-
--- | The size of the widget: @normal@ (300 by 65 px), @flexible@ (the width of
--- its element, 300 px minimum), or @compact@ (150 by 140 px).
-captchaSize :: Text
-captchaSize = "flexible"
 
 termsDescription :: Lucid.Html ()
 termsDescription = do

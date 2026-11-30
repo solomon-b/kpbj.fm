@@ -4,6 +4,16 @@ All notable changes to KPBJ 95.9FM are documented in this file.
 
 ## [Unreleased]
 
+### Added
+- **Three more public forms have a CAPTCHA.** The forgot password form, the button that sends the verification email again, and the newsletter form on the homepage now have a Cloudflare Turnstile widget. `POST /user/forgot-password`, `POST /user/verify-email/resend`, and `POST /api/newsletter/subscribe` check the token of the widget before they do any other work. A request that does not pass sends no email and adds no subscriber. Before, a bot could use these routes to send email to the addresses of other people, and to fill the newsletter list (#247).
+  - The forgot password form shows the widget at the left of the submit button, as the registration form does. A request that does not pass returns to the form with a message.
+  - The resend button and the newsletter form use the widget with `appearance: interaction-only`. The visitor sees it only when Cloudflare asks for an interaction. A request that does not pass gets the form again with a new widget and a message.
+  - The homepage loads the Turnstile script only when the focus goes into the newsletter form. A visitor who only reads the page makes no request to Cloudflare.
+  - The check runs before the address lookup, so a rejection does not show if an address has an account.
+  - Each of the three routes has a limit of 5 requests in 60 seconds for each IP address.
+  - The new module `Component.Captcha` holds the widget. The new type `Effects.Turnstile.WithCaptcha` reads the token of a form. The registration form now uses both.
+  - No new keys. Each form of an environment uses the Turnstile widget that the environment already has. The two widgets have new names in Terraform, "kpbj.fm public forms (prod)" and "kpbj.fm public forms (staging)", so the next `terraform apply` changes the names in place.
+
 ### Fixed
 - **A link or a form on an account page no longer removes the header of the site.** The links and forms on the login, register, forgot password, reset password, and invitation pages had the HTMX target `body`. The server answers an HTMX request with the page content only, so the swap removed the logo, the player, and the navigation. An example is the "Forgot password?" link on the login page. The target is now `#main-content`. The "All invitations" link on the invitation preview goes to the dashboard, which has a different frame, so it is now a full page load.
 - **The docs name the correct recipe for the Terraform secrets.** `README.md`, `terraform/README.md`, and `PROVISIONING.md` said `just tf-edit-secrets`, which does not exist. They now say `just sops-edit-terraform`.

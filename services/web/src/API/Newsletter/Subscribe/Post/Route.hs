@@ -5,6 +5,7 @@ module API.Newsletter.Subscribe.Post.Route where
 import App.FormField (emailField)
 import Data.Text (Text)
 import Domain.Types.EmailAddress (EmailAddress)
+import Effects.Turnstile (WithCaptcha)
 import GHC.Generics (Generic)
 import Lucid qualified
 import Servant ((:>))
@@ -32,5 +33,6 @@ type Route =
   "api"
     :> "newsletter"
     :> "subscribe"
-    :> Servant.ReqBody '[Servant.FormUrlEncoded] SubscribeForm
+    :> Servant.Header "CF-Connecting-IP" Text
+    :> Servant.ReqBody '[Servant.FormUrlEncoded] (WithCaptcha SubscribeForm)
     :> Servant.Post '[HTML] (Lucid.Html ())

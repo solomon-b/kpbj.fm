@@ -3,6 +3,7 @@ module API.User.VerifyEmailResend.Post.Handler where
 --------------------------------------------------------------------------------
 
 import API.User.VerifyEmailResend.Post.Route (ResendForm (..))
+import API.User.VerifyEmailSent.Get.Templates.Page (resendForm)
 import App.Handler.Error (HandlerError)
 import App.Monad (AppM)
 import Control.Monad.Trans (lift)
@@ -14,8 +15,11 @@ import Design.Tokens qualified as Tokens
 import Effects.Database.Execute (execQuery)
 import Effects.Database.Tables.User qualified as User
 import Effects.EmailVerification qualified as EmailVerification
+import Effects.Turnstile (WithCaptcha (..))
+import Effects.Turnstile qualified as Turnstile
 import Log qualified
 import Lucid qualified
+import Turnstile.Types (RemoteIp (..))
 
 --------------------------------------------------------------------------------
 
@@ -53,14 +57,27 @@ action ResendForm {..} = do
           pure ResendSuccess
 
 handler ::
-  ResendForm ->
+  -- | The IP address of the visitor, from the @CF-Connecting-IP@ header
+  Maybe Text ->
+  WithCaptcha ResendForm ->
   AppM (Lucid.Html ())
-handler form = do
-  result <- runExceptT $ action form
-  case result of
-    Left _ -> pure $ errorMessage "An unexpected error occurred. Please try again."
-    Right ResendSuccess -> pure successMessage
-    Right (ResendError msg) -> pure $ errorMessage msg
+handler mClientIp WithCaptcha {wcToken = mToken, wcForm = form} = do
+  -- The CAPTCHA check runs before the address lookup, so its result does not
+  -- show if an address has an account.
+  verdict <- Turnstile.verify mToken (RemoteIp <$> mClientIp)
+  case verdict of
+    Turnstile.Rejected reason -> do
+      -- The form comes back with a new widget, so the visitor can try again.
+      mSiteKey <- Turnstile.siteKey
+      pure $ do
+        errorMessage (Turnstile.visitorMessage reason)
+        Lucid.div_ [class_ $ base [Tokens.mt4]] $ resendForm mSiteKey (rfEmail form)
+    Turnstile.Passed -> do
+      result <- runExceptT $ action form
+      case result of
+        Left _ -> pure $ errorMessage "An unexpected error occurred. Please try again."
+        Right ResendSuccess -> pure successMessage
+        Right (ResendError msg) -> pure $ errorMessage msg
 
 --------------------------------------------------------------------------------
 

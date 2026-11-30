@@ -111,6 +111,7 @@ import API.Uploads.Audio.Post.HandlerSpec qualified as AudioUploadHandler
 import API.User.ForgotPassword.Post.HandlerSpec qualified as UserForgotPasswordHandler
 import API.User.Login.Post.HandlerSpec qualified as UserLoginHandler
 import API.User.Register.Post.HandlerSpec qualified as UserRegisterHandler
+import API.User.VerifyEmailResend.Post.HandlerSpec qualified as UserVerifyEmailResendHandler
 import App.Auth.GateSpec qualified as Gate
 import App.Auth.RolesSpec qualified as Roles
 import App.BaseUrlSpec qualified as BaseUrl
@@ -324,4 +325,5 @@ main = do
     UserLoginHandler.spec
     UserRegisterHandler.spec
     UserForgotPasswordHandler.spec
+    UserVerifyEmailResendHandler.spec
     NewsletterSubscribeHandler.spec

@@ -12,21 +12,26 @@ module API.Newsletter.Subscribe.Post.Handler (handler, action, SubscribeResult (
 
 import API.Links (apiLinks)
 import API.Newsletter.Subscribe.Post.Route (SubscribeForm (..))
-import API.Newsletter.Subscribe.Post.Templates (thanksFragment)
+import API.Newsletter.Subscribe.Post.Templates (signupForm, thanksFragment)
 import API.Types (Routes (..))
 import App.Handler.Error (HandlerError, handleHtmlErrors)
 import App.Monad (AppM)
 import Component.Banner (BannerType (..), renderBanner)
+import Component.Captcha qualified as Captcha
 import Control.Monad.Trans (lift)
 import Control.Monad.Trans.Except (ExceptT)
 import Data.Aeson ((.=))
 import Data.Aeson qualified as Aeson
+import Data.Text (Text)
 import Data.Text.Display (display)
 import Effects.Database.Execute (execQueryThrow)
 import Effects.Database.Tables.NewsletterSubscribers qualified as NewsletterSubscribers
 import Effects.Mailchimp.Sync (SyncOp (..), syncAsync)
+import Effects.Turnstile (WithCaptcha (..))
+import Effects.Turnstile qualified as Turnstile
 import Log qualified
 import Lucid qualified
+import Turnstile.Types (RemoteIp (..))
 
 --------------------------------------------------------------------------------
 
@@ -42,19 +47,33 @@ data SubscribeResult
 
 --------------------------------------------------------------------------------
 
-handler :: SubscribeForm -> AppM (Lucid.Html ())
-handler form =
+handler ::
+  -- | The IP address of the visitor, from the @CF-Connecting-IP@ header
+  Maybe Text ->
+  WithCaptcha SubscribeForm ->
+  AppM (Lucid.Html ())
+handler mClientIp WithCaptcha {wcToken = mToken, wcForm = form} =
   handleHtmlErrors "Newsletter Subscribe" apiLinks.rootGet $ do
-    result <- action form
-    case result of
-      SubscribeSuccess ->
-        pure thanksFragment
-      SubscribeBlockedCleaned ->
-        pure $
-          renderBanner
-            Warning
-            "Address previously bounced"
-            "This email address was previously marked undeliverable by our mail provider. Email us at contact@kpbj.fm to resubscribe."
+    verdict <- lift $ Turnstile.verify mToken (RemoteIp <$> mClientIp)
+    case verdict of
+      Turnstile.Rejected reason -> do
+        -- The form comes back with a new widget that loads at once, so the
+        -- visitor can try again.
+        mSiteKey <- lift Turnstile.siteKey
+        pure $ do
+          signupForm Captcha.OnArrival mSiteKey (Just (sfEmail form))
+          renderBanner Error "Subscription Failed" (Turnstile.visitorMessage reason)
+      Turnstile.Passed -> do
+        result <- action form
+        case result of
+          SubscribeSuccess ->
+            pure thanksFragment
+          SubscribeBlockedCleaned ->
+            pure $
+              renderBanner
+                Warning
+                "Address previously bounced"
+                "This email address was previously marked undeliverable by our mail provider. Email us at contact@kpbj.fm to resubscribe."
 
 --------------------------------------------------------------------------------
 

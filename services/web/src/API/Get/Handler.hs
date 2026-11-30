@@ -24,6 +24,7 @@ import Domain.Types.HxRequest (HxRequest, foldHxReq)
 import Domain.Types.StorageBackend (StorageBackend)
 import Effects.Database.Execute (execQuery)
 import Effects.Database.Tables.Events qualified as Events
+import Effects.Turnstile qualified as Turnstile
 import Lucid qualified
 
 --------------------------------------------------------------------------------
@@ -44,7 +45,8 @@ handler cookie mFlash (foldHxReq -> hxRequest) =
   handleHtmlErrors "Home" apiLinks.rootGet $ do
     mUserInfo <- lift $ getUserInfo cookie <&> fmap snd
     vd <- action
-    lift $ renderTemplateWithFeeds hxRequest mFlash mUserInfo [stationFeed] (template vd.hvdStorageBackend vd.hvdFeaturedEvent)
+    mSiteKey <- lift Turnstile.siteKey
+    lift $ renderTemplateWithFeeds hxRequest mFlash mUserInfo [stationFeed] (template vd.hvdStorageBackend mSiteKey vd.hvdFeaturedEvent)
 
 --------------------------------------------------------------------------------
 
