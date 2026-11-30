@@ -11,7 +11,7 @@ import API.Types
 import App.Auth.Roles (RoleAuth, Satisfies (..))
 import App.Config (Environment)
 import App.Dashboard.ShowContext (ShowContext (..))
-import App.Dashboard.Template (renderDashboardTemplate)
+import App.Dashboard.Template (renderDashboardNarrowTemplate)
 import App.Domains (audioUploadUrl)
 import App.Handler.Error (HandlerError, handleRedirectErrors, throwDatabaseError, throwNotFound)
 import App.Monad (AppM)
@@ -70,7 +70,7 @@ handler ephemeralUploadId (Satisfies _ auth) mFlash (foldHxReq -> hxRequest) =
   handleRedirectErrors "Ephemeral upload edit" (dashboardEphemeralUploadsLinks.list Nothing) $ do
     vd <- action auth.raMetadata ephemeralUploadId
     let content = ephemeralUploadEditForm vd.uevUploadUrl vd.uevEphemeralUpload
-    html <- lift $ renderDashboardTemplate hxRequest mFlash vd.uevUserMetadata NoShow NavEphemeralUploads content
+    html <- lift $ renderDashboardNarrowTemplate hxRequest mFlash vd.uevUserMetadata NoShow NavEphemeralUploads content
     pure $ Servant.noHeader html
 
 --------------------------------------------------------------------------------

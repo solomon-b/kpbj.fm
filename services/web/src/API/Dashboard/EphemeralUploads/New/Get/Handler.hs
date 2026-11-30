@@ -11,7 +11,7 @@ import API.Types
 import App.Auth.Roles (RoleAuth, Satisfies (..))
 import App.Config (Environment)
 import App.Dashboard.ShowContext (ShowContext (..))
-import App.Dashboard.Template (renderDashboardTemplate)
+import App.Dashboard.Template (renderDashboardNarrowTemplate)
 import App.Domains (audioUploadUrl)
 import App.Handler.Error (HandlerError, handleHtmlErrors)
 import App.Monad (AppM)
@@ -59,4 +59,4 @@ handler (Satisfies _ auth) mFlash (foldHxReq -> hxRequest) =
   handleHtmlErrors "Ephemeral upload form" apiLinks.rootGet $ do
     vd <- action auth.raMetadata
     let content = ephemeralUploadForm vd.unvUploadUrl
-    lift $ renderDashboardTemplate hxRequest mFlash vd.unvUserMetadata NoShow NavEphemeralUploads content
+    lift $ renderDashboardNarrowTemplate hxRequest mFlash vd.unvUserMetadata NoShow NavEphemeralUploads content

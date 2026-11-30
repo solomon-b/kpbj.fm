@@ -10,7 +10,7 @@ import API.Links (apiLinks)
 import API.Types (Routes (..))
 import App.Auth.Roles (RoleAuth, Satisfies (..))
 import App.Dashboard.ShowContext (ShowContext (..))
-import App.Dashboard.Template (renderDashboardTemplate)
+import App.Dashboard.Template (renderDashboardNarrowTemplate)
 import App.Handler.Error (HandlerError, handleHtmlErrors, throwDatabaseError, throwNotFound)
 import App.Monad (AppM)
 import Component.DashboardFrame (DashboardNav (..))
@@ -81,7 +81,7 @@ handler eventId _urlSlug (Satisfies _ auth) mFlash (foldHxReq -> hxRequest) =
     vd <- action auth.raMetadata eventId
     let editTemplate = template vd.eevStorageBackend vd.eevEvent vd.eevGalleryImages vd.eevUserMetadata
     lift $
-      renderDashboardTemplate
+      renderDashboardNarrowTemplate
         hxRequest
         mFlash
         vd.eevUserMetadata

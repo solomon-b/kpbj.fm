@@ -49,6 +49,7 @@ import API.Types
 import App.Dashboard.Page (Page (..), TopBar (..))
 import App.Dashboard.ShowContext (ShowContext (..), ShowSection (..), currentShowCookieName)
 import Component.Banner (bannerContainer, bannerTemplates)
+import Component.Column qualified as Column
 import Component.Flash (FlashMessage, renderFlash)
 import Component.Frame (clearBannerOnNavScript, darkModeScript, googleAnalyticsScript, htmxErrorBannerScript, htmxIndicatorStyles, showBannerScript)
 import Component.Tailwind qualified as Tailwind
@@ -303,11 +304,17 @@ template mGoogleAnalyticsId userMeta mFlash showContext selectorShows activeNav 
           topBar InFrame activeNav selectorShows showContext page.pageTopBar
           -- Banner container. The wrapper sets only the side padding, so it
           -- takes no space when the container is empty.
-          Lucid.div_ [class_ $ base ["px-6"]] $
+          Lucid.div_ [class_ $ base [Tokens.px8]] $
             bannerContainer (foldMap renderFlash mFlash)
-          -- Main content (use same ID as main site for HTMX compatibility)
-          Lucid.main_ [class_ $ base ["flex-1", "px-6", "py-4"], Lucid.id_ "main-content"] page.pageBody
+          -- Main content (use same ID as main site for HTMX compatibility).
+          -- The side padding is the padding of the top bar. The width of
+          -- the page is on an element inside, so a swap can change it.
+          Lucid.main_ [class_ $ base ["flex-1", Tokens.p8], Lucid.id_ "main-content"] (pageColumn page)
       bannerTemplates
+
+-- | The body of a page, in the column of its width.
+pageColumn :: Page -> Lucid.Html ()
+pageColumn page = Column.column page.pageWidth page.pageBody
 
 -- | A @script@ element that remembers the show of the page as the current
 -- show. A page that is not about a show gets nothing.
@@ -729,6 +736,6 @@ htmxResponse ::
   Lucid.Html ()
 htmxResponse userMeta showContext selectorShows activeNav page = do
   currentShowCookieTag showContext
-  page.pageBody
+  pageColumn page
   sidebarNav OutOfBand userMeta activeNav showContext
   topBar OutOfBand activeNav selectorShows showContext page.pageTopBar

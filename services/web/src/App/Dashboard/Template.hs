@@ -2,13 +2,14 @@
 module App.Dashboard.Template
   ( renderDashboardPage,
     renderDashboardTemplate,
+    renderDashboardNarrowTemplate,
   )
 where
 
 --------------------------------------------------------------------------------
 
 import App.Dashboard.CurrentShow (fetchDashboardShows)
-import App.Dashboard.Page (Page, page)
+import App.Dashboard.Page (Page, narrow, page)
 import App.Dashboard.ShowContext (ShowContext (..))
 import App.Monad (AppM)
 import Component.DashboardFrame (DashboardNav)
@@ -38,6 +39,25 @@ renderDashboardTemplate ::
   AppM (Lucid.Html ())
 renderDashboardTemplate hxRequest mFlash userMetadata showContext activeNav body =
   renderDashboardPage hxRequest mFlash userMetadata showContext activeNav (page mempty body)
+
+-- | Render a form or a detail page that supplies nothing for the top bar.
+--
+-- The body is in a narrow column in the center, so the fields and the lines
+-- of text stay short on a wide window. Use 'renderDashboardTemplate' for a
+-- list, a table, or a report.
+renderDashboardNarrowTemplate ::
+  HxRequest ->
+  -- | The flash message of the request, from 'App.Flash.ReadFlash'. Only a
+  -- full page shows it.
+  Maybe FlashMessage ->
+  UserMetadata.Model ->
+  ShowContext ->
+  DashboardNav ->
+  -- | The body of the page
+  Lucid.Html () ->
+  AppM (Lucid.Html ())
+renderDashboardNarrowTemplate hxRequest mFlash userMetadata showContext activeNav body =
+  renderDashboardPage hxRequest mFlash userMetadata showContext activeNav (narrow (page mempty body))
 
 -- | Render a dashboard page.
 --

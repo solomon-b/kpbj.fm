@@ -10,7 +10,7 @@ import API.Links (apiLinks)
 import API.Types
 import App.Auth.Roles (RoleAuth, Satisfies (..))
 import App.Dashboard.ShowContext (ShowContext (..))
-import App.Dashboard.Template (renderDashboardTemplate)
+import App.Dashboard.Template (renderDashboardNarrowTemplate)
 import App.Handler.Error (HandlerError, handleHtmlErrors, throwDatabaseError, throwNotAuthorized, throwNotFound)
 import App.Monad (AppM)
 import Component.DashboardFrame (DashboardNav (..))
@@ -93,7 +93,7 @@ handler showSlug episodeNumber (Satisfies _ auth) mFlash (foldHxReq -> hxRequest
     vd <- action auth.raUser auth.raMetadata showSlug episodeNumber
     let content = template vd.edvBackend vd.edvUserMetadata vd.edvShowModel vd.edvEpisode vd.edvTracks vd.edvTags
     lift $
-      renderDashboardTemplate
+      renderDashboardNarrowTemplate
         hxRequest
         mFlash
         vd.edvUserMetadata

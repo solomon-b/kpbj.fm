@@ -9,7 +9,7 @@ import API.Links (apiLinks)
 import API.Types (Routes (..))
 import App.Auth.Roles (RoleAuth, Satisfies (..))
 import App.Dashboard.ShowContext (ShowContext (..))
-import App.Dashboard.Template (renderDashboardTemplate)
+import App.Dashboard.Template (renderDashboardNarrowTemplate)
 import App.Handler.Error (handleHtmlErrors)
 import App.Monad (AppM)
 import Component.DashboardFrame (DashboardNav (..))
@@ -29,4 +29,4 @@ handler ::
   AppM (Lucid.Html ())
 handler (Satisfies _ auth) mFlash (foldHxReq -> hxRequest) =
   handleHtmlErrors "New invitation form" apiLinks.rootGet $ do
-    lift $ renderDashboardTemplate hxRequest mFlash auth.raMetadata NoShow NavInvitations template
+    lift $ renderDashboardNarrowTemplate hxRequest mFlash auth.raMetadata NoShow NavInvitations template

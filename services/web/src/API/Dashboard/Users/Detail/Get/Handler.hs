@@ -10,7 +10,7 @@ import API.Links (dashboardLinks)
 import API.Types
 import App.Auth.Roles (RoleAuth, Satisfies (..))
 import App.Dashboard.ShowContext (ShowContext (..))
-import App.Dashboard.Template (renderDashboardTemplate)
+import App.Dashboard.Template (renderDashboardNarrowTemplate)
 import App.Handler.Error (HandlerError, handleHtmlErrors, throwDatabaseError, throwNotFound)
 import App.Monad (AppM)
 import Component.DashboardFrame (DashboardNav (..))
@@ -87,7 +87,7 @@ handler ::
 handler targetUserId (Satisfies _ auth) mFlash (foldHxReq -> hxRequest) =
   handleHtmlErrors "User detail" dashboardLinks.home $ do
     vd <- action auth.raMetadata targetUserId
-    lift $ renderDashboardTemplate hxRequest mFlash vd.udvUserMetadata NoShow NavUsers (template vd.udvBackend vd.udvTargetUser vd.udvTargetMetadata vd.udvHostedShows vd.udvRecentEpisodes vd.udvHostedSlots)
+    lift $ renderDashboardNarrowTemplate hxRequest mFlash vd.udvUserMetadata NoShow NavUsers (template vd.udvBackend vd.udvTargetUser vd.udvTargetMetadata vd.udvHostedShows vd.udvRecentEpisodes vd.udvHostedSlots)
 
 -- | Fetch target user and their metadata, or throw NotFound
 fetchTargetUserOrNotFound ::

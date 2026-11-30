@@ -11,7 +11,7 @@ import API.Types
 import App.Auth.Roles (RoleAuth, Satisfies (..))
 import App.Config (Environment)
 import App.Dashboard.ShowContext (ShowContext (..))
-import App.Dashboard.Template (renderDashboardTemplate)
+import App.Dashboard.Template (renderDashboardNarrowTemplate)
 import App.Domains (audioUploadUrl)
 import App.Handler.Error (HandlerError, handleHtmlErrors)
 import App.Monad (AppM)
@@ -38,7 +38,7 @@ handler (Satisfies _ auth) mFlash (foldHxReq -> hxRequest) =
   handleHtmlErrors "Station ID upload form" apiLinks.rootGet $ do
     vd <- action auth.raMetadata
     let content = stationIdUploadForm vd.sifUploadUrl
-    lift $ renderDashboardTemplate hxRequest mFlash vd.sifUserMetadata NoShow NavStationIds content
+    lift $ renderDashboardNarrowTemplate hxRequest mFlash vd.sifUserMetadata NoShow NavStationIds content
 
 --------------------------------------------------------------------------------
 

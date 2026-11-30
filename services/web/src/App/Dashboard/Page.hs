@@ -11,6 +11,11 @@
 -- >     usersTable users
 --
 -- A page with nothing for the top bar gives 'mempty'.
+--
+-- The body of a page has the full width. A form or a detail page puts its
+-- body in a narrow column with 'narrow':
+--
+-- > template form = Dashboard.narrow $ Dashboard.page mempty form
 module App.Dashboard.Page
   ( -- * Top Bar
     TopBar (..),
@@ -18,11 +23,16 @@ module App.Dashboard.Page
     -- * Page
     Page (..),
     page,
+    narrow,
+
+    -- * Width
+    Width (..),
   )
 where
 
 --------------------------------------------------------------------------------
 
+import Component.Column (Width (..))
 import Lucid qualified
 
 --------------------------------------------------------------------------------
@@ -47,9 +57,18 @@ instance Monoid TopBar where
 -- | A dashboard page.
 data Page = Page
   { pageTopBar :: TopBar,
+    -- | How much of the width the body uses. The top bar always has the
+    -- full width.
+    pageWidth :: Width,
     pageBody :: Lucid.Html ()
   }
 
--- | A page from the content of its top bar and its body.
+-- | A page from the content of its top bar and its body. The body has the
+-- full width, which suits a list, a table, or a report.
 page :: TopBar -> Lucid.Html () -> Page
-page = Page
+page topBar = Page topBar Wide
+
+-- | The same page with its body in a narrow column in the center. Use it
+-- for a form or a detail page.
+narrow :: Page -> Page
+narrow p = p {pageWidth = Narrow}

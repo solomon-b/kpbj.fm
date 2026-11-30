@@ -10,7 +10,7 @@ import API.Links (apiLinks)
 import API.Types (Routes (..))
 import App.Auth.Roles (RoleAuth, Satisfies (..))
 import App.Dashboard.ShowContext (ShowContext (..))
-import App.Dashboard.Template (renderDashboardTemplate)
+import App.Dashboard.Template (renderDashboardNarrowTemplate)
 import App.Handler.Error (HandlerError, handleHtmlErrors, throwDatabaseError, throwNotAuthorized, throwNotFound)
 import App.Monad (AppM)
 import Component.DashboardFrame (DashboardNav (..))
@@ -45,7 +45,7 @@ handler ::
 handler showSlug postId (Satisfies _ auth) mFlash (foldHxReq -> hxRequest) =
   handleHtmlErrors "Blog post edit form" apiLinks.rootGet $ do
     vd <- action auth.raUser auth.raMetadata showSlug postId
-    lift $ renderDashboardTemplate hxRequest mFlash vd.bevUserMetadata (ForShow vd.bevShowModel) NavBlog $ editBlogPostForm vd.bevShowModel vd.bevBlogPost vd.bevTags
+    lift $ renderDashboardNarrowTemplate hxRequest mFlash vd.bevUserMetadata (ForShow vd.bevShowModel) NavBlog $ editBlogPostForm vd.bevShowModel vd.bevBlogPost vd.bevTags
 
 --------------------------------------------------------------------------------
 

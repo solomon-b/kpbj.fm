@@ -27,7 +27,7 @@ template ::
   Events.Model ->
   Maybe UserMetadata.Model ->
   Dashboard.Page
-template event mAuthor = Dashboard.page (Dashboard.TopBar mempty newEventButton) $ do
+template event mAuthor = Dashboard.narrow . Dashboard.page (Dashboard.TopBar mempty newEventButton) $ do
   Lucid.div_ [Lucid.class_ Tokens.fullWidth] $ do
     -- Header with title
     Card.card Card.Detail [Tokens.mb6] $ do

@@ -53,7 +53,7 @@ import API.Types
 import App.Auth.Roles (RoleAuth, Satisfies (..))
 import App.Config (Environment)
 import App.Dashboard.ShowContext (ShowContext (..))
-import App.Dashboard.Template (renderDashboardPage, renderDashboardTemplate)
+import App.Dashboard.Template (renderDashboardNarrowTemplate, renderDashboardPage)
 import App.Domains (breakItemUploadUrl)
 import App.Handler.Error
   ( HandlerError,
@@ -255,7 +255,7 @@ newGetHandler sec (Satisfies _ auth) mFlash (foldHxReq -> hxRequest) =
     mUf <- sectionUnderwritingFields sec Nothing
 
     lift $
-      renderDashboardTemplate
+      renderDashboardNarrowTemplate
         hxRequest
         mFlash
         auth.raMetadata
@@ -333,7 +333,7 @@ editGetHandler sec itemId (Satisfies _ auth) mFlash (foldHxReq -> hxRequest) =
     mUf <- sectionUnderwritingFields sec (Just item)
     html <-
       lift $
-        renderDashboardTemplate
+        renderDashboardNarrowTemplate
           hxRequest
           mFlash
           auth.raMetadata

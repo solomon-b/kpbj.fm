@@ -30,7 +30,7 @@ template ::
   [BlogTags.Model] ->
   Maybe UserMetadata.Model ->
   Dashboard.Page
-template post tags mAuthor = Dashboard.page (Dashboard.TopBar mempty newPostButton) $ do
+template post tags mAuthor = Dashboard.narrow . Dashboard.page (Dashboard.TopBar mempty newPostButton) $ do
   Lucid.div_ [class_ $ base [Tokens.fullWidth]] $ do
     -- Header with title
     Card.card Card.Detail [Tokens.mb6] $ do
