@@ -9,7 +9,10 @@ All notable changes to KPBJ 95.9FM are documented in this file.
   - The forgot password form shows the widget at the left of the submit button, as the registration form does. A request that does not pass returns to the form with a message.
   - The resend button and the newsletter form use the widget with `appearance: interaction-only`. The visitor sees it only when Cloudflare asks for an interaction. A request that does not pass gets the form again with a new widget and a message.
   - The homepage loads the Turnstile script only when the focus goes into the newsletter form. A visitor who only reads the page makes no request to Cloudflare.
+  - A submit that comes before the widget has a token waits for the token, on these three forms and on the registration form. The submit button is disabled during the wait. After 10 seconds with no answer from the widget, the request goes out with no token and the server gives its message. The limit does not apply while the widget waits for the visitor. Before, such a submit on the registration form was rejected and the visitor lost the passwords.
+  - A form that comes back through the Back button of the browser makes a new widget. HTMX restores the page from a snapshot, and the snapshot has only the markup of the old widget.
   - The check runs before the address lookup, so a rejection does not show if an address has an account.
+  - The end to end job in CI starts the server with the Cloudflare test keys, so its tests of these forms need a network connection to Cloudflare.
   - Each of the three routes has a limit of 5 requests in 60 seconds for each IP address.
   - The new module `Component.Captcha` holds the widget. The new type `Effects.Turnstile.WithCaptcha` reads the token of a form. The registration form now uses both.
   - No new keys. Each form of an environment uses the Turnstile widget that the environment already has. The two widgets have new names in Terraform, "kpbj.fm public forms (prod)" and "kpbj.fm public forms (staging)", so the next `terraform apply` changes the names in place.

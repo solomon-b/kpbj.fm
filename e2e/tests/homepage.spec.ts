@@ -62,6 +62,40 @@ test.describe("Homepage", () => {
     await expect(page.getByRole("button", { name: "Subscribe" })).toHaveCount(0);
   });
 
+  test("newsletter form submits after a return through the browser history", { tag: CROSS_BROWSER }, async ({ page }) => {
+    // HTMX brings the form back from its history snapshot. The snapshot has
+    // the markup of the old Turnstile widget, which is not live. The form
+    // must make a new widget, or the submit waits for a token with no end.
+    //
+    // The POST is a mock, so the test adds nothing to the count of the rate
+    // limit on this route.
+    let posts = 0;
+    await page.route("**/api/newsletter/subscribe", async (route) => {
+      posts += 1;
+      await route.fulfill({
+        status: 200,
+        contentType: "text/html",
+        body: '<div id="newsletter-signup">Thanks for subscribing!</div>',
+      });
+    });
+
+    // The focus loads the widget. Wait for its token, so the snapshot has it.
+    const email = page.getByRole("textbox", { name: "Email Address" });
+    await email.focus();
+    await expect(page.locator('#newsletter-signup input[name="cf-turnstile-response"]')).toHaveValue(/.+/, { timeout: 20_000 });
+
+    await page.locator("#nav-shows").locator("visible=true").click();
+    await expect(page).toHaveURL(/\/shows/);
+    await page.goBack();
+    await expect(page).toHaveURL(/\/$/);
+
+    await page.getByRole("textbox", { name: "Email Address" }).fill("history@example.com");
+    await page.getByRole("button", { name: "Subscribe" }).click();
+
+    await expect(page.locator("#newsletter-signup")).toHaveText("Thanks for subscribing!");
+    expect(posts).toBe(1);
+  });
+
   // -------------------------------------------------------------------------
   // Stream player
   // -------------------------------------------------------------------------

@@ -94,6 +94,25 @@ quietWidget load =
 -- after the Turnstile script scanned the document. Alpine runs @x-init@ for a
 -- full page load and for a swap. The script tag is added one time, so
 -- @api.js@ loads one time for each full page load.
+--
+-- A submit can come before the widget has a token, for example from a
+-- browser autofill and the Enter key. The script holds the HTMX request of
+-- the form with the @htmx:confirm@ event and sends it when the widget gives a
+-- token. The submit button is disabled during the hold. If the widget gives
+-- an error, or the Turnstile script does not load, the request goes out with
+-- no token and the server rejects it with a message. The same occurs after
+-- 10 seconds with no answer from the widget. The limit does not apply while
+-- the widget waits for the visitor.
+--
+-- HTMX can bring the element back from its history snapshot, with the markup
+-- of the old widget and its old token. That markup has no live widget. So
+-- the script empties the element first, and it keeps its state in variables
+-- and not in the element.
+--
+-- The form builder sends a copy of the form fields that it makes at the
+-- submit. That copy has an empty token, and HTMX lets it replace the value
+-- in the form. So the script puts the token in the copy before it sends a
+-- held request.
 widget :: Options -> SiteKey -> Lucid.Html ()
 widget Options {..} (SiteKey key) =
   Lucid.div_
@@ -106,14 +125,43 @@ widget Options {..} (SiteKey key) =
       xInit_
         [i|
 const el = $el;
+const form = el.closest('form');
+const button = form.querySelector('[type="submit"]');
+const holdLimit = 10000;
+let token = null;
+let settled = false;
+let rendered = false;
+let interactive = false;
+let pending = null;
+let holdTimer = null;
+el.replaceChildren();
+if (button) button.disabled = false;
+const settle = () => {
+  settled = true;
+  clearTimeout(holdTimer);
+  if (pending) {
+    const send = pending;
+    pending = null;
+    if (button) button.disabled = false;
+    send();
+  }
+};
+const giveUp = () => { token = null; settle(); };
 const render = () => {
-  if (!document.body.contains(el) || el.dataset.rendered) return;
-  el.dataset.rendered = 'true';
+  if (!document.body.contains(el) || rendered) return;
+  rendered = true;
   turnstile.render(el, {
     sitekey: el.dataset.sitekey,
     theme: el.dataset.theme,
     size: el.dataset.size,
-    appearance: el.dataset.appearance
+    appearance: el.dataset.appearance,
+    callback: (t) => { token = t; settle(); },
+    'error-callback': () => { giveUp(); return true; },
+    'timeout-callback': giveUp,
+    'unsupported-callback': giveUp,
+    'expired-callback': () => { token = null; settled = false; },
+    'before-interactive-callback': () => { interactive = true; clearTimeout(holdTimer); },
+    'after-interactive-callback': () => { interactive = false; }
   });
 };
 const load = () => {
@@ -126,13 +174,31 @@ const load = () => {
       script.id = 'turnstile-script';
       script.src = 'https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit';
       script.async = true;
+      script.addEventListener('error', () => { script.dataset.failed = 'true'; });
       document.head.appendChild(script);
     }
-    script.addEventListener('load', render);
+    if (script.dataset.failed) {
+      settle();
+    } else {
+      script.addEventListener('load', render);
+      script.addEventListener('error', settle);
+    }
   }
 };
+form.addEventListener('htmx:confirm', (e) => {
+  if (e.target !== form || settled) return;
+  e.preventDefault();
+  pending = () => {
+    const values = e.detail.etc && e.detail.etc.values;
+    if (token && values instanceof FormData) values.set('cf-turnstile-response', token);
+    e.detail.issueRequest();
+  };
+  if (button) button.disabled = true;
+  if (!interactive) holdTimer = setTimeout(giveUp, holdLimit);
+  load();
+});
 if (el.dataset.load === 'focus') {
-  el.closest('form').addEventListener('focusin', load, { once: true });
+  form.addEventListener('focusin', load, { once: true });
 } else {
   load();
 }

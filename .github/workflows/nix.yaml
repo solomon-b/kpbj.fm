@@ -227,6 +227,11 @@ jobs:
           APP_LOCAL_STORAGE_ROOT: /tmp/kpbj
           STREAM_URL: http://localhost:8000/stream
           METADATA_URL: http://localhost:8000/status-json.xsl
+          # The Cloudflare Turnstile test keys. The widget always passes.
+          # With no keys, the public forms reject every request. The tests of
+          # these forms need a network connection to Cloudflare.
+          TURNSTILE_SITE_KEY: 1x00000000000000000000AA
+          TURNSTILE_SECRET_KEY: 1x0000000000000000000000000000000AA
 
       - name: Make E2E audio fixtures
         run: nix develop --command just e2e-fixtures
