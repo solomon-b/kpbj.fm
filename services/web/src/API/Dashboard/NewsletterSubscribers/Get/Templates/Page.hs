@@ -11,6 +11,7 @@ where
 
 import API.Links (dashboardNewsletterSubscribersLinks)
 import API.Types
+import App.Dashboard.Page qualified as Dashboard
 import Component.Badge qualified as Badge
 import Component.Button ((&))
 import Component.Button qualified as Button
@@ -23,6 +24,7 @@ import Component.Table
     renderIndexTable,
     rowAttrs,
   )
+import Component.TopBar qualified as TopBar
 import Data.Int (Int64)
 import Data.String.Interpolate (i)
 import Data.Text (Text)
@@ -37,6 +39,27 @@ import Servant.Links qualified as Links
 
 --------------------------------------------------------------------------------
 
+-- | Subscriber count and search form for the top bar.
+filtersUI ::
+  -- | Current search term, if any
+  Maybe Text ->
+  -- | Total subscriber count for the current search
+  Int64 ->
+  Lucid.Html ()
+filtersUI mSearch total = do
+  TopBar.summary [Lucid.toHtml $ (show total :: String) <> " subscriber" <> (if total == 1 then "" else "s")]
+  TopBar.filters [i|/#{listUri}|] $
+    TopBar.search "search" "Search by email..." mSearch
+  where
+    listUri :: Links.URI
+    listUri = Links.linkURI $ dashboardNewsletterSubscribersLinks.list Nothing Nothing
+
+-- | "Bulk Add" action button of the top bar.
+actionButton :: Lucid.Html ()
+actionButton =
+  let bulkUri = Links.linkURI dashboardNewsletterSubscribersLinks.bulkGet
+   in TopBar.action [i|/#{bulkUri}|] "Bulk Add"
+
 -- | Newsletter subscribers list template.
 template ::
   -- | Subscribers on the current page.
@@ -49,8 +72,8 @@ template ::
   Bool ->
   -- | Current search term, if any.
   Maybe Text ->
-  Lucid.Html ()
-template subscribers total currentPage hasMore mSearch =
+  Dashboard.Page
+template subscribers total currentPage hasMore mSearch = Dashboard.page (Dashboard.TopBar (filtersUI mSearch total) actionButton) $ do
   Card.section Card.TablePanel [Tokens.mb8] $
     if total == 0
       then renderEmptyState mSearch

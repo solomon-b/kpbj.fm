@@ -14,9 +14,9 @@ where
 --------------------------------------------------------------------------------
 
 import API.Links (dashboardEmailSendsLink)
+import App.Dashboard.Page qualified as Dashboard
 import Component.Badge qualified as Badge
 import Component.Card qualified as Card
-import Component.Input qualified as Input
 import Component.Table
   ( ColumnAlign (..),
     ColumnHeader (..),
@@ -27,9 +27,10 @@ import Component.Table
     renderTableWithBodyId,
     rowAttrs,
   )
+import Component.TopBar (Option (..))
+import Component.TopBar qualified as TopBar
 import Data.Int (Int64)
 import Data.List (find, nub)
-import Data.Maybe (fromMaybe)
 import Data.String.Interpolate (i)
 import Data.Text (Text)
 import Data.Text qualified as Text
@@ -39,7 +40,6 @@ import Design.Tokens qualified as Tokens
 import Domain.Types.Timezone (utcToPacific)
 import Effects.Database.Tables.EmailSends qualified as EmailSends
 import Lucid qualified
-import Lucid.HTMX
 import Servant.Links qualified as Links
 
 --------------------------------------------------------------------------------
@@ -66,6 +66,8 @@ pageUrl filters page = [i|/#{uri}|]
 template ::
   -- | Counts for each label and status
   [EmailSends.CountRow] ->
+  -- | Labels to offer in the filter form
+  [Text] ->
   -- | Current filters
   Filters ->
   -- | Sends on the current page
@@ -74,8 +76,8 @@ template ::
   Int64 ->
   -- | Whether another page exists
   Bool ->
-  Lucid.Html ()
-template counts filters rows currentPage hasMore = do
+  Dashboard.Page
+template counts labels filters rows currentPage hasMore = Dashboard.page (Dashboard.TopBar (filterForm labels filters) mempty) $ do
   renderCounts counts
   Card.section Card.TablePanel [Tokens.mb8] $
     if null rows
@@ -114,35 +116,19 @@ filterForm ::
   Filters ->
   Lucid.Html ()
 filterForm labels filters =
-  Lucid.form_
-    [ hxGet_ [i|/#{listUri}|],
-      hxTarget_ "#main-content",
-      hxPushUrl_ "true",
-      hxTrigger_ "change, submit",
-      class_ $ base ["flex", "items-center", Tokens.gap3]
-    ]
-    $ do
-      Input.input
-        [ Lucid.type_ "search",
-          Lucid.name_ "search",
-          Lucid.value_ (fromMaybe "" filters.fSearch),
-          Lucid.placeholder_ "Search recipient or subject..."
-        ]
-      Input.select [Lucid.name_ "label"] $ do
-        Lucid.option_ [Lucid.value_ ""] "All labels"
-        mapM_ (\label -> option (filters.fLabel == Just label) label label) labels
-      Input.select [Lucid.name_ "status"] $ do
-        Lucid.option_ [Lucid.value_ ""] "All statuses"
-        mapM_
-          (\status -> option (filters.fStatus == Just status) (EmailSends.statusText status) (statusLabel status))
-          [minBound .. maxBound]
+  TopBar.filters [i|/#{listUri}|] $ do
+    TopBar.search "search" "Search recipient or subject..." filters.fSearch
+    TopBar.select "label" $
+      Option "" "All labels" False
+        : [Option label label (filters.fLabel == Just label) | label <- labels]
+    TopBar.select "status" $
+      Option "" "All statuses" False
+        : [ Option (EmailSends.statusText status) (statusLabel status) (filters.fStatus == Just status)
+          | status <- [minBound .. maxBound]
+          ]
   where
     listUri :: Links.URI
     listUri = Links.linkURI $ dashboardEmailSendsLink Nothing Nothing Nothing Nothing
-
-    option :: Bool -> Text -> Text -> Lucid.Html ()
-    option isSelected value text =
-      Lucid.option_ ([Lucid.value_ value] <> [Lucid.selected_ "selected" | isSelected]) (Lucid.toHtml text)
 
 -- | The counts block. It has one row for each label.
 renderCounts :: [EmailSends.CountRow] -> Lucid.Html ()

@@ -46,16 +46,17 @@ import API.Links
     userLinks,
   )
 import API.Types
+import App.Dashboard.Page (Page (..), TopBar (..))
 import App.Dashboard.ShowContext (ShowContext (..), ShowSection (..), currentShowCookieName)
 import Component.Banner (bannerContainer, bannerTemplates)
 import Component.Flash (FlashMessage, renderFlash)
 import Component.Frame (clearBannerOnNavScript, darkModeScript, googleAnalyticsScript, htmxErrorBannerScript, htmxIndicatorStyles, showBannerScript)
 import Component.Tailwind qualified as Tailwind
+import Component.TopBar qualified as TopBar
 import Control.Monad (unless, when)
 import Control.Monad.Catch (MonadThrow)
 import Data.Aeson qualified as Aeson
 import Data.Aeson.Text qualified as Aeson
-import Data.Maybe (fromMaybe)
 import Data.String.Interpolate (i)
 import Data.Text (Text)
 import Data.Text qualified as Text
@@ -176,7 +177,6 @@ dashboardStoreSettingsGetUrl = Links.linkURI dashboardStoreSettingsLinks.get
 data DashboardNav
   = NavEpisodes
   | NavBlog
-  | NavSchedule
   | NavSettings
   | -- | The profile page of the user. No sidebar item has the highlight.
     NavProfile
@@ -211,7 +211,6 @@ isShowScoped :: DashboardNav -> Bool
 isShowScoped = \case
   NavEpisodes -> True
   NavBlog -> True
-  NavSchedule -> True
   NavSettings -> True
   NavProfile -> False
   NavUsers -> False
@@ -257,11 +256,9 @@ template ::
   -- | Options of the show selector. Not used with 'NoShow'.
   [Shows.Model] ->
   DashboardNav ->
-  Maybe (Lucid.Html ()) ->
-  Maybe (Lucid.Html ()) ->
-  Lucid.Html () ->
+  Page ->
   Lucid.Html ()
-template mGoogleAnalyticsId userMeta mFlash showContext selectorShows activeNav statsContent actionButton main =
+template mGoogleAnalyticsId userMeta mFlash showContext selectorShows activeNav page =
   Lucid.doctypehtml_ $ do
     Lucid.head_ $ do
       googleAnalyticsScript mGoogleAnalyticsId
@@ -301,14 +298,15 @@ template mGoogleAnalyticsId userMeta mFlash showContext selectorShows activeNav 
         sidebar userMeta activeNav showContext
         -- Main content area
         Lucid.div_ [class_ $ base ["flex-1", "flex", "flex-col"]] $ do
-          -- Top bar with page title, show selector, stats, and action button
-          topBar InFrame activeNav selectorShows showContext statsContent actionButton
+          -- Top bar with the show selector, the content that the page
+          -- supplies, and the back link
+          topBar InFrame activeNav selectorShows showContext page.pageTopBar
           -- Banner container. The wrapper sets only the side padding, so it
           -- takes no space when the container is empty.
           Lucid.div_ [class_ $ base ["px-6"]] $
             bannerContainer (foldMap renderFlash mFlash)
           -- Main content (use same ID as main site for HTMX compatibility)
-          Lucid.main_ [class_ $ base ["flex-1", "px-6", "py-4"], Lucid.id_ "main-content"] main
+          Lucid.main_ [class_ $ base ["flex-1", "px-6", "py-4"], Lucid.id_ "main-content"] page.pageBody
       bannerTemplates
 
 -- | A @script@ element that remembers the show of the page as the current
@@ -452,15 +450,13 @@ showSelector activeNav selectorShows selectedShow =
     [] -> mempty
     [singleShow] ->
       -- Single show - just display it as text
-      Lucid.span_ [Lucid.class_ Tokens.fgMuted] $ do
-        Lucid.toHtml singleShow.title
+      TopBar.label (Lucid.toHtml singleShow.title)
     _ -> do
       -- Multiple shows - dropdown that swaps the main content
       -- The selector has no name. HTMX adds the value of a named source
       -- element to the request URL.
-      Lucid.select_
+      TopBar.selectWith
         [ Lucid.id_ "show-selector",
-          class_ $ base ["px-3", "py-1", "border", Tokens.borderDefault, Tokens.bgInverse, Tokens.fgInverse, Tokens.textSm, "font-medium"],
           hxTarget_ "#main-content",
           hxSwap_ pageSwap,
           hxPushUrl_ "true",
@@ -630,7 +626,6 @@ navUrl nav mShow =
    in case nav of
         NavEpisodes -> dashboardEpisodesGetUrl <$> mSlug
         NavBlog -> dashboardBlogsGetUrl <$> mSlug
-        NavSchedule -> dashboardEpisodesGetUrl <$> mSlug -- TODO: Add schedule route
         NavSettings -> dashboardShowSettingsUrl <$> mSlug
         NavProfile -> Just dashboardProfileEditUrl
         NavUsers -> Just dashboardUsersGetUrl
@@ -658,9 +653,12 @@ navUrl nav mShow =
         NavStoreOrders -> Just dashboardStoreOrdersGetUrl
         NavStoreSettings -> Just dashboardStoreSettingsGetUrl
 
--- | Top bar with show selector, stats, action button, and back link
-topBar :: Placement -> DashboardNav -> [Shows.Model] -> ShowContext -> Maybe (Lucid.Html ()) -> Maybe (Lucid.Html ()) -> Lucid.Html ()
-topBar placement activeNav selectorShows showContext statsContent actionButton =
+-- | The top bar. It is on every page.
+--
+-- The frame supplies the show selector and the back link. The page supplies
+-- the parts between them.
+topBar :: Placement -> DashboardNav -> [Shows.Model] -> ShowContext -> TopBar -> Lucid.Html ()
+topBar placement activeNav selectorShows showContext pageParts =
   Lucid.header_
     ( [ Lucid.id_ "dashboard-top-bar",
         class_ $ base [Tokens.bgMain, Tokens.px8, "sticky", "top-0", "z-10", "border-b", Theme.borderMuted, "h-16", "flex", "items-center"]
@@ -669,25 +667,31 @@ topBar placement activeNav selectorShows showContext statsContent actionButton =
     )
     $ do
       Lucid.div_ [class_ $ base ["flex", "items-center", "justify-between", "w-full"]] $ do
-        -- Left side: show selector and stats
+        -- Left side: show selector and the leading part of the page
         Lucid.div_ [class_ $ base ["flex", "items-center", Tokens.gap4]] $ do
           -- Show selector (only for show-scoped pages that have a show)
-          case showContext of
-            ForShow currentShow
-              | isShowScoped activeNav -> showSelector activeNav selectorShows currentShow
-            _ -> mempty
-          -- Stats (schedule info, counts, etc.)
-          case statsContent of
-            Just stats -> Lucid.div_ [class_ $ base [Tokens.textSm, Tokens.fgMuted, "border-l", Tokens.borderMuted, "pl-4"]] stats
-            Nothing -> mempty
-        -- Right side: action button and back to site link
+          sequence_ mSelector
+          -- Summary text, filters, or date navigation. The element takes no
+          -- space when the page gives nothing. A divider is at its left when
+          -- the selector is before it.
+          Lucid.div_ [class_ $ base (["flex", "items-center", Tokens.gap3, "empty:hidden"] <> foldMap (const dividerClasses) mSelector)] pageParts.tbLeading
+        -- Right side: the trailing part of the page and the back to site link
         Lucid.div_ [class_ $ base ["flex", "items-center", Tokens.gap4]] $ do
-          fromMaybe mempty actionButton
+          pageParts.tbTrailing
           Lucid.a_
             [ Lucid.href_ [i|/#{rootGetUrl}|],
               class_ $ base [Tokens.textSm, Tokens.fgMuted, "hover:text-[var(--theme-fg)]"]
             ]
             "Back to Site"
+  where
+    mSelector :: Maybe (Lucid.Html ())
+    mSelector = case showContext of
+      ForShow currentShow
+        | isShowScoped activeNav -> Just (showSelector activeNav selectorShows currentShow)
+      _ -> Nothing
+
+    dividerClasses :: [Text]
+    dividerClasses = ["border-l", Tokens.borderMuted, "pl-4"]
 
 --------------------------------------------------------------------------------
 
@@ -702,18 +706,16 @@ loadDashboardFrame ::
   -- | Options of the show selector. Not used with 'NoShow'.
   [Shows.Model] ->
   DashboardNav ->
-  Maybe (Lucid.Html ()) ->
-  Maybe (Lucid.Html ()) ->
-  Lucid.Html () ->
+  Page ->
   m (Lucid.Html ())
-loadDashboardFrame mGoogleAnalyticsId user mFlash showContext selectorShows nav statsContent actionButton content =
-  pure $ template mGoogleAnalyticsId user mFlash showContext selectorShows nav statsContent actionButton content
+loadDashboardFrame mGoogleAnalyticsId user mFlash showContext selectorShows nav page =
+  pure $ template mGoogleAnalyticsId user mFlash showContext selectorShows nav page
 
 -- | The response to an HTMX request for a dashboard page.
 --
--- HTMX swaps the content into the main element. The document head stays as
--- it is, so the content of a show page brings the cookie script with it.
--- HTMX runs the script after the swap.
+-- HTMX swaps the body of the page into the main element. The document head
+-- stays as it is, so the body of a show page brings the cookie script with
+-- it. HTMX runs the script after the swap.
 --
 -- The sidebar navigation and the top bar go out of band. HTMX puts each one
 -- in place of its copy in the frame, so the frame describes the new page.
@@ -723,12 +725,10 @@ htmxResponse ::
   -- | Options of the show selector. Not used with 'NoShow'.
   [Shows.Model] ->
   DashboardNav ->
-  Maybe (Lucid.Html ()) ->
-  Maybe (Lucid.Html ()) ->
-  Lucid.Html () ->
+  Page ->
   Lucid.Html ()
-htmxResponse userMeta showContext selectorShows activeNav statsContent actionButton content = do
+htmxResponse userMeta showContext selectorShows activeNav page = do
   currentShowCookieTag showContext
-  content
+  page.pageBody
   sidebarNav OutOfBand userMeta activeNav showContext
-  topBar OutOfBand activeNav selectorShows showContext statsContent actionButton
+  topBar OutOfBand activeNav selectorShows showContext page.pageTopBar

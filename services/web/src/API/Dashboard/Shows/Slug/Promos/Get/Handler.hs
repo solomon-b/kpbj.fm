@@ -61,8 +61,6 @@ handler showSlug host@(Satisfies _ auth) mFlash (foldHxReq -> hxRequest) =
         auth.raMetadata
         (ForShow showModel)
         NavShowPromos
-        Nothing
-        Nothing
         (template backend showModel (breakItemUploadUrl env BreakItems.ShowPromo) today promos)
 
 -- | Business logic: load the promos of a show that 'authorizeShow' checked.

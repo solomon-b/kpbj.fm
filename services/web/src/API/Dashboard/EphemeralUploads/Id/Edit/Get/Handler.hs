@@ -70,7 +70,7 @@ handler ephemeralUploadId (Satisfies _ auth) mFlash (foldHxReq -> hxRequest) =
   handleRedirectErrors "Ephemeral upload edit" (dashboardEphemeralUploadsLinks.list Nothing) $ do
     vd <- action auth.raMetadata ephemeralUploadId
     let content = ephemeralUploadEditForm vd.uevUploadUrl vd.uevEphemeralUpload
-    html <- lift $ renderDashboardTemplate hxRequest mFlash vd.uevUserMetadata NoShow NavEphemeralUploads Nothing Nothing content
+    html <- lift $ renderDashboardTemplate hxRequest mFlash vd.uevUserMetadata NoShow NavEphemeralUploads content
     pure $ Servant.noHeader html
 
 --------------------------------------------------------------------------------

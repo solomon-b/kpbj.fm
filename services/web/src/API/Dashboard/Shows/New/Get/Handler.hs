@@ -55,4 +55,4 @@ handler ::
 handler (Satisfies _ auth) mFlash (foldHxReq -> hxRequest) =
   handleHtmlErrors "New show form" apiLinks.rootGet $ do
     vd <- action auth.raMetadata
-    lift $ renderDashboardTemplate hxRequest mFlash vd.sngvUserMetadata NoShow NavShows Nothing Nothing (template vd.sngvEligibleHosts)
+    lift $ renderDashboardTemplate hxRequest mFlash vd.sngvUserMetadata NoShow NavShows (template vd.sngvEligibleHosts)

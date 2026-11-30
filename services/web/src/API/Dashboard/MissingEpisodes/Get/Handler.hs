@@ -37,7 +37,7 @@ handler (Satisfies _ auth) mFlash (foldHxReq -> hxRequest) =
   handleHtmlErrors "Missing episodes" apiLinks.rootGet $ do
     vd <- action auth.raMetadata
     let pageTemplate = template vd.mevNow vd.mevMissingEpisodes vd.mevPastSlots
-    lift $ renderDashboardTemplate hxRequest mFlash vd.mevUserMetadata NoShow NavMissingEpisodes Nothing Nothing pageTemplate
+    lift $ renderDashboardTemplate hxRequest mFlash vd.mevUserMetadata NoShow NavMissingEpisodes pageTemplate
 
 --------------------------------------------------------------------------------
 

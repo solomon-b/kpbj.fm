@@ -34,9 +34,10 @@ import API.Types
     DashboardStationIdsRoutes (..),
     DashboardUnderwritingRoutes (..),
   )
-import Component.Button ((&))
+import App.Dashboard.Page qualified as Dashboard
 import Component.Button qualified as Button
 import Component.SourceTypeBadge (sourceTypeBadge)
+import Component.TopBar qualified as TopBar
 import Control.Monad (forM_, when)
 import Data.Int (Int64)
 import Data.List.NonEmpty (NonEmpty)
@@ -55,8 +56,6 @@ import Effects.Database.Tables.BreakItems qualified as BreakItems
 import Effects.Database.Tables.Episodes qualified as Episodes
 import Lucid qualified
 import Lucid.Alpine
-import Lucid.Base qualified as LucidBase
-import Lucid.HTMX
 import Servant.Links qualified as Links
 
 --------------------------------------------------------------------------------
@@ -77,8 +76,8 @@ data TimelineView = TimelineView
   deriving stock (Show, Eq)
 
 -- | The timeline page.
-template :: TimelineView -> Lucid.Html ()
-template view =
+template :: TimelineView -> Dashboard.Page
+template view = Dashboard.page (Dashboard.TopBar (dayNav view) mempty) $ do
   Lucid.div_ [class_ $ base ["flex", "flex-col", Tokens.gap4, Tokens.mb8]] $ do
     renderProblems view.tvProblems
     renderTable view
@@ -87,48 +86,26 @@ template view =
 -- Day navigation
 
 -- | The day navigation, for the top bar.
---
--- An HTMX response brings the top bar out of band, so the navigation shows
--- the new day after a swap.
 dayNav :: TimelineView -> Lucid.Html ()
-dayNav view =
-  Lucid.div_ [class_ $ base ["flex", "items-center", Tokens.gap4, Tokens.fgPrimary]] $
-    do
-      Lucid.div_ [class_ $ base ["flex", "items-center", Tokens.gap2]] $ do
-        dayLink (addDays (-1) day) [i|< #{shortDay (addDays (-1) day)}|]
-        Lucid.span_ [class_ $ base [Tokens.fontBold, "whitespace-nowrap"]] (Lucid.toHtml (formatDateLong day))
-        dayLink (addDays 1 day) [i|#{shortDay (addDays 1 day)} >|]
-      Lucid.form_
-        [ hxGet_ [i|/#{timelineUri Nothing}|],
-          hxTarget_ "#main-content",
-          hxPushUrl_ "true",
-          class_ $ base ["flex", Tokens.gap2, "items-center"]
-        ]
-        $ do
-          Lucid.input_
-            [ Lucid.type_ "date",
-              Lucid.name_ "day",
-              Lucid.value_ (dayParam day),
-              LucidBase.makeAttributes "aria-label" "Day",
-              class_ $ base ["px-2", "py-1", Tokens.textSm, Tokens.bgMain, Tokens.fgPrimary, "border", Tokens.borderMuted]
-            ]
-          Button.render (Button.defaults & Button.small & Button.submit) "SHOW"
-          when (view.tvKind == Today) $
-            -- The link scrolls by script and adds no entry to the browser
-            -- history. A back step from a @#now@ entry loads the page again.
-            Button.render
-              ( Button.defaults
-                  & Button.small
-                  & Button.pageLink "#now"
-                  & Button.with [Lucid.onclick_ "document.getElementById('now').scrollIntoView(); return false;"]
-              )
-              "NOW"
+dayNav view = do
+  dayLink (addDays (-1) day) [i|< #{shortDay (addDays (-1) day)}|]
+  TopBar.label (Lucid.toHtml (formatDateLong day))
+  dayLink (addDays 1 day) [i|#{shortDay (addDays 1 day)} >|]
+  TopBar.filters [i|/#{timelineUri Nothing}|] $
+    TopBar.date "day" "Day" (dayParam day)
+  when (view.tvKind == Today) $
+    -- The link scrolls by script and adds no entry to the browser
+    -- history. A back step from a @#now@ entry loads the page again.
+    TopBar.buttonWith
+      ( Button.pageLink "#now"
+          . Button.with [Lucid.onclick_ "document.getElementById('now').scrollIntoView(); return false;"]
+      )
+      "NOW"
   where
     day = view.tvDay
 
 dayLink :: Day -> Text -> Lucid.Html ()
-dayLink day label =
-  Button.render (Button.defaults & Button.small & Button.dashboardLink [i|/#{uri}|]) (Lucid.toHtml label)
+dayLink day label = TopBar.button [i|/#{uri}|] (Lucid.toHtml label)
   where
     uri = timelineUri (Just (dayParam day))
 

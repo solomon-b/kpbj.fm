@@ -16,6 +16,16 @@ All notable changes to KPBJ 95.9FM are documented in this file.
   - Each of the three routes has a limit of 5 requests in 60 seconds for each IP address.
   - The new module `Component.Captcha` holds the widget. The new type `Effects.Turnstile.WithCaptcha` reads the token of a form. The type is abstract, and `Effects.Turnstile.check` is the only function that gives the fields of the form, so a handler cannot read them and skip the check. The registration form now uses both.
   - No new keys. Each form of an environment uses the Turnstile widget that the environment already has. The two widgets have new names in Terraform, "kpbj.fm public forms (prod)" and "kpbj.fm public forms (staging)", so the next `terraform apply` changes the names in place.
+### Changed
+- **The controls in the dashboard top bar have one look.** The new component `Component.TopBar` in `kpbj-ui` has the parts of the top bar, and each page builds its top bar content from them.
+  - Every input, select, and button in the top bar has the same small size. The show selector is a light select like the others.
+  - A filter applies when a control changes, and when the user presses the Enter key in the search field. The "Filter", "Search", and "SHOW" buttons are gone.
+  - The subscriber count on the Newsletter page is in front of the search field.
+  - "BULK ADD" is now "Bulk Add" and is a primary button. "+ NEW" on the Products page is now "New Product".
+  - The divider in the top bar shows only between the show selector and the content after it.
+- **A dashboard page declares its top bar content in its template.** Before, a handler built the summary, the filters, and the action button, and passed them to the frame as two optional arguments. Now the template of the page returns a `Page` (`App.Dashboard.Page`), which holds the content for the top bar and the body.
+  - `renderDashboardPage` takes the `Page`. `renderDashboardTemplate` takes only a body, for a page that puts nothing in the top bar. It no longer takes the stats and the action button.
+  - The frame draws the top bar on every page, with the show selector before the content of the page and the "Back to Site" link after it.
 
 ### Fixed
 - **A client can no longer choose its own address for the rate limits.** The rate limits of the app read the client address from the `CF-Connecting-IP` header, then from `X-Forwarded-For`. A client that connects to the server directly, and not through Cloudflare, can set the two headers to any value. So each request got its own count, and no limit applied. The app now reads only `X-Real-IP`, which nginx sets to the real address of the connection. The limits are those of the store shipping rates, the store checkout, the playout routes, forgot password, resend verification, and the newsletter. The CAPTCHA check sends the same address to Cloudflare.
@@ -32,6 +42,8 @@ All notable changes to KPBJ 95.9FM are documented in this file.
   - There is no record of the agreement in the database. An account from one of these forms cannot exist without it.
 - **The friendly-ghost prompt forbids text after `NO_ISSUES`.** friendly-ghost sends no email only when the reply of the model is exactly `NO_ISSUES`. On staging, the model sometimes wrote `NO_ISSUES` and then a summary of the logs, so the operator got an email that reported no problem. `nixos/scripts/friendly-ghost-prompt.txt` now tells the model to reply with the single token and no other text. The prompt applies to production and staging.
 - **A link or a form on an account page no longer removes the header of the site.** The links and forms on the login, register, forgot password, reset password, and invitation pages had the HTMX target `body`. The server answers an HTMX request with the page content only, so the swap removed the logo, the player, and the navigation. An example is the "Forgot password?" link on the login page. The target is now `#main-content`. The "All invitations" link on the invitation preview goes to the dashboard, which has a different frame, so it is now a full page load.
+- **The user name in the dashboard sidebar is readable in the light themes.** The name had the text color of the background. The sidebar links, "Settings", and "Logout" also lost their text on hover.
+- **The Profile page no longer highlights "SHOW SETTINGS" in the sidebar.** The page now highlights no sidebar link.
 - **The docs name the correct recipe for the Terraform secrets.** `README.md`, `terraform/README.md`, and `PROVISIONING.md` said `just tf-edit-secrets`, which does not exist. They now say `just sops-edit-terraform`.
 
 ---

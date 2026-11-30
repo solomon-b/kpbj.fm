@@ -61,8 +61,6 @@ handler mMonth (Satisfies _ auth) mFlash (foldHxReq -> hxRequest) =
         auth.raMetadata
         NoShow
         NavUnderwritingDelivery
-        Nothing
-        Nothing
         (template firstDay rows)
 
 -- | Parse @YYYY-MM@ into the first day of that month.

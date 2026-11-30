@@ -625,6 +625,7 @@ library
     App.Domains
     App.CustomContext
     App.Dashboard.CurrentShow
+    App.Dashboard.Page
     App.Dashboard.ShowContext
     App.Dashboard.Template
     App.ErrorFormatters

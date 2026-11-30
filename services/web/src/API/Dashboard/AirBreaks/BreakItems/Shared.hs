@@ -53,7 +53,7 @@ import API.Types
 import App.Auth.Roles (RoleAuth, Satisfies (..))
 import App.Config (Environment)
 import App.Dashboard.ShowContext (ShowContext (..))
-import App.Dashboard.Template (renderDashboardTemplate)
+import App.Dashboard.Template (renderDashboardPage, renderDashboardTemplate)
 import App.Domains (breakItemUploadUrl)
 import App.Handler.Error
   ( HandlerError,
@@ -235,14 +235,12 @@ listHandler sec maybePage (Satisfies _ auth) mFlash (foldHxReq -> hxRequest) =
       then pure $ BreakItemsUI.renderItemsFragment backend sec.secUrls mNames items page hasMore
       else
         lift $
-          renderDashboardTemplate
+          renderDashboardPage
             hxRequest
             mFlash
             auth.raMetadata
             NoShow
             sec.secNav
-            Nothing
-            (Just (BreakItemsUI.renderActionButton sec.secUrls))
             (BreakItemsUI.renderListPage backend sec.secUrls mNames items page hasMore)
 
 --------------------------------------------------------------------------------
@@ -263,8 +261,6 @@ newGetHandler sec (Satisfies _ auth) mFlash (foldHxReq -> hxRequest) =
         auth.raMetadata
         NoShow
         sec.secNav
-        Nothing
-        Nothing
         (BreakItemsUI.renderUploadForm sec.secUrls (breakItemUploadUrl env sec.secCategory) today mUf)
 
 -- | @POST /dashboard/air-breaks/psas/new@ and the other sections' upload posts.
@@ -343,8 +339,6 @@ editGetHandler sec itemId (Satisfies _ auth) mFlash (foldHxReq -> hxRequest) =
           auth.raMetadata
           NoShow
           sec.secNav
-          Nothing
-          Nothing
           (BreakItemsUI.renderEditForm sec.secUrls item mUf)
     pure $ Servant.noHeader html
 

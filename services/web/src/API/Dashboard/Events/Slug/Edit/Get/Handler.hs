@@ -87,8 +87,6 @@ handler eventId _urlSlug (Satisfies _ auth) mFlash (foldHxReq -> hxRequest) =
         vd.eevUserMetadata
         NoShow
         NavEvents
-        Nothing
-        Nothing
         editTemplate
 
 fetchEvent ::

@@ -1,4 +1,3 @@
-{-# LANGUAGE QuasiQuotes #-}
 {-# LANGUAGE ViewPatterns #-}
 
 module API.Dashboard.Episodes.Get.Handler where
@@ -7,16 +6,14 @@ module API.Dashboard.Episodes.Get.Handler where
 
 import API.Dashboard.Episodes.Get.Templates.ItemsFragment (renderItemsFragment)
 import API.Dashboard.Episodes.Get.Templates.Page (template)
-import API.Links (apiLinks, dashboardShowsLinks)
+import API.Links (apiLinks)
 import API.Types
 import App.Auth.Roles (RoleAuth, Satisfies (..))
 import App.Dashboard.CurrentShow (fetchDashboardShows)
 import App.Dashboard.ShowContext (ShowContext (..))
-import App.Dashboard.Template (renderDashboardTemplate)
+import App.Dashboard.Template (renderDashboardPage)
 import App.Handler.Error (HandlerError, handleHtmlErrors, throwDatabaseError)
 import App.Monad (AppM)
-import Component.Button ((&))
-import Component.Button qualified as Button
 import Component.DashboardFrame (DashboardNav (..))
 import Component.Flash (FlashMessage)
 import Control.Monad.IO.Class (liftIO)
@@ -25,12 +22,7 @@ import Control.Monad.Trans.Except (ExceptT)
 import Data.Int (Int64)
 import Data.List (find)
 import Data.Maybe (fromMaybe, listToMaybe)
-import Data.String.Interpolate (i)
-import Data.Text qualified as Text
-import Data.Text.Display (display)
 import Data.Time (Day, getCurrentTime)
-import Data.Time.Format (defaultTimeLocale, formatTime)
-import Design (base, class_)
 import Domain.Types.HxRequest (HxRequest (..), foldHxReq)
 import Domain.Types.Limit (Limit)
 import Domain.Types.Offset (Offset)
@@ -43,9 +35,7 @@ import Effects.Database.Tables.Shows qualified as Shows
 import Effects.Database.Tables.UserMetadata qualified as UserMetadata
 import Hasql.Transaction qualified as Txn
 import Lucid qualified
-import OrphanInstances.TimeOfDay (formatTimeOfDay)
 import Rel8 (Result)
-import Servant.Links qualified as Links
 import Utils (fromRightM)
 
 --------------------------------------------------------------------------------
@@ -127,54 +117,15 @@ handler showSlug maybePage (Satisfies _ auth) mFlash (foldHxReq -> hxRequest) =
         pure $ renderItemsFragment vd.elvUserMetadata showToFetch vd.elvEpisodes vd.elvPage vd.elvHasMore
       _ -> do
         -- Full page: render with table, sentinel, and noscript pagination
-        let content = template vd.elvUserMetadata vd.elvSelectedShow vd.elvEpisodes vd.elvPage vd.elvHasMore
+        let content = template vd.elvUserMetadata vd.elvSelectedShow vd.elvEpisodes vd.elvSchedules vd.elvNextShow vd.elvPage vd.elvHasMore
         lift $
-          renderDashboardTemplate
+          renderDashboardPage
             hxRequest
             mFlash
             vd.elvUserMetadata
             (maybe NoShow ForShow vd.elvSelectedShow)
             NavEpisodes
-            (statsContent vd.elvUserMetadata vd.elvEpisodes vd.elvSchedules vd.elvNextShow)
-            (fmap actionButton vd.elvSelectedShow)
             content
-  where
-    actionButton :: Shows.Model -> Lucid.Html ()
-    actionButton showModel =
-      let uploadUrl = Links.linkURI $ dashboardShowsLinks.episodeNewGet showModel.slug
-       in Button.render (Button.defaults & Button.primary & Button.dashboardLink [i|/#{uploadUrl}|]) "New Episode"
-
-    statsContent ::
-      UserMetadata.Model ->
-      [Episodes.Model] ->
-      [ShowSchedule.ScheduleTemplate Result] ->
-      Maybe ShowSchedule.UpcomingShowDate ->
-      Maybe (Lucid.Html ())
-    statsContent userMeta episodes schedules nextShow =
-      Just $ do
-        -- Schedule info (only for hosts, not admins)
-        let isAdmin = UserMetadata.isAdmin userMeta.mUserRole
-        if not isAdmin
-          then do
-            renderScheduleInfo schedules
-            case nextShow of
-              Just upcoming -> do
-                Lucid.span_ [class_ $ base ["mx-2"]] "•"
-                Lucid.span_ [] $ do
-                  "Next: "
-                  Lucid.toHtml $ Text.pack $ formatTime defaultTimeLocale "%b %d" (ShowSchedule.usdShowDate upcoming)
-              Nothing -> mempty
-            Lucid.span_ [class_ $ base ["mx-2"]] "•"
-          else mempty
-        Lucid.span_ [] $ Lucid.toHtml $ show (length episodes) <> " episodes"
-
-    renderScheduleInfo :: [ShowSchedule.ScheduleTemplate Result] -> Lucid.Html ()
-    renderScheduleInfo [] = Lucid.span_ [] "Not scheduled"
-    renderScheduleInfo (firstSchedule : rest) =
-      let dayNames = map (display . ShowSchedule.stDayOfWeek) (firstSchedule : rest)
-          dayText = Text.intercalate ", " dayNames
-          timeRange = formatTimeOfDay firstSchedule.stStartTime <> "-" <> formatTimeOfDay firstSchedule.stEndTime
-       in Lucid.span_ [] $ Lucid.toHtml $ dayText <> " " <> timeRange
 
 -- | Which episodes a role may see in the dashboard.
 --

@@ -13,8 +13,9 @@ where
 
 --------------------------------------------------------------------------------
 
-import API.Links (dashboardShowsLinks)
+import API.Links (dashboardShowsLinks, rootLink)
 import API.Types (DashboardShowsRoutes (..))
+import App.Dashboard.Page qualified as Dashboard
 import Component.Badge qualified as Badge
 import Component.Button ((&))
 import Component.Button qualified as Button
@@ -27,8 +28,11 @@ import Component.Table
     clickableCellAttrs,
     renderIndexTable,
   )
+import Component.TopBar (Option (..))
+import Component.TopBar qualified as TopBar
 import Control.Monad (when)
 import Data.Int (Int64)
+import Data.Maybe (isNothing)
 import Data.String.Interpolate (i)
 import Data.Text (Text)
 import Data.Text.Display (display)
@@ -45,7 +49,25 @@ import Servant.Links qualified as Links
 -- | Type alias for readability.
 type IsAdmin = Bool
 
--- | Shows list template (filters are now in the top bar)
+-- | The button that opens the new show form.
+newShowButton :: Lucid.Html ()
+newShowButton = TopBar.action (rootLink dashboardShowsLinks.newGet) "New Show"
+
+-- | The filter form of the top bar.
+filtersUI :: Maybe Text -> Maybe Shows.Status -> Bool -> Lucid.Html ()
+filtersUI queryFilter statusFilter deletedView =
+  TopBar.filters (rootLink $ dashboardShowsLinks.list Nothing Nothing Nothing False) $ do
+    TopBar.search "q" "Search..." queryFilter
+    TopBar.select
+      "status"
+      [ Option "" "All Statuses" (isNothing statusFilter),
+        Option "active" "Active" (statusFilter == Just Shows.Active),
+        Option "inactive" "Inactive" (statusFilter == Just Shows.Inactive)
+      ]
+    TopBar.checkbox "deleted" "Deleted only" deletedView
+
+-- | Shows list template: the filters and the new show button for the top
+-- bar, and the table.
 template ::
   IsAdmin ->
   Bool ->
@@ -54,8 +76,8 @@ template ::
   Bool ->
   Maybe Text ->
   Maybe Shows.Status ->
-  Lucid.Html ()
-template isAdmin deletedView theShowList currentPage hasMore maybeQuery maybeStatusFilter = do
+  Dashboard.Page
+template isAdmin deletedView theShowList currentPage hasMore maybeQuery maybeStatusFilter = Dashboard.page (Dashboard.TopBar (filtersUI maybeQuery maybeStatusFilter deletedView) newShowButton) $ do
   -- Shows table or empty state
   Card.section Card.TablePanel [Tokens.mb8] $
     if null theShowList

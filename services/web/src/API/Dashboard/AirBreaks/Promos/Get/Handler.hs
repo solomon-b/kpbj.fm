@@ -69,8 +69,6 @@ handler maybePage (Satisfies _ auth) mFlash (foldHxReq -> hxRequest) =
             auth.raMetadata
             NoShow
             NavPromos
-            Nothing
-            Nothing
             (template backend vd.plvShowsById vd.plvPromos vd.plvPage vd.plvHasMore)
 
 -- | Business logic: load one page of promos and their shows.

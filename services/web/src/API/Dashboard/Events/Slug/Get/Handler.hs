@@ -6,15 +6,13 @@ module API.Dashboard.Events.Slug.Get.Handler (handler, action, EventDetailViewDa
 --------------------------------------------------------------------------------
 
 import API.Dashboard.Events.Slug.Get.Templates.Page (template)
-import API.Links (dashboardEventsLinks, rootLink)
+import API.Links (dashboardEventsLinks)
 import API.Types (DashboardEventsRoutes (..))
 import App.Auth.Roles (RoleAuth, Satisfies (..))
 import App.Dashboard.ShowContext (ShowContext (..))
-import App.Dashboard.Template (renderDashboardTemplate)
+import App.Dashboard.Template (renderDashboardPage)
 import App.Handler.Error (HandlerError, handleHtmlErrors, throwDatabaseError, throwNotFound)
 import App.Monad (AppM)
-import Component.Button ((&))
-import Component.Button qualified as Button
 import Component.DashboardFrame (DashboardNav (..))
 import Component.Flash (FlashMessage)
 import Control.Monad.Trans (lift)
@@ -65,21 +63,13 @@ handler eventId _slug (Satisfies _ auth) mFlash (foldHxReq -> hxRequest) =
     vd <- action auth.raMetadata eventId
     let eventTemplate = template vd.edvEvent vd.edvAuthor
     lift $
-      renderDashboardTemplate
+      renderDashboardPage
         hxRequest
         mFlash
         vd.edvUserMetadata
         NoShow
         NavEvents
-        Nothing
-        (Just actionButton)
         eventTemplate
-
--- | Action button for creating new event
-actionButton :: Lucid.Html ()
-actionButton =
-  let newEventUrl = rootLink dashboardEventsLinks.newGet
-   in Button.render (Button.defaults & Button.primary & Button.dashboardLink newEventUrl) "New Event"
 
 fetchEventData ::
   Events.Id ->

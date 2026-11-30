@@ -10,11 +10,9 @@ import API.Links (apiLinks)
 import API.Types (Routes (..))
 import App.Auth.Roles (RoleAuth, Satisfies (..))
 import App.Dashboard.ShowContext (ShowContext (..))
-import App.Dashboard.Template (renderDashboardTemplate)
+import App.Dashboard.Template (renderDashboardPage)
 import App.Handler.Error (HandlerError, handleHtmlErrors, throwDatabaseError)
 import App.Monad (AppM)
-import Component.Button ((&))
-import Component.Button qualified as Button
 import Component.DashboardFrame (DashboardNav (..))
 import Component.Flash (FlashMessage)
 import Control.Monad.Trans (lift)
@@ -58,25 +56,10 @@ handler (Satisfies _ auth) mFlash (foldHxReq -> hxRequest) =
   handleHtmlErrors "Products list" apiLinks.rootGet $ do
     vd <- action auth.raMetadata
     lift $
-      renderDashboardTemplate
+      renderDashboardPage
         hxRequest
         mFlash
         vd.plvUserMetadata
         NoShow
         NavStoreProducts
-        Nothing
-        (Just actionButton)
         (template vd.plvProducts)
-
--- | Action button rendered in the dashboard top bar.
---
--- Dispatches a custom 'show-create' event that the template listens for
--- via @\@show-create.window@ to toggle the inline create row.
-actionButton :: Lucid.Html ()
-actionButton =
-  Button.render
-    ( Button.defaults
-        & Button.primary
-        & Button.with [Lucid.onclick_ "window.dispatchEvent(new CustomEvent('show-create'))"]
-    )
-    "+ NEW"

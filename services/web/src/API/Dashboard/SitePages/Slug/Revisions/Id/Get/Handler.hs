@@ -47,8 +47,6 @@ handler pageSlug revisionId (Satisfies _ auth) mFlash (foldHxReq -> hxRequest) =
         vd.prvUserMetadata
         NoShow
         NavSitePages
-        Nothing
-        Nothing
         (template vd.prvPage vd.prvRevision)
 
 --------------------------------------------------------------------------------

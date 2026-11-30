@@ -40,6 +40,4 @@ handler (Satisfies _ auth) mFlash (foldHxReq -> hxRequest) =
         auth.raMetadata
         NoShow
         NavUnderwriters
-        Nothing
-        Nothing
         (template underwriters)

@@ -43,8 +43,6 @@ handler pageSlug (Satisfies _ auth) mFlash (foldHxReq -> hxRequest) =
         vd.pevUserMetadata
         NoShow
         NavSitePages
-        Nothing
-        Nothing
         (template vd.pevPage)
 
 --------------------------------------------------------------------------------

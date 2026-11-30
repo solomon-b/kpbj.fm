@@ -1,5 +1,4 @@
 {-# LANGUAGE OverloadedRecordDot #-}
-{-# LANGUAGE QuasiQuotes #-}
 {-# LANGUAGE ViewPatterns #-}
 
 module API.Dashboard.Users.Get.Handler (handler, action, UsersListViewData (..)) where
@@ -8,27 +7,22 @@ module API.Dashboard.Users.Get.Handler (handler, action, UsersListViewData (..))
 
 import API.Dashboard.Users.Get.Templates.ItemsFragment (renderItemsFragment)
 import API.Dashboard.Users.Get.Templates.Page (template)
-import API.Links (apiLinks, dashboardUsersLinks)
+import API.Links (apiLinks)
 import API.Types
 import App.Auth.Roles (RoleAuth, Satisfies (..))
 import App.Dashboard.ShowContext (ShowContext (..))
-import App.Dashboard.Template (renderDashboardTemplate)
+import App.Dashboard.Template (renderDashboardPage)
 import App.Handler.Error (HandlerError, handleHtmlErrors, throwDatabaseError)
 import App.Monad (AppM)
-import Component.Button ((&))
-import Component.Button qualified as Button
 import Component.DashboardFrame (DashboardNav (..))
 import Component.Flash (FlashMessage)
 import Control.Monad.IO.Class (liftIO)
 import Control.Monad.Trans (lift)
 import Control.Monad.Trans.Except (ExceptT)
 import Data.Int (Int64)
-import Data.Maybe (fromMaybe, isNothing, maybeToList)
-import Data.String.Interpolate (i)
+import Data.Maybe (fromMaybe, maybeToList)
 import Data.Text (Text)
 import Data.Time (getCurrentTime)
-import Design (base, class_)
-import Design.Tokens qualified as Tokens
 import Domain.Types.Filter (Filter (..))
 import Domain.Types.HxRequest (HxRequest (..), foldHxReq)
 import Domain.Types.Limit (Limit)
@@ -38,8 +32,6 @@ import Effects.Database.Execute (execQuery)
 import Effects.Database.Tables.User qualified as User
 import Effects.Database.Tables.UserMetadata qualified as UserMetadata
 import Lucid qualified
-import Lucid.HTMX
-import Servant.Links qualified as Links
 import Utils (fromRightM)
 
 --------------------------------------------------------------------------------
@@ -117,54 +109,7 @@ handler maybePage queryFilterParam roleFilterParam sortFilterParam (Satisfies _ 
         pure $ renderItemsFragment vd.ulvViewerId vd.ulvViewerRole now vd.ulvUsers vd.ulvPage vd.ulvHasMore vd.ulvQueryFilter vd.ulvRoleFilter vd.ulvSortBy
       else do
         let usersTemplate = template vd.ulvViewerId vd.ulvViewerRole now vd.ulvUsers vd.ulvPage vd.ulvHasMore vd.ulvQueryFilter vd.ulvRoleFilter vd.ulvSortBy
-            filtersContent = Just $ filtersUI vd.ulvQueryFilter vd.ulvRoleFilter vd.ulvSortBy
-        lift $ renderDashboardTemplate hxRequest mFlash vd.ulvUserMetadata NoShow NavUsers filtersContent Nothing usersTemplate
-
--- | Filter UI for top bar
-filtersUI :: Maybe Text -> Maybe UserMetadata.UserRole -> UserSortBy -> Lucid.Html ()
-filtersUI queryFilter roleFilter sortBy = do
-  let dashboardUsersGetUrl = Links.linkURI $ dashboardUsersLinks.list Nothing Nothing Nothing Nothing
-  Lucid.form_
-    [ hxGet_ [i|/#{dashboardUsersGetUrl}|],
-      hxTarget_ "#main-content",
-      hxPushUrl_ "true",
-      class_ $ base ["flex", "items-center", Tokens.gap3]
-    ]
-    $ do
-      -- Search input
-      Lucid.input_
-        [ Lucid.type_ "search",
-          Lucid.name_ "q",
-          Lucid.value_ (fromMaybe "" queryFilter),
-          Lucid.placeholder_ "Search...",
-          class_ $ base ["px-2", "py-1", Tokens.textSm, "border", Tokens.borderMuted, Tokens.bgMain, Tokens.fgPrimary, "w-32"]
-        ]
-      -- Role filter
-      Lucid.select_
-        [ Lucid.name_ "role",
-          class_ $ base ["px-2", "py-1", Tokens.textSm, "border", Tokens.borderMuted, Tokens.bgMain, Tokens.fgPrimary]
-        ]
-        $ do
-          Lucid.option_ ([Lucid.value_ ""] <> selectedWhen (isNothing roleFilter)) "All Roles"
-          Lucid.option_ ([Lucid.value_ "User"] <> selectedWhen (roleFilter == Just UserMetadata.User)) "User"
-          Lucid.option_ ([Lucid.value_ "Host"] <> selectedWhen (roleFilter == Just UserMetadata.Host)) "Host"
-          Lucid.option_ ([Lucid.value_ "Staff"] <> selectedWhen (roleFilter == Just UserMetadata.Staff)) "Staff"
-          Lucid.option_ ([Lucid.value_ "Admin"] <> selectedWhen (roleFilter == Just UserMetadata.Admin)) "Admin"
-      -- Sort filter
-      Lucid.select_
-        [ Lucid.name_ "sort",
-          class_ $ base ["px-2", "py-1", Tokens.textSm, "border", Tokens.borderMuted, Tokens.bgMain, Tokens.fgPrimary]
-        ]
-        $ do
-          Lucid.option_ ([Lucid.value_ "newest"] <> selectedWhen (sortBy == JoinDateNewest)) "Newest"
-          Lucid.option_ ([Lucid.value_ "oldest"] <> selectedWhen (sortBy == JoinDateOldest)) "Oldest"
-          Lucid.option_ ([Lucid.value_ "name"] <> selectedWhen (sortBy == NameAZ)) "Name A-Z"
-          Lucid.option_ ([Lucid.value_ "shows"] <> selectedWhen (sortBy == ShowCount)) "Show Count"
-          Lucid.option_ ([Lucid.value_ "status"] <> selectedWhen (sortBy == StatusSuspended)) "Status"
-      -- Submit button
-      Button.render (Button.defaults & Button.small & Button.submit) "Filter"
-  where
-    selectedWhen cond = [Lucid.selected_ "selected" | cond]
+        lift $ renderDashboardPage hxRequest mFlash vd.ulvUserMetadata NoShow NavUsers usersTemplate
 
 fetchUsers ::
   Limit ->

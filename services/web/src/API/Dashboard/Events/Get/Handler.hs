@@ -7,15 +7,13 @@ module API.Dashboard.Events.Get.Handler (handler, action, EventListViewData (..)
 
 import API.Dashboard.Events.Get.Templates.ItemsFragment (renderItemsFragment)
 import API.Dashboard.Events.Get.Templates.Page (template)
-import API.Links (apiLinks, dashboardEventsLinks, rootLink)
+import API.Links (apiLinks)
 import API.Types
 import App.Auth.Roles (RoleAuth, Satisfies (..))
 import App.Dashboard.ShowContext (ShowContext (..))
-import App.Dashboard.Template (renderDashboardTemplate)
+import App.Dashboard.Template (renderDashboardPage)
 import App.Handler.Error (HandlerError, handleHtmlErrors, throwDatabaseError)
 import App.Monad (AppM)
-import Component.Button ((&))
-import Component.Button qualified as Button
 import Component.DashboardFrame (DashboardNav (..))
 import Component.Flash (FlashMessage)
 import Control.Monad.Trans (lift)
@@ -83,23 +81,15 @@ handler maybePage (Satisfies _ auth) mFlash (foldHxReq -> hxRequest) =
       else do
         let eventsTemplate = template vd.elvEvents vd.elvPage vd.elvHasMore
         lift $
-          renderDashboardTemplate
+          renderDashboardPage
             hxRequest
             mFlash
             vd.elvUserMetadata
             NoShow
             NavEvents
-            Nothing
-            (Just actionButton)
             eventsTemplate
 
 fetchEvents :: Limit -> Offset -> ExceptT HandlerError AppM [Events.Model]
 fetchEvents limit offset =
   fromRightM throwDatabaseError $
     execQuery (Events.getAllEvents (limit + 1) offset)
-
--- | Action button for creating new event
-actionButton :: Lucid.Html ()
-actionButton =
-  let newEventUrl = rootLink dashboardEventsLinks.newGet
-   in Button.render (Button.defaults & Button.primary & Button.dashboardLink newEventUrl) "New Event"

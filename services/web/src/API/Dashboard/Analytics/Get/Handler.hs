@@ -79,8 +79,6 @@ handler (Satisfies _ auth) (fromMaybe defaultRange -> range) mFlash (foldHxReq -
         vd.avUserMetadata
         NoShow
         NavAnalytics
-        Nothing
-        Nothing
         (Templates.template vd.avRange vd.avCurrentListeners vd.avData)
 
 --------------------------------------------------------------------------------

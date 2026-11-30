@@ -79,7 +79,7 @@ handler showSlug host@(Satisfies _ auth) mFlash (foldHxReq -> hxRequest) =
     void $ authorizeShow host showSlug
     vd <- action auth.raMetadata showSlug
     let content = episodeUploadForm vd.engvUploadUrl vd.engvShowModel vd.engvUpcomingDates vd.engvUserMetadata
-    lift $ renderDashboardTemplate hxRequest mFlash vd.engvUserMetadata (ForShow vd.engvShowModel) NavEpisodes Nothing Nothing content
+    lift $ renderDashboardTemplate hxRequest mFlash vd.engvUserMetadata (ForShow vd.engvShowModel) NavEpisodes content
 
 -- | Fetch show by slug or throw NotFound
 fetchShowOrNotFound ::

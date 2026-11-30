@@ -6,12 +6,12 @@ module API.Dashboard.EmailSends.Get.Handler (handler) where
 --------------------------------------------------------------------------------
 
 import API.Dashboard.EmailSends.Get.Templates.ItemsFragment (renderItemsFragment)
-import API.Dashboard.EmailSends.Get.Templates.Page (Filters (..), filterForm, template)
+import API.Dashboard.EmailSends.Get.Templates.Page (Filters (..), template)
 import API.Links (apiLinks)
 import API.Types
 import App.Auth.Roles (RoleAuth, Satisfies (..))
 import App.Dashboard.ShowContext (ShowContext (..))
-import App.Dashboard.Template (renderDashboardTemplate)
+import App.Dashboard.Template (renderDashboardPage)
 import App.Handler.Error (handleHtmlErrors, throwDatabaseError)
 import App.Monad (AppM)
 import Component.DashboardFrame (DashboardNav (..))
@@ -70,15 +70,13 @@ handler (Satisfies _ auth) mFlash (foldHxReq -> hxRequest) mLabelRaw mStatusRaw 
         counts <- fromRightM throwDatabaseError $ execQuery (EmailSends.getCounts now)
         labels <- fromRightM throwDatabaseError $ execQuery EmailSends.getLabels
         lift $
-          renderDashboardTemplate
+          renderDashboardPage
             hxRequest
             mFlash
             auth.raMetadata
             NoShow
             NavEmailSends
-            (Just (filterForm labels filters))
-            Nothing
-            (template counts filters sends page hasMore)
+            (template counts labels filters sends page hasMore)
 
 -- | Drop a filter value that is empty or only white space.
 normalizeText :: Maybe Text -> Maybe Text

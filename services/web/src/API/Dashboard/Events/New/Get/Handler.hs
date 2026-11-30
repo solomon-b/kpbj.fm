@@ -53,6 +53,4 @@ handler (Satisfies _ auth) mFlash (foldHxReq -> hxRequest) =
         vd.nevUserMetadata
         NoShow
         NavEvents
-        Nothing
-        Nothing
         (template vd.nevUserMetadata)

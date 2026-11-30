@@ -7,15 +7,13 @@ module API.Dashboard.AirBreaks.StationIds.Get.Handler (handler, action, StationI
 
 import API.Dashboard.AirBreaks.StationIds.Get.Templates.ItemsFragment (renderItemsFragment)
 import API.Dashboard.AirBreaks.StationIds.Get.Templates.Page (template)
-import API.Links (apiLinks, dashboardStationIdsLinks, rootLink)
+import API.Links (apiLinks)
 import API.Types
 import App.Auth.Roles (RoleAuth, Satisfies (..))
 import App.Dashboard.ShowContext (ShowContext (..))
-import App.Dashboard.Template (renderDashboardTemplate)
+import App.Dashboard.Template (renderDashboardPage)
 import App.Handler.Error (HandlerError, handleHtmlErrors, throwDatabaseError)
 import App.Monad (AppM)
-import Component.Button ((&))
-import Component.Button qualified as Button
 import Component.DashboardFrame (DashboardNav (..))
 import Component.Flash (FlashMessage)
 import Control.Monad.Reader (asks)
@@ -51,7 +49,7 @@ handler maybePage (Satisfies _ auth) mFlash (foldHxReq -> hxRequest) =
       then pure $ renderItemsFragment vd.sivBackend vd.sivStationIds vd.sivPage vd.sivHasMore
       else do
         let stationIdsTemplate = template vd.sivBackend vd.sivStationIds vd.sivPage vd.sivHasMore vd.sivUserMetadata
-        lift $ renderDashboardTemplate hxRequest mFlash vd.sivUserMetadata NoShow NavStationIds Nothing (Just actionButton) stationIdsTemplate
+        lift $ renderDashboardPage hxRequest mFlash vd.sivUserMetadata NoShow NavStationIds stationIdsTemplate
 
 --------------------------------------------------------------------------------
 
@@ -97,9 +95,3 @@ fetchStationIds :: Limit -> Offset -> ExceptT HandlerError AppM [StationIds.Stat
 fetchStationIds limit offset =
   fromRightM throwDatabaseError $
     execQuery (StationIds.getAllStationIds (limit + 1) offset)
-
--- | Action button for creating new station ID
-actionButton :: Lucid.Html ()
-actionButton =
-  let newStationIdUrl = rootLink dashboardStationIdsLinks.newGet
-   in Button.render (Button.defaults & Button.primary & Button.dashboardLink newStationIdUrl) "Upload Station ID"

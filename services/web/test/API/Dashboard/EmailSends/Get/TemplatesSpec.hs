@@ -4,6 +4,7 @@ module API.Dashboard.EmailSends.Get.TemplatesSpec (spec) where
 
 import API.Dashboard.EmailSends.Get.Templates.ItemsFragment (renderRow)
 import API.Dashboard.EmailSends.Get.Templates.Page (Filters (..), filterForm, statusBadge, template)
+import App.Dashboard.Page (Page (..), TopBar (..))
 import Data.List (nub)
 import Data.Text (Text)
 import Data.Text.Lazy qualified as Lazy
@@ -45,9 +46,17 @@ spec = describe "API.Dashboard.EmailSends.Get.Templates" $ do
     Lazy.count "border-b" sent `shouldBe` 1
 
   it "renders the empty state with no counts block" $ do
-    let html = render (template [] (Filters Nothing Nothing Nothing) [] 1 False)
+    let html = renderBody (template [] [] (Filters Nothing Nothing Nothing) [] 1 False)
     html `shouldSatisfy` Lazy.isInfixOf "No email sends yet."
     html `shouldNotSatisfy` Lazy.isInfixOf "email-counts-body"
+
+  it "puts the filter form in the top bar, also for a search with no match" $ do
+    let page = template [] ["verification"] (Filters Nothing Nothing (Just "nobody")) [] 1 False
+        leading = render page.pageTopBar.tbLeading
+    leading `shouldSatisfy` Lazy.isInfixOf "name=\"search\""
+    leading `shouldSatisfy` Lazy.isInfixOf "value=\"nobody\""
+    leading `shouldSatisfy` Lazy.isInfixOf "verification"
+    renderBody page `shouldNotSatisfy` Lazy.isInfixOf "name=\"search\""
 
   it "renders the search field with the current search text" $ do
     let html = render (filterForm [] (Filters Nothing Nothing (Just "ana@example.com")))
@@ -55,11 +64,11 @@ spec = describe "API.Dashboard.EmailSends.Get.Templates" $ do
     html `shouldSatisfy` Lazy.isInfixOf "value=\"ana@example.com\""
 
   it "tells a search with no match apart from an empty table" $ do
-    let html = render (template [] (Filters Nothing Nothing (Just "nobody")) [] 1 False)
+    let html = renderBody (template [] [] (Filters Nothing Nothing (Just "nobody")) [] 1 False)
     html `shouldSatisfy` Lazy.isInfixOf "No email sends match the filters."
 
   it "renders a count cell with a label on the 24 hour count and on the 7 day count" $ do
-    let html = render (template [EmailSends.CountRow "verification" EmailSends.Sent 12 80] (Filters Nothing Nothing Nothing) [] 1 False)
+    let html = renderBody (template [EmailSends.CountRow "verification" EmailSends.Sent 12 80] [] (Filters Nothing Nothing Nothing) [] 1 False)
     html `shouldSatisfy` Lazy.isInfixOf "verification"
     html `shouldSatisfy` Lazy.isInfixOf "24h: 12 · 7d: 80"
     html `shouldSatisfy` Lazy.isInfixOf "24h: 0 · 7d: 0"
@@ -72,6 +81,10 @@ spec = describe "API.Dashboard.EmailSends.Get.Templates" $ do
 
 render :: Lucid.Html () -> Lazy.Text
 render = Lucid.renderText
+
+-- | Render the body of a page.
+renderBody :: Page -> Lazy.Text
+renderBody page = render page.pageBody
 
 row :: EmailSends.Status -> Maybe Text -> EmailSends.Model
 row status mError =

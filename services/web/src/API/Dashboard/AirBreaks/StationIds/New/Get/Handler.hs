@@ -38,7 +38,7 @@ handler (Satisfies _ auth) mFlash (foldHxReq -> hxRequest) =
   handleHtmlErrors "Station ID upload form" apiLinks.rootGet $ do
     vd <- action auth.raMetadata
     let content = stationIdUploadForm vd.sifUploadUrl
-    lift $ renderDashboardTemplate hxRequest mFlash vd.sifUserMetadata NoShow NavStationIds Nothing Nothing content
+    lift $ renderDashboardTemplate hxRequest mFlash vd.sifUserMetadata NoShow NavStationIds content
 
 --------------------------------------------------------------------------------
 

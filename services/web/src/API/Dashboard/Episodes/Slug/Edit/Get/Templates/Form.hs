@@ -11,7 +11,9 @@ where
 
 import API.Links (dashboardEpisodesLinks, rootLink)
 import API.Types
+import App.Dashboard.Page qualified as Dashboard
 import Component.Form.Hints (markdownHint)
+import Component.TopBar qualified as TopBar
 import Component.TrackListingEditor qualified as TrackListingEditor
 import Data.Maybe (fromMaybe)
 import Data.String.Interpolate (i)
@@ -79,9 +81,11 @@ episodeIndexUrl showSlug = rootLink $ dashboardEpisodesLinks.list showSlug Nothi
 -- - Media file uploads (audio, artwork) if uploads are allowed
 -- - Track listing editor
 -- - Publish status toggle
-template :: EpisodeEditContext -> Lucid.Html ()
-template ctx = do
-  renderForm config form
+template :: EpisodeEditContext -> Dashboard.Page
+template ctx =
+  Dashboard.page
+    (Dashboard.TopBar (TopBar.summary [Lucid.toHtml $ "Episode #" <> episodeNumText]) mempty)
+    (renderForm config form)
   where
     -- Extract from context
     showModel = ctx.eecShow

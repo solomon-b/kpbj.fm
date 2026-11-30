@@ -68,7 +68,7 @@ handler targetUserId staff@(Satisfies _ auth) mFlash (foldHxReq -> hxRequest) =
   handleHtmlErrors "User edit" apiLinks.rootGet $ do
     vd <- action auth.raMetadata targetUserId
     let page = template (checkCanChangeRole staff) vd.uevBackend vd.uevTargetUser vd.uevTargetMetadata
-    lift $ renderDashboardTemplate hxRequest mFlash vd.uevUserMetadata NoShow NavUsers Nothing Nothing page
+    lift $ renderDashboardTemplate hxRequest mFlash vd.uevUserMetadata NoShow NavUsers page
 
 -- | Fetch target user and their metadata, or throw NotFound
 fetchTargetUserOrNotFound ::

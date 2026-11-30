@@ -54,6 +54,4 @@ handler (Satisfies _ auth) mFlash (foldHxReq -> hxRequest) =
         vd.snvdUserMetadata
         NoShow
         NavStationBlog
-        Nothing
-        Nothing
         (template vd.snvdUserMetadata)
