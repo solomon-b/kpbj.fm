@@ -27,7 +27,7 @@ import Data.Text.Display (display)
 import Effects.Database.Execute (execQueryThrow)
 import Effects.Database.Tables.NewsletterSubscribers qualified as NewsletterSubscribers
 import Effects.Mailchimp.Sync (SyncOp (..), syncAsync)
-import Effects.Turnstile (WithCaptcha (..))
+import Effects.Turnstile (WithCaptcha)
 import Effects.Turnstile qualified as Turnstile
 import Log qualified
 import Lucid qualified
@@ -52,18 +52,18 @@ handler ::
   Maybe Text ->
   WithCaptcha SubscribeForm ->
   AppM (Lucid.Html ())
-handler mClientIp WithCaptcha {wcToken = mToken, wcForm = form} =
+handler mClientIp body =
   handleHtmlErrors "Newsletter Subscribe" apiLinks.rootGet $ do
-    verdict <- lift $ Turnstile.verify mToken (RemoteIp <$> mClientIp)
+    verdict <- lift $ Turnstile.check (RemoteIp <$> mClientIp) body
     case verdict of
-      Turnstile.Rejected reason -> do
+      Turnstile.Rejected reason form -> do
         -- The form comes back with a new widget that loads at once, so the
         -- visitor can try again.
         mSiteKey <- lift Turnstile.siteKey
         pure $ do
           signupForm Captcha.OnArrival mSiteKey (Just (sfEmail form))
           renderBanner Error "Subscription Failed" (Turnstile.visitorMessage reason)
-      Turnstile.Passed -> do
+      Turnstile.Passed form -> do
         mSiteKey <- lift Turnstile.siteKey
         resultResponse mSiteKey form <$> action form
 

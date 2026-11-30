@@ -3,7 +3,7 @@ module Effects.TurnstileSpec where
 --------------------------------------------------------------------------------
 
 import Control.Exception (toException)
-import Effects.Turnstile (Reason (..), Verdict (..), judge)
+import Effects.Turnstile (Reason (..), judge)
 import Servant.Client.Core (ClientError (..))
 import Test.Hspec (Spec, describe, it, shouldBe)
 import Turnstile.Client (TurnstileClientError (..))
@@ -15,21 +15,21 @@ spec :: Spec
 spec = describe "Effects.Turnstile" $ do
   describe "judge" $ do
     it "passes a response with success" $
-      judge (Just (Right (response True []))) `shouldBe` Passed
+      judge (Just (Right (response True []))) `shouldBe` Right ()
 
     it "rejects a response with no success and keeps the error codes" $
       judge (Just (Right (response False [InvalidInputResponse])))
-        `shouldBe` Rejected (Refused [InvalidInputResponse])
+        `shouldBe` Left (Refused [InvalidInputResponse])
 
     it "rejects a used token" $
       judge (Just (Right (response False [TimeoutOrDuplicate])))
-        `shouldBe` Rejected (Refused [TimeoutOrDuplicate])
+        `shouldBe` Left (Refused [TimeoutOrDuplicate])
 
     it "rejects a call that failed" $
-      judge (Just (Left connectionError)) `shouldBe` Rejected Unreachable
+      judge (Just (Left connectionError)) `shouldBe` Left Unreachable
 
     it "rejects a call that timed out" $
-      judge Nothing `shouldBe` Rejected Unreachable
+      judge Nothing `shouldBe` Left Unreachable
 
 --------------------------------------------------------------------------------
 
