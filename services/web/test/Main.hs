@@ -29,6 +29,7 @@ import API.Dashboard.Blogs.Slug.Get.HandlerSpec qualified as DashboardBlogsSlugG
 import API.Dashboard.Blogs.Slug.Get.TemplatesSpec qualified as ShowBlogDetailTemplates
 import API.Dashboard.CurrentShow.Get.HandlerSpec qualified as DashboardCurrentShowGetHandler
 import API.Dashboard.EmailSends.Get.TemplatesSpec qualified as EmailSendsTemplates
+import API.Dashboard.EmptyStatesSpec qualified as DashboardEmptyStates
 import API.Dashboard.EphemeralUploads.Get.HandlerSpec qualified as DashboardEphemeralUploadsGetHandler
 import API.Dashboard.EphemeralUploads.Id.Delete.HandlerSpec qualified as DashboardEphemeralUploadsDeleteHandler
 import API.Dashboard.EphemeralUploads.Id.Edit.Get.HandlerSpec qualified as DashboardEphemeralUploadsEditGetHandler
@@ -189,6 +190,7 @@ main = do
     UserDetailTemplates.spec
     EpisodeDetailTemplates.spec
     EpisodeEditTemplates.spec
+    DashboardEmptyStates.spec
     EpisodeNewTemplates.spec
     ShowBlogDetailTemplates.spec
     StationBlogDetailTemplates.spec

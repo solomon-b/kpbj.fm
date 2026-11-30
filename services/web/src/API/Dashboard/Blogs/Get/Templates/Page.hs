@@ -93,6 +93,6 @@ renderBlogSection selectedShow blogPosts currentPage hasMore = do
 -- | Empty state when no blog posts exist
 renderEmptyState :: Lucid.Html ()
 renderEmptyState =
-  Lucid.div_ [class_ $ base [Theme.fgMuted, "text-center", Tokens.p8]] $ do
-    Lucid.p_ "No blog posts yet."
-    Lucid.p_ [class_ $ base [Tokens.textSm, "mt-2"]] "Share your thoughts with your audience!"
+  Card.card Card.EmptyState [] $ do
+    Lucid.p_ [class_ $ base [Tokens.textXl, Theme.fgMuted]] "No blog posts yet."
+    Lucid.p_ [class_ $ base [Theme.fgMuted, "mt-2"]] "Share your thoughts with your audience!"
