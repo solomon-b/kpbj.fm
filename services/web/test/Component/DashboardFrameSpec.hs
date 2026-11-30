@@ -98,6 +98,10 @@ spec = describe "Component.DashboardFrame" $ do
       let sidebar = sidebarPart (renderFrame NoShow [] NavEpisodes)
       Text.count "text-[var(--theme-fg-inverse)]" sidebar `shouldBe` 1
 
+    it "has no inverse text color on the Profile page" $
+      sidebarPart (renderFrame NoShow [] NavProfile)
+        `shouldNotSatisfy` Text.isInfixOf "text-[var(--theme-fg-inverse)]"
+
   describe "sidebar links" $ do
     it "swaps the main content from a HOST item" $ do
       let tag = anchorTag (showHref SectionEpisodes showA) (renderFrame (ForShow showA) [showA] NavEvents)
