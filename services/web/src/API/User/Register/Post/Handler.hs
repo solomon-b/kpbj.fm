@@ -5,6 +5,7 @@ module API.User.Register.Post.Handler where
 import API.Links (userLinks)
 import API.Types (UserRoutes (..))
 import API.User.Register.Post.Route (Register (..), RegisterParsed (..))
+import App.AccountForm (NewPassword, PasswordError, checkNewPassword, hashNewPassword, termsNotAccepted)
 import App.Handler.Error (HandlerError, logHandlerError, throwHandlerFailure)
 import App.Monad (AppM)
 import Component.Banner (BannerType (Error))
@@ -15,11 +16,6 @@ import Control.Monad.Trans (lift)
 import Control.Monad.Trans.Except (ExceptT, runExceptT)
 import Data.Aeson ((.=))
 import Data.Aeson qualified as Aeson
-import Data.Foldable (fold)
-import Data.List (intersperse)
-import Data.Maybe (isJust)
-import Data.Password.Argon2 (Argon2, Password, PasswordHash, hashPassword)
-import Data.Password.Validate qualified as PW.Validate
 import Data.Text (Text)
 import Data.Text qualified as Text
 import Data.Text.Display (Display, display)
@@ -46,13 +42,15 @@ import Web.HttpApiData qualified as Http
 --------------------------------------------------------------------------------
 
 data ValidationError
-  = InvalidPassword [PW.Validate.InvalidReason]
+  = PasswordRefused PasswordError
+  | TermsNotAccepted
   | EmptyDisplayName
   | EmptyFullName
 
 instance Display ValidationError where
   displayBuilder = \case
-    InvalidPassword reasons -> "Password is invalid: " <> fold (intersperse " " (map displayBuilder reasons))
+    PasswordRefused err -> displayBuilder err
+    TermsNotAccepted -> displayBuilder termsNotAccepted
     EmptyDisplayName -> "Display name is missing."
     EmptyFullName -> "Full name is missing."
 
@@ -143,7 +141,8 @@ registerNewUser ::
   SockAddr ->
   Maybe Text ->
   RegisterParsed ->
-  Maybe Bool ->
+  -- | The visitor asked for the newsletter
+  Bool ->
   ExceptT HandlerError AppM RegisterResult
 registerNewUser _sockAddr _mUserAgent RegisterParsed {..} newsletterSubscription = do
   Log.logInfo "Registering New User" urpEmail
@@ -157,30 +156,34 @@ registerNewUser _sockAddr _mUserAgent RegisterParsed {..} newsletterSubscription
     Nothing ->
       throwHandlerFailure "User not found after registration"
     Just _user -> do
-      lift $ when (isJust newsletterSubscription) (subscribeToNewsletter urpEmail)
+      lift $ when newsletterSubscription (subscribeToNewsletter urpEmail)
       _ <- lift $ EmailVerification.createAndSendVerification uid urpEmail
       let redirectUrl = "/" <> Http.toUrlPiece (userLinks.verifyEmailSentGet (Just urpEmail))
       pure $ RegisterSuccess redirectUrl
 
 --------------------------------------------------------------------------------
 
-parsePassword ::
-  ( Monad m,
-    MonadIO m
-  ) =>
-  Password ->
-  m (Validation [ValidationError] (PasswordHash Argon2))
-parsePassword password =
-  case PW.Validate.validatePassword PW.Validate.defaultPasswordPolicy_ password of
-    PW.Validate.ValidPassword ->
-      Success <$> hashPassword password
-    PW.Validate.InvalidPassword reasons ->
-      pure $ Failure [InvalidPassword reasons]
-
+-- | Check the password policy, the confirmation of the password, and the
+-- agreement to the terms. The browser does not compare the two entries of the
+-- password, and a request can come from a script and not from the form. The
+-- result has every error, not only the first one.
+--
+-- The hash of the password is the only expensive step. It runs only when
+-- every check passes.
 validateRequest :: (MonadIO m) => Register -> m (Validation [ValidationError] RegisterParsed)
-validateRequest Register {..} = do
-  passwordValidation <- parsePassword urPassword
-  pure $ RegisterParsed urEmail <$> passwordValidation <*> pure urDisplayName <*> pure urFullName
+validateRequest Register {..} =
+  traverse parsed (password <* terms)
+  where
+    password :: Validation [ValidationError] NewPassword
+    password = either (\err -> Failure [PasswordRefused err]) Success (checkNewPassword urPassword urConfirmPassword)
+
+    terms :: Validation [ValidationError] ()
+    terms = if urTerms then Success () else Failure [TermsNotAccepted]
+
+    parsed :: (MonadIO m) => NewPassword -> m RegisterParsed
+    parsed newPassword = do
+      hash <- hashNewPassword newPassword
+      pure $ RegisterParsed urEmail hash urDisplayName urFullName
 
 -- | Specialized to 'AppM' rather than the prior polymorphic
 -- @(MonadLog m, MonadThrow m, MonadDB m) => m ()@ because 'syncAsync'

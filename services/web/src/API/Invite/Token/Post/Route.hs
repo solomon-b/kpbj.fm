@@ -2,7 +2,7 @@ module API.Invite.Token.Post.Route where
 
 --------------------------------------------------------------------------------
 
-import App.FormField (emailField)
+import App.FormField (checkboxField, emailField)
 import Data.Bifunctor (first)
 import Data.Either (fromRight)
 import Data.Text (Text)
@@ -34,7 +34,13 @@ data InviteOnboardingForm = InviteOnboardingForm
     iofEmail :: EmailAddress,
     iofDisplayName :: Text,
     iofPassword :: Text,
-    iofNewsletter :: Maybe Bool,
+    -- | The second entry of the password. A form with no such field gives an
+    -- empty value, which is not the same as a valid password.
+    iofConfirmPassword :: Text,
+    -- | The visitor asked for the newsletter.
+    iofNewsletter :: Bool,
+    -- | The visitor agreed to the Terms of Service and the Privacy Policy.
+    iofTerms :: Bool,
     iofShowTitle :: Text,
     iofShowDescription :: Text,
     iofShowTags :: Maybe Text,
@@ -49,15 +55,16 @@ instance FromMultipart Mem InviteOnboardingForm where
       <*> (lookupInput "email" multipartData >>= first Text.unpack . emailField)
       <*> lookupInput "display_name" multipartData
       <*> lookupInput "password" multipartData
-      <*> pure (parseCheckbox (lookupInput "newsletter" multipartData))
+      <*> pure (fromRight "" (lookupInput "confirm_password" multipartData))
+      <*> pure (checkbox "newsletter")
+      <*> pure (checkbox "terms")
       <*> lookupInput "show_title" multipartData
       <*> pure (fromRight "" (lookupInput "show_description" multipartData))
       <*> pure (either (const Nothing) (emptyToNothing . Just) (lookupInput "show_tags" multipartData))
       <*> pure (either (const Nothing) (fileDataToNothing . Just) (lookupFile "show_logo" multipartData))
     where
-      parseCheckbox :: Either String Text -> Maybe Bool
-      parseCheckbox (Right _) = Just True
-      parseCheckbox (Left _) = Nothing
+      checkbox :: Text -> Bool
+      checkbox name = checkboxField (either (const Nothing) Just (lookupInput name multipartData))
 
       emptyToNothing :: Maybe Text -> Maybe Text
       emptyToNothing (Just "") = Nothing

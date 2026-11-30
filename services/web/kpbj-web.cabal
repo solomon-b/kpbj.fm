@@ -628,6 +628,7 @@ library
     App.Dashboard.ShowContext
     App.Dashboard.Template
     App.ErrorFormatters
+    App.AccountForm
     App.Flash
     App.FormField
     App.Handler.Combinators

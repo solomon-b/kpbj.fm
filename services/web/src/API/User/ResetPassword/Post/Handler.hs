@@ -10,39 +10,20 @@ module API.User.ResetPassword.Post.Handler (handler) where
 import API.Links (userLinks)
 import API.Types (UserRoutes (..))
 import API.User.ResetPassword.Post.Route (ResetPasswordForm (..))
+import App.AccountForm (checkNewPassword, hashNewPassword)
 import App.Handler.Error (HandlerError, logHandlerError)
 import App.Monad (AppM)
 import Component.Banner qualified as Banner
 import Component.Flash (FlashMessage (..), flashCookie)
-import Control.Monad.IO.Class (liftIO)
 import Control.Monad.Trans (lift)
 import Control.Monad.Trans.Except (ExceptT, runExceptT)
-import Data.Foldable (fold)
-import Data.List (intersperse)
-import Data.Password.Argon2 (Argon2, Password, PasswordCheck (..), PasswordHash, checkPassword, hashPassword)
-import Data.Password.Validate qualified as PW.Validate
 import Data.Text (Text)
-import Data.Text.Display (Display (..), display)
-import Data.Validation (Validation (..))
+import Data.Text.Display (display)
 import Effects.Database.Tables.PasswordResetTokens (Token)
 import Effects.PasswordReset qualified as PasswordReset
 import Log qualified
 import Servant qualified
 import Web.HttpApiData qualified as Http
-
---------------------------------------------------------------------------------
-
--- | Validation errors for password reset form.
-data ValidationError
-  = PasswordMismatch
-  | InvalidPassword [PW.Validate.InvalidReason]
-  deriving stock (Show)
-
-instance Display ValidationError where
-  displayBuilder = \case
-    PasswordMismatch -> "Passwords do not match."
-    InvalidPassword reasons ->
-      "Password is invalid: " <> fold (intersperse " " (map displayBuilder reasons))
 
 --------------------------------------------------------------------------------
 
@@ -54,15 +35,12 @@ action ::
   ResetPasswordForm ->
   ExceptT HandlerError AppM (Text, Maybe FlashMessage)
 action ResetPasswordForm {..} = do
-  passwordValidation <- lift $ validatePassword rpfPassword rpfPasswordConfirm
-  case passwordValidation of
-    Failure errors -> do
-      let err = case errors of
-            firstError : _ -> firstError
-            [] -> PasswordMismatch
+  case checkNewPassword rpfPassword rpfPasswordConfirm of
+    Left err -> do
       Log.logInfo "Password reset form validation failed" (display err)
       pure (resetPageUrl rpfToken, Just $ resetFailed $ display err)
-    Success passwordHash -> do
+    Right newPassword -> do
+      passwordHash <- hashNewPassword newPassword
       resetResult <- lift $ PasswordReset.consumeAndResetPassword rpfToken passwordHash
       case resetResult of
         Left PasswordReset.TokenInvalid -> do
@@ -114,30 +92,3 @@ resetError = resetFailed "Something went wrong, and your password did not change
 -- | The banner that the login page shows after a successful reset.
 resetSucceeded :: FlashMessage
 resetSucceeded = FlashMessage Banner.Success "Password Reset" "Your password was changed. Log in with your new password."
-
---------------------------------------------------------------------------------
-
--- | Validate the password and password confirmation.
---
--- Validates that:
--- 1. The password meets the password policy requirements
--- 2. The password and confirmation match
---
--- Uses the password library's checkPassword to compare passwords securely
--- by hashing the first password and verifying the second against it.
-validatePassword ::
-  Password ->
-  Password ->
-  AppM (Validation [ValidationError] (PasswordHash Argon2))
-validatePassword password passwordConfirm =
-  -- First validate the password meets policy requirements
-  case PW.Validate.validatePassword PW.Validate.defaultPasswordPolicy_ password of
-    PW.Validate.InvalidPassword reasons ->
-      pure $ Failure [InvalidPassword reasons]
-    PW.Validate.ValidPassword -> do
-      -- Hash the first password (generates salt + hash)
-      hash <- liftIO $ hashPassword password
-      -- Verify the confirmation matches using the same salt
-      case checkPassword passwordConfirm hash of
-        PasswordCheckFail -> pure $ Failure [PasswordMismatch]
-        PasswordCheckSuccess -> pure $ Success hash

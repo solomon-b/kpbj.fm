@@ -9,22 +9,22 @@ import API.Dashboard.Shows.Slug.Edit.Post.Handler (ParsedScheduleSlot (..), chec
 import API.Invite.Token.Post.Route (InviteOnboardingForm (..))
 import API.Links (dashboardShowsLinks, userLinks)
 import API.Types (DashboardShowsRoutes (..), UserRoutes (..))
+import App.AccountForm (checkNewPassword, hashNewPassword, termsNotAccepted)
 import App.Auth qualified as Auth
 import App.Config (Environment)
 import App.Domains qualified as Domains
-import App.Handler.Error (HandlerError (..), logHandlerError, throwDatabaseError, throwHandlerFailure, throwValidationError)
+import App.Handler.Error (HandlerError (..), inlineBannerError, logHandlerError, throwDatabaseError, throwHandlerFailure, throwValidationError)
 import App.Monad (AppM)
 import Component.Banner (BannerType (..), renderBanner)
-import Control.Monad (forM_, when)
+import Control.Monad (forM_, unless, when)
+import Control.Monad.Catch (throwM)
 import Control.Monad.Reader (asks)
 import Control.Monad.Trans (lift)
 import Control.Monad.Trans.Except (ExceptT, runExceptT)
 import Data.Aeson ((.=))
 import Data.Aeson qualified as Aeson
 import Data.Has (getter)
-import Data.Maybe (isJust)
-import Data.Password.Argon2 (Argon2, PasswordHash, hashPassword, mkPassword)
-import Data.Password.Validate qualified as PW.Validate
+import Data.Password.Argon2 (Argon2, PasswordHash, mkPassword)
 import Data.String.Interpolate (i)
 import Data.Text (Text)
 import Data.Text qualified as Text
@@ -71,15 +71,6 @@ data OnboardResult = OnboardResult
     orShowSlug :: Slug
   }
 
--- | Error message for display in OOB banner.
-errorMessage :: HandlerError -> Text
-errorMessage = \case
-  ValidationError msg -> msg
-  DatabaseError _ -> "A database error occurred. Please try again."
-  HandlerFailure msg -> msg
-  NotFound resource -> resource <> " not found."
-  _ -> "An unexpected error occurred. Please try again."
-
 --------------------------------------------------------------------------------
 
 -- | Handler for POST /invite/:token.
@@ -102,8 +93,10 @@ handler token _cookie remoteHost mUserAgent form = do
   result <- runExceptT $ action token form
   case result of
     Left err -> do
+      -- The response has only an out of band banner. 'inlineBannerError'
+      -- tells HTMX to make no main swap, so the form keeps its entries.
       logHandlerError "Host Onboarding" err
-      pure $ Servant.noHeader $ Servant.noHeader $ renderBanner Error "Error" (errorMessage err)
+      throwM (inlineBannerError err)
     Right onboardResult -> do
       env <- asks (getter @Environment)
       sessionResult <- Auth.login onboardResult.orUserId remoteHost mUserAgent
@@ -148,7 +141,13 @@ action token form = do
       "This invitation is bound to a different email address. \
       \Contact staff if the recipient needs to be changed."
 
-  hashedPw <- validateAndHashPassword (iofPassword form)
+  -- 2b. The browser requires the terms box, but it does not compare the two
+  --     entries of the password. A request can also come from a script and
+  --     not from the form. So the server checks the two.
+  unless (iofTerms form) $
+    throwValidationError termsNotAccepted
+
+  hashedPw <- validateAndHashPassword (iofPassword form) (iofConfirmPassword form)
   displayName <- validateDisplayName (iofDisplayName form)
   fullName <- validateFullName (iofFullName form)
 
@@ -274,7 +273,7 @@ action token form = do
   _ <- lift $ EmailVerification.createAndSendVerification uid validEmail
 
   -- 17. Subscribe to newsletter if opted in
-  lift $ when (isJust (iofNewsletter form)) $ do
+  lift $ when (iofNewsletter form) $ do
     Log.logInfo "User opted into newsletter during onboarding" (display validEmail)
 
   Log.logInfo "Host onboarding completed successfully" (Aeson.object ["userId" .= show uid, "showId" .= show showId, "slug" .= display showSlug])
@@ -300,17 +299,17 @@ lookupInvitation token = do
     Right Nothing -> throwValidationError "This invitation link is invalid, expired, or has already been used."
     Right (Just inv) -> pure inv
 
--- | Validate password policy and hash.
+-- | Check the password policy and the confirmation, and hash the password.
 validateAndHashPassword ::
+  -- | The password
+  Text ->
+  -- | The confirmation
   Text ->
   ExceptT HandlerError AppM (PasswordHash Argon2)
-validateAndHashPassword passwordText = do
-  let password = mkPassword passwordText
-  case PW.Validate.validatePassword PW.Validate.defaultPasswordPolicy_ password of
-    PW.Validate.InvalidPassword _reasons ->
-      throwValidationError "Password must be at least 8 characters."
-    PW.Validate.ValidPassword ->
-      lift $ hashPassword password
+validateAndHashPassword passwordText confirmationText =
+  case checkNewPassword (mkPassword passwordText) (mkPassword confirmationText) of
+    Left err -> throwValidationError (display err)
+    Right newPassword -> hashNewPassword newPassword
 
 -- | Validate display name is non-empty.
 validateDisplayName ::

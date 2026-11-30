@@ -5,7 +5,7 @@ module App.FormFieldSpec (spec) where
 
 --------------------------------------------------------------------------------
 
-import App.FormField (emailField)
+import App.FormField (checkboxField, emailField)
 import Test.Gen.EmailAddress (mkEmailAddressUnsafe)
 import Test.Hspec (Spec, describe, it, shouldBe)
 
@@ -13,7 +13,17 @@ import Test.Hspec (Spec, describe, it, shouldBe)
 
 spec :: Spec
 spec =
-  describe "App.FormField" $
+  describe "App.FormField" $ do
+    describe "checkboxField" $ do
+      it "reads the value of a checked box as checked" $
+        checkboxField (Just "on") `shouldBe` True
+
+      it "reads a form with no such field as not checked" $
+        checkboxField Nothing `shouldBe` False
+
+      it "reads each other value as not checked" $
+        map (checkboxField . Just) ["false", "off", "", "true", "ON"] `shouldBe` [False, False, False, False, False]
+
     describe "emailField" $ do
       it "accepts a valid address" $
         emailField "host@kpbj.fm" `shouldBe` Right (mkEmailAddressUnsafe "host@kpbj.fm")
