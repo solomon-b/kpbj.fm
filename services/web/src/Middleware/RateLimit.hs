@@ -12,6 +12,9 @@
 --   * @POST \/api\/store\/checkout\/create-session@ — 5 req/min (creates orders)
 --   * @GET \/api\/playout\/now@ — 60 req/min
 --   * @POST \/api\/playout\/played@ — 60 req/min
+--   * @POST \/user\/forgot-password@ — 5 req/min (sends email)
+--   * @POST \/user\/verify-email\/resend@ — 5 req/min (sends email)
+--   * @POST \/api\/newsletter\/subscribe@ — 5 req/min (adds a subscriber)
 --
 -- Liquidsoap calls the playout endpoints a few times a minute at most.
 -- The playout limits stop a loop in Liquidsoap from flooding the API.
@@ -44,7 +47,8 @@ import Network.Wai.RateLimit.Strategy (Strategy (..), fixedWindow)
 
 --------------------------------------------------------------------------------
 
--- | Create rate limiting middleware for the store and playout API endpoints.
+-- | Create rate limiting middleware for the store endpoints, the playout
+-- endpoints, and the public forms that send email or add a subscriber.
 --
 -- Must be called once at startup (allocates in-memory state).
 -- The returned 'Wai.Middleware' is safe to use across threads.
@@ -54,10 +58,16 @@ rateLimitMiddleware = do
   sessionBackend <- newInMemoryBackend
   playoutNowBackend <- newInMemoryBackend
   playoutPlayedBackend <- newInMemoryBackend
+  forgotPasswordBackend <- newInMemoryBackend
+  resendBackend <- newInMemoryBackend
+  newsletterBackend <- newInMemoryBackend
   let shippingLimiter = fixedWindow shippingBackend 60 10 getClientIP
       sessionLimiter = fixedWindow sessionBackend 60 5 getClientIP
       playoutNowLimiter = fixedWindow playoutNowBackend 60 60 getClientIP
       playoutPlayedLimiter = fixedWindow playoutPlayedBackend 60 60 getClientIP
+      forgotPasswordLimiter = fixedWindow forgotPasswordBackend 60 5 getClientIP
+      resendLimiter = fixedWindow resendBackend 60 5 getClientIP
+      newsletterLimiter = fixedWindow newsletterBackend 60 5 getClientIP
       combinedStrategy =
         MkStrategy $ \req ->
           case (Wai.requestMethod req, Wai.pathInfo req) of
@@ -69,6 +79,12 @@ rateLimitMiddleware = do
               strategyOnRequest playoutNowLimiter req
             ("POST", ["api", "playout", "played"]) ->
               strategyOnRequest playoutPlayedLimiter req
+            ("POST", ["user", "forgot-password"]) ->
+              strategyOnRequest forgotPasswordLimiter req
+            ("POST", ["user", "verify-email", "resend"]) ->
+              strategyOnRequest resendLimiter req
+            ("POST", ["api", "newsletter", "subscribe"]) ->
+              strategyOnRequest newsletterLimiter req
             _ -> pure True
   pure $ rateLimiting combinedStrategy
 
