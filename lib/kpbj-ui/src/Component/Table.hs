@@ -21,6 +21,7 @@ module Component.Table
 
     -- * Dense tables with groups of rows
     groupRow,
+    compactRowClasses,
     compactCellClasses,
 
     -- * Pagination
@@ -257,17 +258,23 @@ groupRow ::
   Lucid.Html () ->
   Lucid.Html ()
 groupRow rowId columnCount =
-  Lucid.tr_ [Lucid.id_ rowId]
+  Lucid.tr_ [Lucid.id_ rowId, class_ $ base ["border-b", Theme.borderMuted]]
     . Lucid.td_
       [ Lucid.colspan_ [i|#{columnCount}|],
-        class_ $ base [Tokens.px4, Tokens.py2, Tokens.fontBold, Tokens.bgAlt, "border-t", Theme.borderMuted]
+        class_ $ base [Tokens.px4, Tokens.py2, Tokens.fontBold, Tokens.bgAlt]
       ]
 
+-- | The classes of a row in a dense table. They are the line and the hover
+-- background of 'rowAttrs', so a dense row reacts as the rows of the other
+-- tables do. A caller can add a tint for a row with a status.
+compactRowClasses :: [Text]
+compactRowClasses = ["border-b", Theme.borderMuted, Theme.hoverBg]
+
 -- | The classes of a cell in a dense table, such as a table with a row for
--- each item of a day. The cell has the horizontal padding of a header cell,
--- and its text stays on one line.
+-- each item of a day. The cell has the horizontal padding of a header cell
+-- and half of its vertical padding. Its text is small and stays on one line.
 compactCellClasses :: [Text]
-compactCellClasses = [Tokens.px4, "py-1", "border-t", Theme.borderMuted, "whitespace-nowrap"]
+compactCellClasses = [Tokens.px4, Tokens.py2, Tokens.textSm, "whitespace-nowrap"]
 
 --------------------------------------------------------------------------------
 -- Pagination
