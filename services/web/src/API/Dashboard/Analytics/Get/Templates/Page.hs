@@ -8,7 +8,11 @@ module API.Dashboard.Analytics.Get.Templates.Page (template) where
 import API.Dashboard.Analytics.Get.Types
 import API.Links (dashboardAnalyticsLinks, rootLink, staticAssetLink)
 import API.Types (DashboardAnalyticsRoutes (..))
+import App.Dashboard.Page qualified as Dashboard
+import Component.Button qualified as Button
+import Component.Card qualified as Card
 import Component.DashboardFrame (mainContentLoad, mainContentSwap)
+import Component.TopBar qualified as TopBar
 import Control.Monad (forM_, when)
 import Data.Aeson.Text qualified as Aeson
 import Data.Int (Int64)
@@ -17,7 +21,7 @@ import Data.String.Interpolate (i)
 import Data.Text (Text)
 import Data.Text qualified as Text
 import Data.Text.Lazy qualified as Lazy
-import Design (base, class_)
+import Design (base, class_, desktop, tablet)
 import Design.Tokens qualified as Tokens
 import Lucid qualified
 import Lucid.Alpine
@@ -35,105 +39,116 @@ template ::
   Maybe Int64 ->
   -- | The analytics data for the current range
   AnalyticsData ->
+  Dashboard.Page
+template range mCurrentListeners analytics =
+  Dashboard.page (Dashboard.TopBar liveCount rangeControls) $ do
+    -- Alpine component wrapper
+    -- Chart.js is loaded dynamically in init() to work with HTMX navigation
+    Lucid.div_
+      [ xData_ "analyticsDashboard()"
+      ]
+      $ do
+        -- Error message
+        Lucid.template_ [xIf_ "error"] $
+          Lucid.p_ [class_ $ base [Tokens.textSm, Tokens.errorText, Tokens.mb4], xText_ "error"] mempty
+
+        -- Charts grid (side by side)
+        Lucid.div_ [class_ $ do { base ["grid", "grid-cols-1", Tokens.gap4, Tokens.mb4]; tablet ["grid-cols-2"] }] $ do
+          chartPanel
+            "Listeners"
+            [("Peak", show analytics.listeners.peak), ("Avg", show analytics.listeners.avg)]
+            (chartCanvas "listeners-chart" analytics.listeners.series)
+          chartPanel
+            "Archive Plays"
+            [("Total", show analytics.archivePlays.total)]
+            (chartCanvas "plays-chart" analytics.archivePlays.series)
+
+        -- Top episodes list
+        rankedPanel "Top Episodes" "No episode plays in this period." $
+          [ rankedRow (show ep.rank) (Lucid.a_ [Lucid.href_ ep.url, class_ $ base [Tokens.linkText]] (Lucid.toHtml ep.title)) (show ep.plays)
+          | ep <- analytics.topEpisodes
+          ]
+
+        -- Listening by weekday and hour, and newsletter growth
+        Lucid.div_ [class_ $ do { base ["grid", "grid-cols-1", Tokens.gap4, Tokens.mt4]; tablet ["grid-cols-2"] }] $ do
+          heatmapPanel analytics.listenerHeatmap
+          newsletterPanel analytics.newsletter
+
+        -- Top shows, and Google Analytics rollups: referrers, countries, cities
+        Lucid.div_ [class_ $ do { base ["grid", "grid-cols-1", Tokens.gap4, Tokens.mt4]; tablet ["grid-cols-2"]; desktop ["grid-cols-4"] }] $ do
+          topShowsPanel analytics.topShows
+          topDimensionPanel "Top Referrers" analytics.topReferrers
+          topDimensionPanel "Top Countries" analytics.topCountries
+          topDimensionPanel "Top Cities" analytics.topCities
+
+    -- Alpine component + Chart.js initialization script
+    Lucid.script_ [] (analyticsScript (rootLink $ staticAssetLink "chart.min.js"))
+  where
+    -- The live listener count from Icecast, as summary text.
+    liveCount :: Lucid.Html ()
+    liveCount =
+      TopBar.summary
+        [Lucid.toHtml ("Live listeners: " <> maybe "not available" (show @Int64) mCurrentListeners)]
+
+    -- One button for each range, and the refresh button.
+    rangeControls :: Lucid.Html ()
+    rangeControls = do
+      forM_ [minBound .. maxBound] (rangeButton range)
+      TopBar.buttonWith (Button.pageLink (rangeHref range) . Button.with (mainContentLoad (rangeUri range))) "Refresh"
+
+-- | A panel of the page: a detail card with a title. The right side of the
+-- title line holds the numbers of the panel.
+panel ::
+  -- | The title
+  Text ->
+  -- | The numbers: each one is a label and a value
+  [(Text, String)] ->
+  Lucid.Html () ->
   Lucid.Html ()
-template range mCurrentListeners analytics = do
-  -- Alpine component wrapper
-  -- Chart.js is loaded dynamically in init() to work with HTMX navigation
-  Lucid.div_
-    [ xData_ "analyticsDashboard()"
-    ]
-    $ do
-      -- Stats bar
-      Lucid.div_ [class_ $ base [Tokens.bgMain, "px-4", "py-3", Tokens.mb4, "flex", "items-center", "justify-between"]] $ do
-        Lucid.div_ [class_ $ base ["flex", "items-center", Tokens.gap2, Tokens.textSm]] $ do
-          -- Live listener count
-          Lucid.span_ [class_ $ base ["flex", "items-center", Tokens.gap2]] $ do
-            Lucid.span_
-              [ class_ $ base ["w-2", "h-2", "rounded-full", "animate-pulse"],
-                Lucid.style_ "background: var(--theme-success);"
-              ]
-              mempty
-            Lucid.span_ [class_ $ base [Tokens.fgMuted]] "now:"
-            Lucid.span_ [class_ $ base [Tokens.fontBold], Lucid.style_ "color: var(--theme-success);"] $
-              Lucid.toHtml (maybe "\x2014" (show @Int64) mCurrentListeners)
-          -- Error message
-          Lucid.template_ [xIf_ "error"] $
-            Lucid.span_ [Lucid.style_ "color: var(--theme-error);", class_ $ base [Tokens.textXs]] $
-              Lucid.span_ [xText_ "error"] mempty
+panel title stats content =
+  Card.card Card.Detail [] $ do
+    Lucid.div_ [class_ $ base ["flex", "justify-between", "items-baseline", Tokens.gap4, "mb-3"]] $ do
+      Lucid.h3_ [class_ $ base [Tokens.textLg, Tokens.fontBold]] (Lucid.toHtml title)
+      Lucid.div_ [class_ $ base ["flex", "items-center", Tokens.gap4, Tokens.textSm]] $
+        forM_ stats $ \(name, value) ->
+          Lucid.span_ [] $ do
+            Lucid.span_ [class_ $ base [Tokens.fgMuted]] (Lucid.toHtml (name <> ": "))
+            Lucid.span_ [class_ $ base [Tokens.fontBold]] (Lucid.toHtml value)
+    content
 
-        -- Time range buttons + refresh
-        Lucid.div_ [class_ $ base ["flex", "items-center", Tokens.gap2]] $ do
-          Lucid.div_ [class_ $ base ["flex", Tokens.textXs]] $
-            forM_ [minBound .. maxBound] (rangeButton range)
-          Lucid.a_
-            ( rangeHref range
-                : mainContentLoad (rangeUri range)
-                  <> [class_ $ base ["px-2", "py-1", Tokens.textXs, "border", Tokens.borderMuted, Tokens.fgMuted]]
-            )
-            "\x21bb"
+-- | A panel with a chart.
+chartPanel :: Text -> [(Text, String)] -> Lucid.Html () -> Lucid.Html ()
+chartPanel title stats canvas = panel title stats $ Lucid.div_ [class_ $ base ["h-36"]] canvas
 
-      -- Charts grid (side by side)
-      Lucid.div_ [class_ $ base ["grid", "grid-cols-1", "md:grid-cols-2", Tokens.gap4, Tokens.mb4]] $ do
-        -- Listeners chart panel
-        Lucid.div_ [class_ $ base [Tokens.bgMain, Tokens.p3]] $ do
-          Lucid.div_ [class_ $ base ["flex", "justify-between", "items-start", Tokens.mb2]] $ do
-            Lucid.div_ [class_ $ base [Tokens.textXs, Tokens.fontBold, Tokens.fgMuted]] "LISTENERS"
-            Lucid.div_ [class_ $ base ["flex", "items-center", Tokens.gap4, Tokens.textXs]] $ do
-              Lucid.span_ [] $ do
-                Lucid.span_ [class_ $ base [Tokens.fgMuted]] "peak: "
-                Lucid.span_ [class_ $ base [Tokens.fontBold]] (Lucid.toHtml (show analytics.listeners.peak))
-              Lucid.span_ [] $ do
-                Lucid.span_ [class_ $ base [Tokens.fgMuted]] "avg: "
-                Lucid.span_ [class_ $ base [Tokens.fontBold]] (Lucid.toHtml (show analytics.listeners.avg))
-          Lucid.div_ [class_ $ base ["h-36"]] $
-            chartCanvas "listeners-chart" analytics.listeners.series
+-- | A panel with a ranked list. A list with no rows shows the given text.
+rankedPanel ::
+  -- | The title
+  Text ->
+  -- | The text for a list with no rows
+  Text ->
+  -- | The rows, from 'rankedRow'
+  [Lucid.Html ()] ->
+  Lucid.Html ()
+rankedPanel title emptyText rows =
+  panel title [] $ case rows of
+    [] -> Lucid.div_ [class_ $ base [Tokens.textSm, Tokens.fgMuted]] (Lucid.toHtml emptyText)
+    _ -> sequence_ rows
 
-        -- Archive plays chart panel
-        Lucid.div_ [class_ $ base [Tokens.bgMain, Tokens.p3]] $ do
-          Lucid.div_ [class_ $ base ["flex", "justify-between", "items-start", Tokens.mb2]] $ do
-            Lucid.div_ [class_ $ base [Tokens.textXs, Tokens.fontBold, Tokens.fgMuted]] "ARCHIVE PLAYS"
-            Lucid.div_ [class_ $ base [Tokens.textXs]] $ do
-              Lucid.span_ [class_ $ base [Tokens.fgMuted]] "total: "
-              Lucid.span_ [class_ $ base [Tokens.fontBold]] (Lucid.toHtml (show analytics.archivePlays.total))
-          Lucid.div_ [class_ $ base ["h-36"]] $
-            chartCanvas "plays-chart" analytics.archivePlays.series
-
-      -- Top episodes list
-      Lucid.div_ [class_ $ base [Tokens.bgMain, Tokens.p3]] $ do
-        Lucid.div_ [class_ $ base [Tokens.textXs, Tokens.fontBold, Tokens.fgMuted, Tokens.mb2]] "TOP EPISODES"
-        forM_ analytics.topEpisodes $ \ep ->
-          Lucid.div_
-            [ class_ $ base ["flex", "justify-between", Tokens.textSm],
-              Lucid.style_ "margin-bottom: 4px;"
-            ]
-            $ do
-              Lucid.span_ [] $ do
-                Lucid.span_ [class_ $ base [Tokens.fgMuted]] (Lucid.toHtml (show ep.rank <> "."))
-                Lucid.a_ [Lucid.href_ ep.url, class_ $ base [Tokens.linkText]] (Lucid.toHtml (" " <> ep.title))
-              Lucid.span_
-                [ class_ $ base [Tokens.fontBold],
-                  Lucid.style_ "color: var(--theme-info);"
-                ]
-                (Lucid.toHtml (show ep.plays))
-        case analytics.topEpisodes of
-          [] -> Lucid.div_ [class_ $ base [Tokens.textSm, Tokens.fgMuted]] "No episode plays in this period."
-          _ -> mempty
-
-      -- Listening by weekday and hour, and newsletter growth
-      Lucid.div_ [class_ $ base ["grid", "grid-cols-1", "md:grid-cols-2", Tokens.gap4, Tokens.mt4]] $ do
-        heatmapPanel analytics.listenerHeatmap
-        newsletterPanel analytics.newsletter
-
-      -- Top shows, and Google Analytics rollups: referrers, countries, cities
-      Lucid.div_ [class_ $ base ["grid", "grid-cols-1", "md:grid-cols-4", Tokens.gap4, Tokens.mt4]] $ do
-        topShowsPanel analytics.topShows
-        topDimensionPanel "TOP REFERRERS" analytics.topReferrers
-        topDimensionPanel "TOP COUNTRIES" analytics.topCountries
-        topDimensionPanel "TOP CITIES" analytics.topCities
-
-  -- Alpine component + Chart.js initialization script
-  let chartJsUrl = rootLink $ staticAssetLink "chart.min.js"
-  Lucid.script_ [] (analyticsScript chartJsUrl)
+-- | A row of a ranked list: the rank, the name, and the count.
+rankedRow ::
+  -- | The rank
+  String ->
+  -- | The name
+  Lucid.Html () ->
+  -- | The count
+  String ->
+  Lucid.Html ()
+rankedRow rank name count =
+  Lucid.div_ [class_ $ base ["flex", "justify-between", Tokens.textSm, "mb-1"]] $ do
+    Lucid.span_ [class_ $ base ["truncate", "pr-2"]] $ do
+      Lucid.span_ [class_ $ base [Tokens.fgMuted]] (Lucid.toHtml (rank <> ". "))
+      name
+    Lucid.span_ [class_ $ base [Tokens.fontBold, Tokens.infoText]] (Lucid.toHtml count)
 
 -- | Render a chart canvas with its series as JSON in @data-chart@.
 chartCanvas ::
@@ -154,8 +169,9 @@ chartCanvas canvasId chartSeries =
 -- border.
 heatmapPanel :: Heatmap -> Lucid.Html ()
 heatmapPanel heatmap =
-  Lucid.div_ [class_ $ base [Tokens.bgMain, Tokens.p3]] $ do
-    Lucid.div_ [class_ $ base [Tokens.textXs, Tokens.fontBold, Tokens.fgMuted, Tokens.mb2]] "LISTENERS BY HOUR (PT)"
+  panel "Listeners by Hour (PT)" [] $ do
+    -- The grid and a cell with data keep an inline style. The columns are
+    -- the geometry of the grid, and the opacity of a cell is its data.
     Lucid.div_
       [ class_ $ base ["grid", Tokens.textXs, Tokens.fgMuted],
         Lucid.style_ "grid-template-columns: 2.5rem repeat(24, minmax(0, 1fr)); gap: 2px;"
@@ -175,7 +191,7 @@ heatmapPanel heatmap =
     maxValue = if null values then 0 else maximum values
     heatmapCell day hour = \case
       Nothing ->
-        Lucid.div_ [Lucid.style_ "height: 14px; border: 1px solid var(--theme-border-muted);"] mempty
+        Lucid.div_ [class_ $ base ["h-3.5", "border", Tokens.borderMuted]] mempty
       Just value ->
         Lucid.div_
           [ Lucid.style_ [i|height: 14px; background: var(--theme-info); opacity: #{levelOpacity (heatmapLevel value maxValue)};|],
@@ -199,16 +215,7 @@ levelOpacity = \case
 -- | Render the newsletter growth chart with the total and the new signups.
 newsletterPanel :: NewsletterData -> Lucid.Html ()
 newsletterPanel nl =
-  Lucid.div_ [class_ $ base [Tokens.bgMain, Tokens.p3]] $ do
-    Lucid.div_ [class_ $ base ["flex", "justify-between", "items-start", Tokens.mb2]] $ do
-      Lucid.div_ [class_ $ base [Tokens.textXs, Tokens.fontBold, Tokens.fgMuted]] "NEWSLETTER"
-      Lucid.div_ [class_ $ base ["flex", "items-center", Tokens.gap4, Tokens.textXs]] $ do
-        Lucid.span_ [] $ do
-          Lucid.span_ [class_ $ base [Tokens.fgMuted]] "total: "
-          Lucid.span_ [class_ $ base [Tokens.fontBold]] (Lucid.toHtml (show nl.total))
-        Lucid.span_ [] $ do
-          Lucid.span_ [class_ $ base [Tokens.fgMuted]] "new: "
-          Lucid.span_ [class_ $ base [Tokens.fontBold]] (Lucid.toHtml (show nl.new))
+  panel "Newsletter" [("Total", show nl.total), ("New", show nl.new)] $ do
     Lucid.div_ [class_ $ base ["h-36"]] $
       chartCanvas "newsletter-chart" nl.series
     when (nl.total == 0) $
@@ -217,50 +224,21 @@ newsletterPanel nl =
 -- | Render the top shows by archive plays.
 topShowsPanel :: [TopShowEntry] -> Lucid.Html ()
 topShowsPanel rows =
-  Lucid.div_ [class_ $ base [Tokens.bgMain, Tokens.p3]] $ do
-    Lucid.div_ [class_ $ base [Tokens.textXs, Tokens.fontBold, Tokens.fgMuted, Tokens.mb2]] "TOP SHOWS"
-    forM_ rows $ \row ->
-      Lucid.div_
-        [ class_ $ base ["flex", "justify-between", Tokens.textSm],
-          Lucid.style_ "margin-bottom: 4px;"
-        ]
-        $ do
-          Lucid.span_ [class_ $ base ["truncate", "pr-2"]] $ do
-            Lucid.span_ [class_ $ base [Tokens.fgMuted]] (Lucid.toHtml (show row.rank <> "."))
-            Lucid.a_ [Lucid.href_ row.url, class_ $ base [Tokens.linkText]] (Lucid.toHtml (" " <> row.title))
-          Lucid.span_
-            [ class_ $ base [Tokens.fontBold],
-              Lucid.style_ "color: var(--theme-info);"
-            ]
-            (Lucid.toHtml (show row.plays))
-    case rows of
-      [] -> Lucid.div_ [class_ $ base [Tokens.textSm, Tokens.fgMuted]] "No episode plays in this period."
-      _ -> mempty
+  rankedPanel "Top Shows" "No episode plays in this period." $
+    [ rankedRow (show row.rank) (Lucid.a_ [Lucid.href_ row.url, class_ $ base [Tokens.linkText]] (Lucid.toHtml row.title)) (show row.plays)
+    | row <- rows
+    ]
 
 -- | Render a top-N table panel for one Google Analytics dimension.
 topDimensionPanel :: Text -> [TopDimensionEntry] -> Lucid.Html ()
 topDimensionPanel heading rows =
-  Lucid.div_ [class_ $ base [Tokens.bgMain, Tokens.p3]] $ do
-    Lucid.div_ [class_ $ base [Tokens.textXs, Tokens.fontBold, Tokens.fgMuted, Tokens.mb2]] (Lucid.toHtml heading)
-    forM_ rows $ \row ->
-      Lucid.div_
-        [ class_ $ base ["flex", "justify-between", Tokens.textSm],
-          Lucid.style_ "margin-bottom: 4px;"
-        ]
-        $ do
-          Lucid.span_ [class_ $ base ["truncate", "pr-2"]] $ do
-            Lucid.span_ [class_ $ base [Tokens.fgMuted]] (Lucid.toHtml (show row.rank <> "."))
-            Lucid.span_ [] (Lucid.toHtml (" " <> row.label))
-          Lucid.span_
-            [ class_ $ base [Tokens.fontBold],
-              Lucid.style_ "color: var(--theme-info);"
-            ]
-            (Lucid.toHtml (show row.sessions))
-    case rows of
-      [] -> Lucid.div_ [class_ $ base [Tokens.textSm, Tokens.fgMuted]] "No data in this period."
-      _ -> mempty
+  rankedPanel heading "No data in this period." $
+    [ rankedRow (show row.rank) (Lucid.toHtml row.label) (show row.sessions)
+    | row <- rows
+    ]
 
--- | Render a time range button. The button for the current range is active.
+-- | Render a time range button: a small button of the top bar. The button
+-- for the current range is a primary button.
 rangeButton ::
   -- | The current range
   AnalyticsRange ->
@@ -268,16 +246,16 @@ rangeButton ::
   AnalyticsRange ->
   Lucid.Html ()
 rangeButton current value =
-  Lucid.a_
-    (rangeHref value : swap (rangeUri value) <> [class_ $ base ["px-2", "py-1", "border", stateClasses]])
+  TopBar.buttonWith
+    (state . Button.pageLink (rangeHref value) . Button.with (swap (rangeUri value)))
     (Lucid.toHtml (toUrlPiece value))
   where
     swap
       | value == current = mainContentLoad
       | otherwise = mainContentSwap
-    stateClasses
-      | value == current = "bg-[var(--theme-accent)] text-[var(--theme-accent-fg)] border-[var(--theme-border)] font-bold"
-      | otherwise = "border-[var(--theme-border-muted)] text-[var(--theme-fg-muted)]"
+    state
+      | value == current = Button.primary
+      | otherwise = id
 
 -- | The URI of the page for a range.
 --
@@ -288,9 +266,9 @@ rangeButton current value =
 rangeUri :: AnalyticsRange -> Links.URI
 rangeUri value = Links.linkURI $ dashboardAnalyticsLinks.get (Just value)
 
--- | The @href@ of the link to the page for a range.
-rangeHref :: AnalyticsRange -> Lucid.Attributes
-rangeHref value = Lucid.href_ [i|/#{rangeUri value}|]
+-- | The URL of the page for a range.
+rangeHref :: AnalyticsRange -> Text
+rangeHref value = [i|/#{rangeUri value}|]
 
 -- | The Alpine.js + Chart.js initialization script.
 analyticsScript :: Text -> Text
