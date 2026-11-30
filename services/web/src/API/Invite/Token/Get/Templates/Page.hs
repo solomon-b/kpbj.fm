@@ -51,7 +51,7 @@ template token invitation =
         Lucid.method_ "post",
         Lucid.enctype_ "multipart/form-data",
         hxPost_ postUrl,
-        hxTarget_ "body",
+        hxTarget_ "#main-content",
         hxSwap_ "innerHTML",
         class_ $ base (Card.classes Card.Auth)
       ]
@@ -351,7 +351,7 @@ termsCheckbox =
           [ Lucid.href_ termsUrl,
             hxGet_ termsUrl,
             hxSwap_ "innerHTML",
-            hxTarget_ "body",
+            hxTarget_ "#main-content",
             hxPushUrl_ "true",
             class_ $ base [Tokens.linkText]
           ]
@@ -361,7 +361,7 @@ termsCheckbox =
           [ Lucid.href_ privacyUrl,
             hxGet_ privacyUrl,
             hxSwap_ "innerHTML",
-            hxTarget_ "body",
+            hxTarget_ "#main-content",
             hxPushUrl_ "true",
             class_ $ base [Tokens.linkText]
           ]
@@ -384,7 +384,7 @@ loginSection =
           & Button.with
             [ hxGet_ loginUrl,
               hxSwap_ "innerHTML",
-              hxTarget_ "body",
+              hxTarget_ "#main-content",
               hxPushUrl_ "true",
               class_ $ base ["inline-block"]
             ]
@@ -434,7 +434,7 @@ alreadyLoggedInTemplate recipientEmail =
           [ Lucid.href_ homeUrl,
             hxGet_ homeUrl,
             hxSwap_ "innerHTML",
-            hxTarget_ "body",
+            hxTarget_ "#main-content",
             hxPushUrl_ "true",
             class_ $ base [Tokens.linkText]
           ]
@@ -474,12 +474,10 @@ staffPreviewTemplate invitation =
         case invitation.mwcClaimedByName of
           Just claimer -> detailRow "Claimed by" $ Lucid.toHtml claimer
           Nothing -> pure ()
+      -- The dashboard has a different frame, so this link is a full page load
+      -- and not an HTMX swap.
       Lucid.a_
         [ Lucid.href_ invitationsUrl,
-          hxGet_ invitationsUrl,
-          hxSwap_ "innerHTML",
-          hxTarget_ "body",
-          hxPushUrl_ "true",
           class_ $ base [Tokens.linkText]
         ]
         "\x2190 All invitations"

@@ -71,7 +71,7 @@ registerFormConfig postUrl =
   defaultFormConfig
     { fcAction = postUrl,
       fcMethod = "post",
-      fcHtmxTarget = Just "body"
+      fcHtmxTarget = Just "#main-content"
     }
 
 --------------------------------------------------------------------------------
@@ -205,7 +205,7 @@ termsDescription = do
     [ Lucid.href_ [i|/#{termsOfServiceGetUrl}|],
       hxGet_ [i|/#{termsOfServiceGetUrl}|],
       hxSwap_ "innerHTML",
-      hxTarget_ "body",
+      hxTarget_ "#main-content",
       hxPushUrl_ "true",
       class_ $ base [Tokens.infoText, "hover:underline"]
     ]
@@ -215,7 +215,7 @@ termsDescription = do
     [ Lucid.href_ [i|/#{privacyPolicyGetUrl}|],
       hxGet_ [i|/#{privacyPolicyGetUrl}|],
       hxSwap_ "innerHTML",
-      hxTarget_ "body",
+      hxTarget_ "#main-content",
       hxPushUrl_ "true",
       class_ $ base [Tokens.infoText, "hover:underline"]
     ]
@@ -234,7 +234,7 @@ loginSection =
           & Button.with
             [ hxGet_ [i|/#{userLoginGetUrl}|],
               hxSwap_ "innerHTML",
-              hxTarget_ "body",
+              hxTarget_ "#main-content",
               hxPushUrl_ "true",
               class_ $ base ["inline-block"]
             ]

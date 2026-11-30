@@ -95,7 +95,7 @@ successTemplate =
           [ Lucid.href_ [i|/#{userLoginGetUrl}|],
             hxGet_ [i|/#{userLoginGetUrl}|],
             hxSwap_ "innerHTML",
-            hxTarget_ "body",
+            hxTarget_ "#main-content",
             hxPushUrl_ "true",
             class_ $ base [Tokens.fontBold, Tokens.fgPrimary, "hover:underline"]
           ]
@@ -109,7 +109,7 @@ forgotPasswordFormConfig postUrl =
   defaultFormConfig
     { fcAction = postUrl,
       fcMethod = "post",
-      fcHtmxTarget = Just "body"
+      fcHtmxTarget = Just "#main-content"
     }
 
 --------------------------------------------------------------------------------
@@ -135,7 +135,7 @@ loginSection =
       [ Lucid.href_ [i|/#{userLoginGetUrl}|],
         hxGet_ [i|/#{userLoginGetUrl}|],
         hxSwap_ "innerHTML",
-        hxTarget_ "body",
+        hxTarget_ "#main-content",
         hxPushUrl_ "true",
         class_ $ base [Tokens.textSm, Tokens.fgPrimary, "hover:underline"]
       ]

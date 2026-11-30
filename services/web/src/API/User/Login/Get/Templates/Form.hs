@@ -61,9 +61,9 @@ loginFormConfig postUrl =
   defaultFormConfig
     { fcAction = postUrl,
       fcMethod = "post",
-      -- Use "body" as target to enable HTMX submission
-      -- The HX-Redirect header from the POST handler will handle the actual redirect
-      fcHtmxTarget = Just "body"
+      -- A target enables HTMX submission. The HX-Redirect header from the POST
+      -- handler does the redirect.
+      fcHtmxTarget = Just "#main-content"
     }
 
 --------------------------------------------------------------------------------
@@ -100,7 +100,7 @@ rememberMeRow =
       [ Lucid.href_ [i|/#{userForgotPasswordGetUrl}|],
         hxGet_ [i|/#{userForgotPasswordGetUrl}|],
         hxSwap_ "innerHTML",
-        hxTarget_ "body",
+        hxTarget_ "#main-content",
         hxPushUrl_ "true",
         class_ $ base [Tokens.infoText, "hover:underline"]
       ]
@@ -119,7 +119,7 @@ registerSection =
           & Button.with
             [ hxGet_ [i|/#{userRegisterGetUrl}|],
               hxSwap_ "innerHTML",
-              hxTarget_ "body",
+              hxTarget_ "#main-content",
               hxPushUrl_ "true",
               class_ $ base ["inline-block"]
             ]
