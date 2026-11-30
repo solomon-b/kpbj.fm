@@ -30,6 +30,7 @@ import Test.Handler.Fixtures (expectSetupRight, mkUserInsert)
 import Test.Handler.Monad (bracketAppM)
 import Test.Hspec (Spec, describe, expectationFailure, it, shouldBe, shouldSatisfy)
 import Turnstile.Types (Token (..))
+import Web.FormUrlEncoded (fromForm, toForm)
 
 --------------------------------------------------------------------------------
 
@@ -41,6 +42,60 @@ spec =
         it "returns RegisterFailure for validation errors" test_registrationValidationFailure
         it "returns RegisterFailure for duplicate email" test_registrationDuplicateEmail
         it "registers a new user successfully" test_registersNewUser
+        it "refuses a confirmation that is not the same as the password" $ \cfg ->
+          expectRefused
+            cfg
+            validRegisterForm
+              { urEmail = mkEmailAddressUnsafe "register-mismatch@test.example.com",
+                urConfirmPassword = mkPassword "OtherPassword123!"
+              }
+            "Passwords do not match."
+        it "refuses a form with no agreement to the terms" $ \cfg ->
+          expectRefused
+            cfg
+            validRegisterForm
+              { urEmail = mkEmailAddressUnsafe "register-no-terms@test.example.com",
+                urTerms = False
+              }
+            "You must agree to the Terms of Service and the Privacy Policy."
+        it "reports the two problems in one message" $ \cfg ->
+          expectRefused
+            cfg
+            validRegisterForm
+              { urEmail = mkEmailAddressUnsafe "register-both@test.example.com",
+                urConfirmPassword = mkPassword "OtherPassword123!",
+                urTerms = False
+              }
+            "Passwords do not match. You must agree to the Terms of Service and the Privacy Policy."
+
+      describe "form decoder" $ do
+        it "reads the confirmation and the terms box" $ \cfg ->
+          case decodeRegister [("confirmPassword", "ValidPassword123!"), ("terms", "on")] of
+            Right form -> do
+              urTerms form `shouldBe` True
+              urNewsletter form `shouldBe` False
+              -- The action accepts the form only if the decoder read the
+              -- confirmation.
+              bracketAppM cfg $ do
+                result <- runExceptT $ action testSockAddr Nothing form {urEmail = mkEmailAddressUnsafe "register-decoded@test.example.com"}
+                liftIO $ case result of
+                  Right (RegisterSuccess _) -> pure ()
+                  Right other -> expectationFailure $ "Expected RegisterSuccess but got: " <> showRegisterResult other
+                  Left err -> expectationFailure $ "Expected Right but got Left: " <> show err
+            Left message -> expectationFailure $ "Expected the form to decode, got: " <> Text.unpack message
+        it "reads a terms value that is not the value of a checked box as no agreement" $ \_cfg ->
+          case decodeRegister [("confirmPassword", "ValidPassword123!"), ("terms", "false")] of
+            Right form -> urTerms form `shouldBe` False
+            Left message -> expectationFailure $ "Expected the form to decode, got: " <> Text.unpack message
+        it "decodes a form with no confirmation and no terms box, so that the handler can refuse it" $ \cfg ->
+          case decodeRegister [] of
+            Right form -> do
+              urTerms form `shouldBe` False
+              expectRefused
+                cfg
+                form {urEmail = mkEmailAddressUnsafe "register-bare@test.example.com"}
+                "Passwords do not match. You must agree to the Terms of Service and the Privacy Policy."
+            Left message -> expectationFailure $ "Expected the form to decode, got: " <> Text.unpack message
 
       describe "handler" $ do
         it "creates no user and no newsletter row when the CAPTCHA check does not pass" test_captchaRejectionCreatesNothing
@@ -61,10 +116,39 @@ validRegisterForm =
   Register
     { urEmail = mkEmailAddressUnsafe "new-user@test.example.com",
       urPassword = mkPassword "ValidPassword123!",
+      urConfirmPassword = mkPassword "ValidPassword123!",
       urDisplayName = mkDisplayNameUnsafe "New User",
       urFullName = mkFullNameUnsafe "New User Full Name",
-      urNewsletter = Nothing
+      urNewsletter = False,
+      urTerms = True
     }
+
+-- | Decode a register form that has the required fields and these other
+-- fields.
+decodeRegister :: [(Text.Text, Text.Text)] -> Either Text.Text Register
+decodeRegister extra =
+  fromForm . toForm $
+    [ ("email", "decode@test.example.com"),
+      ("password", "ValidPassword123!"),
+      ("displayName", "New User"),
+      ("fullName", "New User Full Name")
+    ]
+      <> extra
+
+-- | Expect that the action refuses the form with this message and creates no
+-- user for the address of the form.
+expectRefused :: TestDBConfig -> Register -> Text.Text -> IO ()
+expectRefused cfg form message =
+  bracketAppM cfg $ do
+    result <- runExceptT $ action testSockAddr Nothing form
+    mUser <- execQuery (User.getUserByEmail (urEmail form))
+    liftIO $ do
+      case result of
+        Right (RegisterFailure _ flash) ->
+          flash `shouldBe` FlashMessage Error "Registration Failed" message
+        Right other -> expectationFailure $ "Expected RegisterFailure but got: " <> showRegisterResult other
+        Left err -> expectationFailure $ "Expected Right RegisterFailure but got Left: " <> show err
+      fmap isJust mUser `shouldBe` Right False
 
 --------------------------------------------------------------------------------
 
@@ -127,7 +211,7 @@ test_captchaRejectionCreatesNothing cfg = do
       form =
         withCaptcha
           (Just (Token "XXXX.DUMMY.TOKEN.XXXX"))
-          validRegisterForm {urEmail = email, urNewsletter = Just True}
+          validRegisterForm {urEmail = email, urNewsletter = True}
   bracketAppM cfg $ do
     response <- handler testSockAddr Nothing Nothing form
     mUser <- execQuery (User.getUserByEmail email)

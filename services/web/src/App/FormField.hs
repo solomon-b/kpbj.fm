@@ -5,6 +5,7 @@
 -- shows it in a banner.
 module App.FormField
   ( emailField,
+    checkboxField,
   )
 where
 
@@ -25,3 +26,14 @@ emailField =
   first (const "Please enter a valid email address.")
     . mkEmailAddress
     . Text.strip
+
+-- | Read a checkbox field. The result is 'True' when the box is checked.
+--
+-- A browser sends the value @on@ for a checked box, and no field for a box
+-- that is not checked. Each other value, such as @false@ or an empty value,
+-- is not a checked box.
+checkboxField ::
+  -- | The value of the field, or 'Nothing' for a form with no such field
+  Maybe Text ->
+  Bool
+checkboxField = (== Just "on")
