@@ -34,7 +34,7 @@ import Component.Field qualified as Field
 import Component.Input qualified as Input
 import Component.Modal qualified as Modal
 import Control.Applicative ((<|>))
-import Control.Monad (forM_, when)
+import Control.Monad (forM_, unless, when)
 import Data.Aeson qualified as Aeson
 import Data.ByteString.Lazy qualified as BSL
 import Data.Maybe (fromMaybe)
@@ -187,8 +187,7 @@ renderFormElement config state allFields hasFileFields = do
       -- Visible form elements in a spaced container
       Lucid.div_ [Lucid.class_ "fb-form-content"] $ do
         -- Form elements (sections and fields in order)
-        forM_ (fsElements state) $ \element ->
-          renderElement (fcSectionLook config) element
+        renderElements (fcSectionLook config) (fsElements state)
 
         -- Footer items (from builder state, or fallback to config footer)
         -- Only show upload progress bar when there are file fields
@@ -205,6 +204,44 @@ renderElement :: SectionLook -> FormElement -> Lucid.Html ()
 renderElement look (SectionElement sec) = renderSection look sec
 renderElement _ (FieldElement field) = renderField field
 
+-- | Render the elements of a form, in order.
+--
+-- With 'CardSections', the fields outside a section also get a card. Each
+-- run of such fields shares one card with no title. Custom HTML gets no
+-- card, because it brings its own box.
+renderElements :: SectionLook -> [FormElement] -> Lucid.Html ()
+renderElements look elements = case look of
+  FlatSections -> forM_ elements (renderElement look)
+  CardSections -> forM_ (groupLooseFields elements) $ \case
+    LooseFields fields ->
+      Card.section Card.Detail [] $
+        Lucid.div_ [Lucid.class_ "fb-section-content"] $
+          forM_ fields renderField
+    OtherElement element -> renderElement look element
+
+-- | A part of a form with the card look.
+data ElementGroup
+  = -- | A run of fields outside a section, in order
+    LooseFields [Field]
+  | -- | A section, or custom HTML
+    OtherElement FormElement
+
+-- | Put each run of fields outside a section into one group.
+groupLooseFields :: [FormElement] -> [ElementGroup]
+groupLooseFields = foldr step []
+  where
+    step :: FormElement -> [ElementGroup] -> [ElementGroup]
+    step element groups = case (element, groups) of
+      (FieldElement field, _) | isCustomHtml field -> OtherElement element : groups
+      (FieldElement field, LooseFields fields : rest) -> LooseFields (field : fields) : rest
+      (FieldElement field, _) -> LooseFields [field] : groups
+      (SectionElement _, _) -> OtherElement element : groups
+
+    isCustomHtml :: Field -> Bool
+    isCustomHtml field = case fType field of
+      PlainHtmlField {} -> True
+      _ -> False
+
 --------------------------------------------------------------------------------
 -- Section Rendering
 
@@ -214,8 +251,11 @@ renderSection look sec = do
   let shouldRender = fromMaybe True (secCondition sec)
   when shouldRender $ do
     box $ do
-      Lucid.h2_ [Lucid.class_ "fb-section-title"] $
-        Lucid.toHtml (secTitle sec)
+      -- A section with an empty title gets no title element, so the box has
+      -- no empty line at its top.
+      unless (Text.null (secTitle sec)) $
+        Lucid.h2_ [Lucid.class_ "fb-section-title"] $
+          Lucid.toHtml (secTitle sec)
       Lucid.div_ [Lucid.class_ "fb-section-content"] $
         forM_ (secFields sec) $ \field ->
           renderField field

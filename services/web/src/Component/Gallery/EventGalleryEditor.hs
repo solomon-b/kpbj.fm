@@ -27,6 +27,7 @@ where
 
 import Component.Button ((&))
 import Component.Button qualified as Button
+import Component.Card qualified as Card
 import Component.Field qualified as Field
 import Data.Aeson (ToJSON (..), object, (.=))
 import Data.Aeson qualified as Aeson
@@ -68,7 +69,8 @@ renderEventGalleryEditor maxSizeMB existingImages = do
       existingJson = Text.decodeUtf8 $ BSL.toStrict $ Aeson.encode existingImages
 
   Lucid.section_
-    [ Lucid.class_ "fb-section",
+    [ -- A detail card, as the sections of the event edit form are.
+      class_ $ base (Card.classes Card.Detail),
       xData_
         [i|{
   images: #{existingJson}.map((img, idx) => ({...img, isNew: false, file: null, previewUrl: img.url, _key: 'existing-' + (img.id ?? idx)})),

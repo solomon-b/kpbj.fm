@@ -102,6 +102,7 @@ renderProductForm productModel existingImages hasVariants optionsVariantsJson =
           fcMethod = "post",
           fcHtmxTarget = Just "#main-content",
           fcFooterLook = DashboardFooter,
+          fcSectionLook = CardSections,
           fcHtmxSwap = Just "innerHTML"
         }
 
@@ -200,7 +201,8 @@ renderProductForm productModel existingImages hasVariants optionsVariantsJson =
 renderOptionsAndVariants :: Products.Model -> Text -> Lucid.Html ()
 renderOptionsAndVariants productModel optionsVariantsJson =
   Lucid.section_
-    [ Lucid.class_ "fb-section",
+    [ -- A detail card, as the sections of the form builder are on this page.
+      class_ $ base (Card.classes Card.Detail),
       xData_ (alpineState optionsVariantsJson productModel.pBasePriceCents productModel.pWeightOz)
     ]
     $ do
