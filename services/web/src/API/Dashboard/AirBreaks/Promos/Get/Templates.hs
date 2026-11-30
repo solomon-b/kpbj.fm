@@ -16,11 +16,13 @@ where
 
 import API.Links (dashboardPromosLinks, dashboardShowsLinks)
 import API.Types
-import Component.BreakItems (formatDuration, formatRange)
+import Component.BreakItems (formatDuration, formatRange, reviewStatusBadge)
 import Component.Button ((&))
 import Component.Button qualified as Button
 import Component.Card qualified as Card
+import Component.Field qualified as Field
 import Component.InlineAudioPlayer (renderInlineAudioPlayer)
+import Component.Input qualified as Input
 import Component.Table
   ( ColumnAlign (..),
     ColumnHeader (..),
@@ -157,8 +159,7 @@ renderPromoRow backend showsById promo =
       Lucid.toHtml (formatDuration promo.bimDurationSeconds)
 
     Lucid.td_ [class_ $ base [Tokens.p4, Tokens.textSm]] $ do
-      Lucid.span_ [Lucid.class_ Tokens.fontBold] $
-        Lucid.toHtml (display promo.bimReviewStatus)
+      reviewStatusBadge promo.bimReviewStatus (display promo.bimReviewStatus)
       case promo.bimReviewNote of
         Nothing -> mempty
         Just note ->
@@ -230,16 +231,16 @@ renderPromoRow backend showsById promo =
             class_ $ base ["mt-2", "flex", "flex-col", "text-left", Tokens.gap2]
           ]
           $ do
-            Lucid.label_ [Lucid.for_ [i|reject-note-#{promoIdText}|], Lucid.class_ Tokens.fontBold] "Note to the host"
-            Lucid.textarea_
-              [ Lucid.id_ [i|reject-note-#{promoIdText}|],
-                Lucid.name_ "note",
-                Lucid.rows_ "3",
-                Lucid.required_ "required",
-                Lucid.placeholder_ "Tell the host what to change.",
-                class_ $ base [Tokens.p2, "border", Tokens.borderDefault, Tokens.bgMain, Tokens.fgPrimary]
-              ]
-              ""
+            Lucid.div_ $ do
+              Field.label Field.Enabled [Lucid.for_ [i|reject-note-#{promoIdText}|]] "Note to the host"
+              Input.textarea
+                [ Lucid.id_ [i|reject-note-#{promoIdText}|],
+                  Lucid.name_ "note",
+                  Lucid.rows_ "3",
+                  Lucid.required_ "required",
+                  Lucid.placeholder_ "Tell the host what to change."
+                ]
+                ""
             Button.render (Button.defaults & Button.primary & Button.submit) "Send Rejection"
 
     renderDeleteButton :: Lucid.Html ()

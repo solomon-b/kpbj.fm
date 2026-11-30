@@ -18,6 +18,7 @@ import API.Types (DashboardUnderwritersRoutes (..))
 import Component.Button ((&))
 import Component.Button qualified as Button
 import Component.Card qualified as Card
+import Component.Input qualified as Input
 import Component.Table
   ( ColumnAlign (..),
     ColumnHeader (..),
@@ -31,6 +32,7 @@ import Design (base, class_)
 import Design.Tokens qualified as Tokens
 import Effects.Database.Tables.Underwriters qualified as Underwriters
 import Lucid qualified
+import Lucid.Base qualified as LucidBase
 import Lucid.HTMX
 import Servant.Links qualified as Links
 
@@ -77,7 +79,7 @@ renderAddForm =
       hxTarget_ ("#" <> tableBodyId),
       hxSwap_ "innerHTML",
       hxOnAfterRequest_ "if(event.detail.successful) this.reset()",
-      class_ $ base ["flex", Tokens.gap4, Tokens.p4]
+      class_ $ base ["flex", "items-center", Tokens.gap4, Tokens.p4]
     ]
     $ do
       nameInput ""
@@ -88,13 +90,13 @@ renderAddForm =
 -- | One row, which is also the rename form.
 renderRow :: Underwriters.Model -> Lucid.Html ()
 renderRow u =
-  Lucid.tr_ [class_ $ base ["border-b-2", Tokens.borderMuted]] $ do
+  Lucid.tr_ [class_ $ base ["border-b", Tokens.borderMuted]] $ do
     Lucid.td_ [class_ $ base [Tokens.p4]]
       $ Lucid.form_
         [ hxPost_ [i|/#{editPostUri}|],
           hxTarget_ ("#" <> tableBodyId),
           hxSwap_ "innerHTML",
-          class_ $ base ["flex", Tokens.gap4]
+          class_ $ base ["flex", "items-center", Tokens.gap4]
         ]
       $ do
         nameInput u.uwName
@@ -106,12 +108,15 @@ renderRow u =
 
 nameInput :: Text -> Lucid.Html ()
 nameInput current =
-  Lucid.input_
-    [ Lucid.type_ "text",
-      Lucid.name_ "name",
-      Lucid.value_ current,
-      Lucid.placeholder_ "Underwriter name",
-      Lucid.required_ "required",
-      Lucid.maxlength_ "200",
-      class_ $ base ["flex-1", Tokens.px3, "py-1", Tokens.textSm, Tokens.bgAlt, Tokens.fgPrimary, "border", Tokens.borderMuted]
-    ]
+  -- The input takes the width of its box, so the box takes the free width of
+  -- the row.
+  Lucid.div_ [class_ $ base ["flex-1"]] $
+    Input.input
+      [ Lucid.type_ "text",
+        Lucid.name_ "name",
+        Lucid.value_ current,
+        Lucid.placeholder_ "Underwriter name",
+        Lucid.required_ "required",
+        Lucid.maxlength_ "200",
+        LucidBase.makeAttributes "aria-label" "Underwriter name"
+      ]
