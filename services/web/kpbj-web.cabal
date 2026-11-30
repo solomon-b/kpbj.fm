@@ -854,6 +854,7 @@ test-suite kpbj-web-test
        API.Dashboard.AirBreaks.StationIds.New.Get.HandlerSpec
        API.Dashboard.MissingEpisodes.Get.HandlerSpec
        API.Dashboard.EmailSends.Get.TemplatesSpec
+       API.Dashboard.Episodes.Slug.Get.TemplatesSpec
        API.Dashboard.Users.Detail.Get.TemplatesSpec
        API.Dashboard.Shows.Get.HandlerSpec
        API.Dashboard.Shows.New.Post.HandlerSpec
