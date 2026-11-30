@@ -130,6 +130,6 @@ renderEpisodesSection userMeta selectedShow episodes currentPage hasMore = do
 -- | Empty state when no episodes exist
 renderEmptyState :: Lucid.Html ()
 renderEmptyState =
-  Lucid.div_ [class_ $ base [Tokens.fgMuted, "text-center", "p-8"]] $ do
-    Lucid.p_ "No episodes uploaded yet."
-    Lucid.p_ [class_ $ base [Tokens.textSm, "mt-2"]] "Use 'New Episode' to upload your first episode."
+  Card.card Card.EmptyState [] $ do
+    Lucid.p_ [class_ $ base [Tokens.textXl, Tokens.fgMuted]] "No episodes uploaded yet."
+    Lucid.p_ [class_ $ base [Tokens.fgMuted, "mt-2"]] "Use 'New Episode' to upload your first episode."
