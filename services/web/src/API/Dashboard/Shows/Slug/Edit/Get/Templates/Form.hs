@@ -63,6 +63,7 @@ template backend showModel userMeta isStaff schedulesJson eligibleHosts currentH
           fcMethod = "post",
           fcHtmxTarget = Just "#main-content",
           fcFooterLook = DashboardFooter,
+          fcSectionLook = CardSections,
           fcHtmxSwap = Just "innerHTML"
         }
 

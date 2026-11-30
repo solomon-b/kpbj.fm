@@ -365,6 +365,7 @@ renderBreakItemForm urls postUrl submitLabel mUploadUrl startsOn endsOn title mU
           fcMethod = "post",
           fcHtmxTarget = Just "#main-content",
           fcFooterLook = DashboardFooter,
+          fcSectionLook = CardSections,
           fcHtmxSwap = Just "innerHTML"
         }
 

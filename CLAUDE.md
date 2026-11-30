@@ -178,7 +178,7 @@ functionName ::
 2. Make sure that the component's `safelist` holds the new classes. It feeds `Component.Tailwind.safelist`, which both frames use. In Firefox, the Tailwind Play CDN writes no rule for a class that first appears in an HTMX swap.
 3. Add a render test in `lib/kpbj-ui/test`.
 
-**Form footers.** A public form uses the default `fcFooterLook = PublicFooter`. A dashboard form sets `fcFooterLook = DashboardFooter`.
+**Form looks.** A public form uses the defaults, `fcFooterLook = PublicFooter` and `fcSectionLook = FlatSections`. A dashboard form sets `fcFooterLook = DashboardFooter` and `fcSectionLook = CardSections`. With `CardSections`, each section is a `Card.Detail`, and each run of fields outside a section shares one card. Custom HTML from `plain` gets no card, so give it `Card.Detail` when it is a block of its own.
 
 **The public look.** Every change to the look of a public page needs the approval of the owner. The look of the dashboard can change.
 

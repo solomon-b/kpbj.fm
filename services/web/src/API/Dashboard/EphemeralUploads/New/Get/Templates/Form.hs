@@ -42,6 +42,7 @@ ephemeralUploadForm uploadUrl = do
           fcMethod = "post",
           fcHtmxTarget = Just "#main-content",
           fcFooterLook = DashboardFooter,
+          fcSectionLook = CardSections,
           fcHtmxSwap = Just "innerHTML"
         }
 

@@ -37,6 +37,7 @@ import Lucid.Form.Builder
     label,
     numberField,
     passwordField,
+    plain,
     radioField,
     renderForm,
     required,
@@ -259,6 +260,56 @@ inputSpec = describe "Lucid.Form.Builder.Render inputs" $ do
       let html = sectionForm defaultFormConfig {fcSectionLook = CardSections}
       html `shouldSatisfy` Text.isInfixOf "<h2 class=\"fb-section-title\">DETAILS</h2>"
       html `shouldSatisfy` Text.isInfixOf "<div class=\"fb-section-content\">"
+
+  it "renders no title element for a section with an empty title" $ do
+    let html =
+          LText.toStrict . Lucid.renderText $
+            renderForm defaultFormConfig {fcAction = "/save", fcSectionLook = CardSections} $
+              section "" (textField "title" (label "Title"))
+    html `shouldNotSatisfy` Text.isInfixOf "fb-section-title"
+    html `shouldSatisfy` Text.isInfixOf "name=\"title\""
+
+  describe "fields outside a section" $ do
+    let cardTag = "<section class=\"bg-[var(--theme-bg)] rounded p-6\">"
+        looseForm look builder =
+          LText.toStrict . Lucid.renderText $
+            renderForm defaultFormConfig {fcAction = "/save", fcSectionLook = look} builder
+        position needle html = Text.length . fst $ Text.breakOn needle html
+
+    it "have no box with the flat look" $ do
+      let html = looseForm FlatSections (textField "a" (label "A") >> textField "b" (label "B"))
+      html `shouldNotSatisfy` Text.isInfixOf "<section"
+
+    it "share one card with the card look" $ do
+      let html = looseForm CardSections (textField "a" (label "A") >> textField "b" (label "B"))
+      Text.count cardTag html `shouldBe` 1
+      html `shouldSatisfy` Text.isInfixOf (cardTag <> "<div class=\"fb-section-content\">")
+      html `shouldNotSatisfy` Text.isInfixOf "fb-section-title"
+
+    it "get a new card after a section" $ do
+      let html =
+            looseForm CardSections $ do
+              textField "a" (label "A")
+              section "DETAILS" (textField "b" (label "B"))
+              textField "c" (label "C")
+      Text.count cardTag html `shouldBe` 3
+      position "name=\"a\"" html `shouldSatisfy` (< position "DETAILS" html)
+      position "DETAILS" html `shouldSatisfy` (< position "name=\"c\"" html)
+
+    it "leave custom HTML with no card, because it brings its own box" $ do
+      let html = looseForm CardSections (plain (Lucid.div_ [Lucid.id_ "custom"] "x"))
+      html `shouldNotSatisfy` Text.isInfixOf cardTag
+      html `shouldSatisfy` Text.isInfixOf "id=\"custom\""
+
+    it "keep custom HTML between two cards in its place" $ do
+      let html =
+            looseForm CardSections $ do
+              textField "a" (label "A")
+              plain (Lucid.div_ [Lucid.id_ "custom"] "x")
+              textField "b" (label "B")
+      Text.count cardTag html `shouldBe` 2
+      position "name=\"a\"" html `shouldSatisfy` (< position "id=\"custom\"" html)
+      position "id=\"custom\"" html `shouldSatisfy` (< position "name=\"b\"" html)
 
   describe "a tiles field" $ do
     let html =

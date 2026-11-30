@@ -55,7 +55,8 @@ template invitationId recipientEmail editorData =
         { fcAction = postUrl,
           fcMethod = "post",
           fcHtmxTarget = Just "#main-content",
-          fcFooterLook = DashboardFooter
+          fcFooterLook = DashboardFooter,
+          fcSectionLook = CardSections
         }
 
     form :: FormBuilder
