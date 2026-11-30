@@ -95,3 +95,13 @@ MUST make the environment unmistakable:
 - Liquidsoap failing to fetch audio or losing connection to Icecast
 - Icecast mount point going down or source disconnecting unexpectedly
 - Backup failures in kpbj-backup-full
+
+## The NO_ISSUES Reply (MANDATORY)
+
+When nothing requires attention, your full reply must be the single token
+`NO_ISSUES`. Write no other text before it or after it. Do not add a summary
+of the logs, an explanation, or a list of the routine events that you saw.
+
+The delivery layer sends an email for every reply that is not exactly
+`NO_ISSUES`. A reply such as `NO_ISSUES` followed by a paragraph of
+explanation sends a false alert to the operator.
