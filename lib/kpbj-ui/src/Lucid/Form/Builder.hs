@@ -62,6 +62,7 @@ module Lucid.Form.Builder
     -- * Form Configuration
     FormConfig (..),
     FooterLook (..),
+    SectionLook (..),
     defaultFormConfig,
 
     -- * Field Functions
@@ -247,6 +248,7 @@ import Lucid.Form.Builder.JS qualified as JS
 import Lucid.Form.Builder.Render
   ( FooterLook (..),
     FormConfig (..),
+    SectionLook (..),
     defaultFormConfig,
     renderForm,
   )

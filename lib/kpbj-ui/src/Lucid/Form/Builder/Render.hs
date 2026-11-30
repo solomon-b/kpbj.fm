@@ -14,6 +14,7 @@ module Lucid.Form.Builder.Render
   ( -- * Form Configuration
     FormConfig (..),
     FooterLook (..),
+    SectionLook (..),
     defaultFormConfig,
 
     -- * Rendering
@@ -27,6 +28,7 @@ where
 
 import Component.Button ((&))
 import Component.Button qualified as Button
+import Component.Card qualified as Card
 import Component.Choice qualified as Choice
 import Component.Field qualified as Field
 import Component.Input qualified as Input
@@ -68,8 +70,20 @@ data FormConfig = FormConfig
     -- | HTMX swap mode
     fcHtmxSwap :: Maybe Text,
     -- | The look of the submit and cancel buttons (default: 'PublicFooter')
-    fcFooterLook :: FooterLook
+    fcFooterLook :: FooterLook,
+    -- | The look of the sections (default: 'FlatSections')
+    fcSectionLook :: SectionLook
   }
+
+-- | The look of the sections of a form.
+data SectionLook
+  = -- | A section has the alternate background.
+    FlatSections
+  | -- | A section is a detail card of "Component.Card". Use it on a page with
+    -- the alternate background, such as a dashboard page, where a flat
+    -- section does not show.
+    CardSections
+  deriving stock (Eq, Show)
 
 -- | The look of the submit and cancel buttons in the form footer.
 data FooterLook
@@ -90,7 +104,8 @@ defaultFormConfig =
       fcFooter = Nothing,
       fcHtmxTarget = Nothing,
       fcHtmxSwap = Nothing,
-      fcFooterLook = PublicFooter
+      fcFooterLook = PublicFooter,
+      fcSectionLook = FlatSections
     }
 
 --------------------------------------------------------------------------------
@@ -173,7 +188,7 @@ renderFormElement config state allFields hasFileFields = do
       Lucid.div_ [Lucid.class_ "fb-form-content"] $ do
         -- Form elements (sections and fields in order)
         forM_ (fsElements state) $ \element ->
-          renderElement element
+          renderElement (fcSectionLook config) element
 
         -- Footer items (from builder state, or fallback to config footer)
         -- Only show upload progress bar when there are file fields
@@ -186,24 +201,29 @@ renderFormElement config state allFields hasFileFields = do
 -- Element Rendering
 
 -- | Render a form element (section or field).
-renderElement :: FormElement -> Lucid.Html ()
-renderElement (SectionElement sec) = renderSection sec
-renderElement (FieldElement field) = renderField field
+renderElement :: SectionLook -> FormElement -> Lucid.Html ()
+renderElement look (SectionElement sec) = renderSection look sec
+renderElement _ (FieldElement field) = renderField field
 
 --------------------------------------------------------------------------------
 -- Section Rendering
 
 -- | Render a form section.
-renderSection :: Section -> Lucid.Html ()
-renderSection sec = do
+renderSection :: SectionLook -> Section -> Lucid.Html ()
+renderSection look sec = do
   let shouldRender = fromMaybe True (secCondition sec)
   when shouldRender $ do
-    Lucid.section_ [Lucid.class_ "fb-section"] $ do
+    box $ do
       Lucid.h2_ [Lucid.class_ "fb-section-title"] $
         Lucid.toHtml (secTitle sec)
       Lucid.div_ [Lucid.class_ "fb-section-content"] $
         forM_ (secFields sec) $ \field ->
           renderField field
+  where
+    box :: Lucid.Html () -> Lucid.Html ()
+    box = case look of
+      FlatSections -> Lucid.section_ [Lucid.class_ "fb-section"]
+      CardSections -> Card.section Card.Detail []
 
 --------------------------------------------------------------------------------
 -- Field Parts

@@ -7,16 +7,13 @@ where
 
 --------------------------------------------------------------------------------
 
-import API.Links (dashboardShowsLinks)
+import API.Links (dashboardEpisodesLinks, dashboardShowsLinks, rootLink)
 import API.Types
 import Component.Form.Hints (markdownHint)
+import Component.Form.ScheduleSlot (SlotChoice (..), scheduleSlotField)
 import Component.TrackListingEditor qualified as TrackListingEditor
 import Data.String.Interpolate (i)
 import Data.Text (Text)
-import Data.Text qualified as Text
-import Data.Text.Display (display)
-import Design (base, class_)
-import Design.Tokens qualified as Tokens
 import Domain.Types.Slug (Slug)
 import Effects.Database.Tables.ShowSchedule qualified as ShowSchedule
 import Effects.Database.Tables.Shows qualified as Shows
@@ -29,9 +26,6 @@ import Servant.Links qualified as Links
 
 episodesNewPostUrl :: Slug -> Links.URI
 episodesNewPostUrl showSlug = Links.linkURI $ dashboardShowsLinks.episodeNewPost showSlug
-
-dashboardShowDetailUrl :: Shows.Id -> Slug -> Links.URI
-dashboardShowDetailUrl showId showSlug = Links.linkURI $ dashboardShowsLinks.detail showId showSlug Nothing
 
 --------------------------------------------------------------------------------
 
@@ -47,7 +41,8 @@ episodeUploadForm uploadUrl showModel upcomingDates _userMeta = do
   renderForm config form
   where
     postUrl = [i|/#{episodesNewPostUrl (Shows.slug showModel)}|]
-    cancelUrl = [i|/#{dashboardShowDetailUrl (Shows.id showModel) (Shows.slug showModel)}|]
+    -- Cancel goes back to the episodes list of the show, as on the edit page.
+    cancelUrl = rootLink $ dashboardEpisodesLinks.list (Shows.slug showModel) Nothing
 
     config :: FormConfig
     config =
@@ -56,6 +51,7 @@ episodeUploadForm uploadUrl showModel upcomingDates _userMeta = do
           fcMethod = "post",
           fcHtmxTarget = Just "#main-content",
           fcFooterLook = DashboardFooter,
+          fcSectionLook = CardSections,
           fcHtmxSwap = Just "innerHTML"
         }
 
@@ -66,19 +62,9 @@ episodeUploadForm uploadUrl showModel upcomingDates _userMeta = do
 
       -- Episode Details Section
       section "EPISODE DETAILS" $ do
-        -- Scheduled date field (conditional on upcomingDates)
-        if not (null upcomingDates)
-          then selectField "scheduled_date" $ do
-            label "Scheduled Date"
-            hint "Choose when this episode will air"
-            addOption "" "-- Select Date --"
-            mapM_ (\usd -> addOption (encodeScheduleValue usd) (display usd)) upcomingDates
-          else plain $
-            Lucid.div_ $ do
-              Lucid.label_ [class_ $ base ["block", Tokens.fontBold, Tokens.mb2]] "Scheduled Date"
-              Lucid.div_
-                [class_ $ base [Tokens.fullWidth, Tokens.p3, Tokens.border2, Tokens.warningBg, "font-mono", Tokens.textSm]]
-                "No upcoming scheduled dates"
+        -- Scheduled date field. A new episode has no slot, so no tile is
+        -- selected at the start.
+        scheduleSlotField SelectSlot upcomingDates
 
         textareaField "description" 6 $ do
           label "Episode Description"
@@ -105,8 +91,8 @@ episodeUploadForm uploadUrl showModel upcomingDates _userMeta = do
           maxSize 5
           aspectRatio (1, 1)
 
-      -- Tracklist Section
-      section "TRACKLIST" $
+      -- Track listing section
+      section "TRACK LISTING" $
         plain $
           TrackListingEditor.render
             TrackListingEditor.Config
@@ -117,10 +103,3 @@ episodeUploadForm uploadUrl showModel upcomingDates _userMeta = do
 
       cancelButton cancelUrl "CANCEL"
       submitButton "SUBMIT"
-
-    -- \| Encode the schedule slot as "template_id|air_date" for the form.
-    -- The form does not send the air time. The handler reads the air time from
-    -- the template, so the form cannot ask for a time the slot does not hold.
-    encodeScheduleValue :: ShowSchedule.UpcomingShowDate -> Text.Text
-    encodeScheduleValue usd =
-      display (ShowSchedule.usdTemplateId usd) <> "|" <> Text.pack (show $ ShowSchedule.usdShowDate usd)
