@@ -12,6 +12,7 @@ where
 
 import API.Links (userLinks)
 import API.Types
+import Component.Captcha qualified as Captcha
 import Component.Card qualified as Card
 import Component.PageHeader (pageHeader)
 import Data.String.Interpolate (i)
@@ -22,6 +23,7 @@ import Lucid qualified
 import Lucid.Form.Builder
 import Lucid.HTMX
 import Servant.Links qualified as Link
+import Turnstile.Types (SiteKey)
 
 --------------------------------------------------------------------------------
 
@@ -34,10 +36,12 @@ userLoginGetUrl = Link.linkURI (userLinks.loginGet Nothing Nothing)
 --------------------------------------------------------------------------------
 
 -- | Main forgot password form template.
-template :: Lucid.Html ()
-template =
+template :: Maybe SiteKey -> Lucid.Html ()
+template mSiteKey =
   let postUrl = [i|/#{userForgotPasswordPostUrl}|]
-   in Lucid.div_ [class_ $ base [Tokens.fullWidth, "max-w-md", "mx-auto"]] $ do
+   in -- The width of the register page. A narrower card has no room for the
+      -- Turnstile widget and the submit button in one footer row.
+      Lucid.div_ [class_ $ base [Tokens.fullWidth, "max-w-2xl", "mx-auto"]] $ do
         Card.card Card.Auth [] $ do
           pageHeader "FORGOT PASSWORD"
 
@@ -47,7 +51,7 @@ template =
             "Enter your email address and we'll send you a link to reset your password."
 
           -- Forgot password form using form builder
-          renderForm (forgotPasswordFormConfig postUrl) forgotPasswordForm
+          renderForm (forgotPasswordFormConfig postUrl) (forgotPasswordForm mSiteKey)
 
           -- Back to login
           loginSection
@@ -60,7 +64,8 @@ template =
 -- This prevents email enumeration attacks.
 successTemplate :: Lucid.Html ()
 successTemplate =
-  Lucid.div_ [class_ $ base [Tokens.fullWidth, "max-w-md", "mx-auto"]] $ do
+  -- The width of the form, so that the card keeps its width after a submit.
+  Lucid.div_ [class_ $ base [Tokens.fullWidth, "max-w-2xl", "mx-auto"]] $ do
     Card.card Card.Auth [] $ do
       -- Success icon
       Lucid.div_ [class_ $ base ["text-center"]] $ do
@@ -115,13 +120,17 @@ forgotPasswordFormConfig postUrl =
 --------------------------------------------------------------------------------
 -- Form Definition
 
-forgotPasswordForm :: FormBuilder
-forgotPasswordForm = do
+forgotPasswordForm :: Maybe SiteKey -> FormBuilder
+forgotPasswordForm mSiteKey = do
   textField "email" $ do
     label "Email Address"
     placeholder "your@email.com"
     hint "Enter the email address associated with your account"
     required
+
+  -- CAPTCHA, at the left of the submit button. With no site key there is no
+  -- widget, and the server rejects the form.
+  footerContent (foldMap Captcha.footerWidget mSiteKey)
 
   submitButton "SEND RESET LINK"
 

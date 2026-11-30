@@ -2,19 +2,24 @@ module API.Newsletter.Subscribe.Post.HandlerSpec where
 
 --------------------------------------------------------------------------------
 
-import API.Newsletter.Subscribe.Post.Handler (SubscribeResult (..), action)
+import API.Newsletter.Subscribe.Post.Handler (SubscribeResult (..), action, handler)
 import API.Newsletter.Subscribe.Post.Route (SubscribeForm (..))
 import Control.Monad.IO.Class (liftIO)
 import Control.Monad.Trans.Except (runExceptT)
 import Data.Text (Text)
+import Data.Text qualified as Text
+import Data.Text.Lazy qualified as LText
 import Effects.Database.Class (MonadDB (..))
 import Effects.Database.Tables.NewsletterSubscribers qualified as NewsletterSubscribers
+import Effects.Turnstile (WithCaptcha (..))
 import Hasql.Transaction qualified as TRX
 import Hasql.Transaction.Sessions qualified as TRX
+import Lucid qualified
 import Test.Database.Monad (TestDBConfig, withTestDB)
 import Test.Gen.EmailAddress (mkEmailAddressUnsafe)
 import Test.Handler.Monad (bracketAppM)
-import Test.Hspec (Spec, describe, expectationFailure, it, shouldBe)
+import Test.Hspec (Spec, describe, expectationFailure, it, shouldBe, shouldNotSatisfy, shouldSatisfy)
+import Turnstile.Types (Token (..))
 import Web.FormUrlEncoded (fromForm, toForm)
 
 --------------------------------------------------------------------------------
@@ -24,11 +29,13 @@ spec =
   withTestDB $
     describe "API.Newsletter.Subscribe.Post.Handler" $ do
       describe "form decoder" $ do
-        it "refuses a malformed email with a message for the user" $ \_cfg ->
-          test_invalidEmail
+        it "refuses a malformed email with a message for the user" $
+          const test_invalidEmail
       describe "action" $ do
         it "returns SubscribeSuccess and inserts a new subscriber" test_validEmailInserts
         it "returns SubscribeSuccess on duplicate without inserting twice" test_duplicateEmailNoOp
+      describe "handler" $ do
+        it "adds no subscriber when the CAPTCHA check does not pass" test_captchaRejectionAddsNothing
 
 --------------------------------------------------------------------------------
 
@@ -73,3 +80,30 @@ test_duplicateEmailNoOp cfg = bracketAppM cfg $ do
         Right c -> c `shouldBe` 1
         Left e -> expectationFailure $ "DB error: " <> show e
     other -> liftIO . expectationFailure $ "Expected Right SubscribeSuccess, got " <> show other
+
+-- | A request that does not pass the CAPTCHA check has no effect.
+--
+-- The test context has no Turnstile keys, so the check rejects the request
+-- with no network call. The response has the form again, with the address,
+-- and an error banner.
+test_captchaRejectionAddsNothing :: TestDBConfig -> IO ()
+test_captchaRejectionAddsNothing cfg = bracketAppM cfg $ do
+  let email = mkEmailAddressUnsafe "captcha-subscriber@test.example.com"
+      form =
+        WithCaptcha
+          { wcToken = Just (Token "XXXX.DUMMY.TOKEN.XXXX"),
+            wcForm = SubscribeForm {sfEmail = email}
+          }
+  response <- handler Nothing form
+  countResult <-
+    runDB $
+      TRX.transaction TRX.ReadCommitted TRX.Read $
+        TRX.statement () (NewsletterSubscribers.countByEmail email)
+  liftIO $ do
+    let html = LText.toStrict (Lucid.renderText response)
+    html `shouldSatisfy` Text.isInfixOf "Subscription Failed"
+    html `shouldSatisfy` Text.isInfixOf "value=\"captcha-subscriber@test.example.com\""
+    html `shouldNotSatisfy` Text.isInfixOf "Thanks for subscribing!"
+    case countResult of
+      Right c -> c `shouldBe` 0
+      Left e -> expectationFailure $ "DB error: " <> show e

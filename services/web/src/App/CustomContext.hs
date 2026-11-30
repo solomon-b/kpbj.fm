@@ -91,7 +91,7 @@ data StreamConfig = StreamConfig
   }
   deriving stock (Show, Eq)
 
--- | The keys of the Cloudflare Turnstile widget on the registration form.
+-- | The keys of the Cloudflare Turnstile widget on the public forms.
 --
 -- The page shows the widget with the site key. The server checks the token
 -- of the widget with the secret key.
@@ -380,8 +380,9 @@ buildCustomContext appCtx CustomConfigs {..} action = do
         "MAILCHIMP WEBHOOK DISABLED — POST /api/webhooks/mailchimp will 204 without processing (no MAILCHIMP_WEBHOOK_SECRET)"
         (Aeson.object ["enabled" .= False])
 
-  -- Loud banner for the Turnstile keys. With no keys, POST /user/register
-  -- rejects every request, so nobody can create an account.
+  -- Loud banner for the Turnstile keys. With no keys, the public forms reject
+  -- every request, so nobody can create an account, reset a password, or
+  -- subscribe to the newsletter.
   case ccTurnstile of
     Just _ ->
       Log.logMessageIO
@@ -395,7 +396,7 @@ buildCustomContext appCtx CustomConfigs {..} action = do
         (appLoggerEnv appCtx)
         webhookTime
         Log.LogAttention
-        "TURNSTILE NOT CONFIGURED — POST /user/register rejects every request (no TURNSTILE_SITE_KEY or TURNSTILE_SECRET_KEY)"
+        "TURNSTILE NOT CONFIGURED — the public forms reject every request (no TURNSTILE_SITE_KEY or TURNSTILE_SECRET_KEY)"
         (Aeson.object ["enabled" .= False])
 
   -- Build storage context (which may log and/or fail)

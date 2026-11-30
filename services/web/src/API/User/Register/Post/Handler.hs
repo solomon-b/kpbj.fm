@@ -4,7 +4,7 @@ module API.User.Register.Post.Handler where
 
 import API.Links (userLinks)
 import API.Types (UserRoutes (..))
-import API.User.Register.Post.Route (Register (..), RegisterForm (..), RegisterParsed (..))
+import API.User.Register.Post.Route (Register (..), RegisterParsed (..))
 import App.Handler.Error (HandlerError, logHandlerError, throwHandlerFailure)
 import App.Monad (AppM)
 import Component.Banner (BannerType (Error))
@@ -32,6 +32,7 @@ import Effects.Database.Tables.User qualified as User
 import Effects.Database.Tables.UserMetadata qualified as UserMetadata
 import Effects.EmailVerification qualified as EmailVerification
 import Effects.Mailchimp.Sync (SyncOp (..), syncAsync)
+import Effects.Turnstile (WithCaptcha (..))
 import Effects.Turnstile qualified as Turnstile
 import Hasql.Interpolate (OneRow (..))
 import Log qualified
@@ -72,7 +73,7 @@ handler ::
   Maybe Text ->
   -- | The IP address of the visitor, from the @CF-Connecting-IP@ header
   Maybe Text ->
-  RegisterForm ->
+  WithCaptcha Register ->
   AppM
     ( Servant.Headers
         '[ Servant.Header "Set-Cookie" Text,
@@ -80,12 +81,13 @@ handler ::
          ]
         Servant.NoContent
     )
-handler sockAddr mUserAgent mClientIp RegisterForm {rfRegister = req, rfCaptchaToken = mToken} = do
+handler sockAddr mUserAgent mClientIp WithCaptcha {wcToken = mToken, wcForm = req} = do
   result <- runExceptT $ do
     verdict <- lift $ Turnstile.verify mToken (RemoteIp <$> mClientIp)
     case verdict of
       Turnstile.Passed -> action sockAddr mUserAgent req
-      Turnstile.Rejected reason -> pure $ RegisterFailure (registerPageUrl req) (captchaFailed reason)
+      Turnstile.Rejected reason ->
+        pure $ RegisterFailure (registerPageUrl req) (registrationFailed (Turnstile.visitorMessage reason))
   case result of
     Left err -> do
       logHandlerError "Register" err
@@ -96,20 +98,6 @@ handler sockAddr mUserAgent mClientIp RegisterForm {rfRegister = req, rfCaptchaT
       pure $ Servant.noHeader $ Servant.addHeader redirectUrl Servant.NoContent
     Right (RegisterFailure redirectUrl flash) ->
       pure $ Servant.addHeader (flashCookie (Just flash)) $ Servant.addHeader redirectUrl Servant.NoContent
-
--- | The banner that the register page shows after a failed CAPTCHA check.
-captchaFailed :: Turnstile.Reason -> FlashMessage
-captchaFailed = \case
-  Turnstile.MissingToken -> registrationFailed notConfirmed
-  Turnstile.Refused _ -> registrationFailed notConfirmed
-  Turnstile.NotConfigured -> registrationFailed notAvailable
-  Turnstile.Unreachable -> registrationFailed notAvailable
-  where
-    notConfirmed :: Text
-    notConfirmed = "We could not confirm that you are a person. Try again."
-
-    notAvailable :: Text
-    notAvailable = "Registration is not available at this time. Try again later."
 
 --------------------------------------------------------------------------------
 

@@ -10,13 +10,16 @@ module API.User.ForgotPassword.Post.Handler (handler, action) where
 
 --------------------------------------------------------------------------------
 
+import API.Links (userLinks)
+import API.Types (UserRoutes (..))
 import API.User.ForgotPassword.Get.Templates.Page qualified as Templates
 import API.User.ForgotPassword.Post.Route (ForgotPasswordForm (..))
 import App.BaseUrl (baseUrl)
 import App.Common (renderUnauthTemplate)
 import App.Handler.Error (HandlerError)
 import App.Monad (AppM)
-import Component.Flash (FlashMessage)
+import Component.Banner (BannerType (Error))
+import Component.Flash (FlashMessage (..), throwHxRedirect)
 import Control.Monad.Trans (lift)
 import Control.Monad.Trans.Except (ExceptT, runExceptT)
 import Data.String.Interpolate (i)
@@ -31,9 +34,13 @@ import Effects.Database.Tables.PasswordResetTokens qualified as ResetTokens
 import Effects.Database.Tables.User qualified as User
 import Effects.Email.Send qualified as Email
 import Effects.PasswordReset qualified as PasswordReset
+import Effects.Turnstile (WithCaptcha (..))
+import Effects.Turnstile qualified as Turnstile
 import Log qualified
 import Lucid qualified
 import Network.Socket (SockAddr)
+import Servant.Links qualified as Links
+import Turnstile.Types (RemoteIp (..))
 
 --------------------------------------------------------------------------------
 
@@ -72,14 +79,32 @@ action sockAddr mUserAgent ForgotPasswordForm {..} = do
 handler ::
   SockAddr ->
   Maybe Text ->
+  -- | The IP address of the visitor, from the @CF-Connecting-IP@ header
+  Maybe Text ->
   Maybe FlashMessage ->
   Maybe HxRequest ->
-  ForgotPasswordForm ->
+  WithCaptcha ForgotPasswordForm ->
   AppM (Lucid.Html ())
-handler sockAddr mUserAgent mFlash (foldHxReq -> hxRequest) form = do
-  -- Always show success regardless of outcome (prevents email enumeration)
-  _ <- runExceptT $ action sockAddr mUserAgent form
-  renderSuccess hxRequest mFlash
+handler sockAddr mUserAgent mClientIp mFlash (foldHxReq -> hxRequest) WithCaptcha {wcToken = mToken, wcForm = form} = do
+  -- The CAPTCHA check runs before the address lookup, so its result does not
+  -- show if an address has an account.
+  verdict <- Turnstile.verify mToken (RemoteIp <$> mClientIp)
+  case verdict of
+    Turnstile.Rejected reason ->
+      -- A full page load makes a new widget.
+      throwHxRedirect [i|/#{forgotPasswordGetUrl}|] (Just (requestFailed (Turnstile.visitorMessage reason)))
+    Turnstile.Passed -> do
+      -- Always show success regardless of outcome (prevents email enumeration)
+      _ <- runExceptT $ action sockAddr mUserAgent form
+      renderSuccess hxRequest mFlash
+
+forgotPasswordGetUrl :: Links.URI
+forgotPasswordGetUrl = Links.linkURI userLinks.forgotPasswordGet
+
+-- | The banner that the forgot password page shows after a failed CAPTCHA
+-- check.
+requestFailed :: Text -> FlashMessage
+requestFailed = FlashMessage Error "Request Failed"
 
 --------------------------------------------------------------------------------
 

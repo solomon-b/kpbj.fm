@@ -11,6 +11,7 @@ where
 import API.Links (eventsLinks, rootLink, staticAssetLink)
 import API.Newsletter.Subscribe.Post.Templates qualified as Newsletter
 import API.Types (EventsRoutes (..))
+import Component.Captcha qualified as Captcha
 import Data.String.Interpolate (i)
 import Design (base, class_)
 import Design.Tokens qualified as Tokens
@@ -19,12 +20,13 @@ import Effects.Database.Tables.Events qualified as Events
 import Lucid qualified
 import Lucid.HTMX
 import Servant.Links qualified as Links
+import Turnstile.Types (SiteKey)
 
 --------------------------------------------------------------------------------
 
 -- | Homepage template with newsletter signup
-template :: StorageBackend -> Maybe Events.Model -> Lucid.Html ()
-template backend mFeaturedEvent = do
+template :: StorageBackend -> Maybe SiteKey -> Maybe Events.Model -> Lucid.Html ()
+template backend mSiteKey mFeaturedEvent = do
   Lucid.div_ [class_ $ base ["max-w-lg", "mx-auto"]] $
     case mFeaturedEvent of
       Just event
@@ -38,4 +40,6 @@ template backend mFeaturedEvent = do
 
   Lucid.section_ [class_ $ base ["mt-auto", Tokens.mb4, "text-center", "flex", "flex-col", "items-center"]] $ do
     Lucid.h3_ [class_ $ base [Tokens.text2xl, Tokens.fontBold, Tokens.mb4]] "Stay in the Loop"
-    Newsletter.signupForm
+    -- Most visitors of the homepage do not subscribe, so the Turnstile widget
+    -- loads only when the focus goes into the form.
+    Newsletter.signupForm Captcha.OnFormFocus mSiteKey Nothing

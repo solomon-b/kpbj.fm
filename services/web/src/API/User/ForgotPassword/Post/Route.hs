@@ -7,6 +7,7 @@ import App.FormField (emailField)
 import Data.Text (Text)
 import Domain.Types.EmailAddress (EmailAddress)
 import Domain.Types.HxRequest (HxRequest)
+import Effects.Turnstile (WithCaptcha)
 import GHC.Generics (Generic)
 import Lucid qualified
 import Servant ((:>))
@@ -36,7 +37,8 @@ type Route =
     :> "forgot-password"
     :> Servant.RemoteHost
     :> Servant.Header "User-Agent" Text
+    :> Servant.Header "CF-Connecting-IP" Text
     :> ReadFlash
     :> Servant.Header "HX-Request" HxRequest
-    :> Servant.ReqBody '[Servant.FormUrlEncoded] ForgotPasswordForm
+    :> Servant.ReqBody '[Servant.FormUrlEncoded] (WithCaptcha ForgotPasswordForm)
     :> Servant.Post '[HTML] (Lucid.Html ())

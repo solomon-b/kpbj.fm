@@ -1,6 +1,6 @@
 {-# LANGUAGE QuasiQuotes #-}
 
-module API.User.VerifyEmailSent.Get.Templates.Page (template) where
+module API.User.VerifyEmailSent.Get.Templates.Page (template, resendForm) where
 
 --------------------------------------------------------------------------------
 
@@ -8,6 +8,7 @@ import API.Links (userLinks)
 import API.Types (UserRoutes (loginGet, verifyEmailResendPost))
 import Component.Button ((&))
 import Component.Button qualified as Button
+import Component.Captcha qualified as Captcha
 import Component.Card qualified as Card
 import Data.String.Interpolate (i)
 import Data.Text (Text)
@@ -18,6 +19,7 @@ import Domain.Types.EmailAddress (EmailAddress)
 import Lucid qualified
 import Lucid.HTMX
 import Servant.Links qualified as Links
+import Turnstile.Types (SiteKey)
 
 --------------------------------------------------------------------------------
 
@@ -40,8 +42,8 @@ resendUrl = [i|/#{verifyEmailResendPostUri}|]
 --------------------------------------------------------------------------------
 
 -- | Template for the "check your email" page.
-template :: Maybe EmailAddress -> Lucid.Html ()
-template mEmail = do
+template :: Maybe SiteKey -> Maybe EmailAddress -> Lucid.Html ()
+template mSiteKey mEmail = do
   Card.card Card.Auth ["max-w-md", "w-full", "space-y-8"] $ do
     -- Email icon
     Lucid.div_ [class_ $ base ["text-center"]] $ do
@@ -79,23 +81,9 @@ template mEmail = do
     -- Resend button (only show if we have the email)
     case mEmail of
       Nothing -> pure ()
-      Just email -> do
-        Lucid.div_ [Lucid.id_ "resend-container", class_ $ base [Tokens.mt6]] $ do
-          Lucid.form_
-            [ class_ $ base ["space-y-4"],
-              hxPost_ resendUrl,
-              hxTarget_ "#resend-container",
-              hxSwap_ "innerHTML"
-            ]
-            $ do
-              Lucid.input_
-                [ Lucid.type_ "hidden",
-                  Lucid.name_ "email",
-                  Lucid.value_ (display email)
-                ]
-              Button.render
-                (Button.defaults & Button.muted & Button.large & Button.square & Button.fullWidth & Button.submit)
-                "Resend Verification Email"
+      Just email ->
+        Lucid.div_ [Lucid.id_ "resend-container", class_ $ base [Tokens.mt6]] $
+          resendForm mSiteKey email
 
     -- Login link
     Lucid.p_ [class_ $ base [Tokens.mt6, "text-center", Tokens.textSm, Tokens.fgMuted]] $ do
@@ -105,3 +93,28 @@ template mEmail = do
           class_ $ base [Tokens.fontSemibold, Tokens.fgPrimary, "hover:underline"]
         ]
         "Log in"
+
+-- | The form with the button that sends the verification email again. Its
+-- response replaces the content of @#resend-container@.
+--
+-- With no site key there is no widget, and the server rejects the form.
+resendForm :: Maybe SiteKey -> EmailAddress -> Lucid.Html ()
+resendForm mSiteKey email =
+  Lucid.form_
+    [ class_ $ base ["space-y-4"],
+      hxPost_ resendUrl,
+      hxTarget_ "#resend-container",
+      hxSwap_ "innerHTML"
+    ]
+    $ do
+      -- The widget is the first child, so a hidden widget adds no space
+      -- between the children of the form.
+      foldMap (Captcha.quietWidget Captcha.OnArrival) mSiteKey
+      Lucid.input_
+        [ Lucid.type_ "hidden",
+          Lucid.name_ "email",
+          Lucid.value_ (display email)
+        ]
+      Button.render
+        (Button.defaults & Button.muted & Button.large & Button.square & Button.fullWidth & Button.submit)
+        "Resend Verification Email"
