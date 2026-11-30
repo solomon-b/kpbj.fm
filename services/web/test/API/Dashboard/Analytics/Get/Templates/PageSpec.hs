@@ -4,7 +4,10 @@ module API.Dashboard.Analytics.Get.Templates.PageSpec (spec) where
 
 import API.Dashboard.Analytics.Get.Templates.Page (template)
 import API.Dashboard.Analytics.Get.Types
+import App.Dashboard.Page (Page (..), TopBar (..))
+import Component.Card qualified as Card
 import Data.Text.Lazy qualified as Lazy
+import Design.Tokens qualified as Tokens
 import Lucid qualified
 import Test.Hspec
 
@@ -12,7 +15,26 @@ import Test.Hspec
 
 spec :: Spec
 spec = describe "API.Dashboard.Analytics.Get.Templates.Page" $ do
-  let html = Lucid.renderText (template Range30d (Just 5) fixture)
+  let page = template Range30d (Just 5) fixture
+      bar = renderTopBar page
+      body = Lucid.renderText (pageBody page)
+      html = bar <> body
+
+  it "puts the live count, the ranges, and the refresh button in the top bar" $ do
+    bar `shouldSatisfy` Lazy.isInfixOf "Live listeners: 5"
+    bar `shouldSatisfy` Lazy.isInfixOf "href=\"/dashboard/analytics?range=24h\""
+    bar `shouldSatisfy` Lazy.isInfixOf ">Refresh<"
+    body `shouldNotSatisfy` Lazy.isInfixOf "/dashboard/analytics?range="
+
+  it "says when the live count is not available" $
+    renderTopBar (template Range30d Nothing fixture)
+      `shouldSatisfy` Lazy.isInfixOf "Live listeners: not available"
+
+  it "puts each of the nine panels in a detail card" $
+    Lazy.count (openingTag (Card.card Card.Detail [] mempty)) body `shouldBe` 9
+
+  it "has an inline style only on the heatmap grid and on a cell with data" $
+    Lazy.count "style=" body `shouldBe` 2
 
   it "links each range to the page with hx-get into #main-content" $ do
     html `shouldSatisfy` Lazy.isInfixOf "href=\"/dashboard/analytics?range=24h\""
@@ -39,7 +61,6 @@ spec = describe "API.Dashboard.Analytics.Get.Templates.Page" $ do
     html `shouldSatisfy` Lazy.isInfixOf ">7<"
     html `shouldSatisfy` Lazy.isInfixOf ">3.8<"
     html `shouldSatisfy` Lazy.isInfixOf ">12<"
-    html `shouldSatisfy` Lazy.isInfixOf ">5<"
 
   it "renders top episodes as links" $
     html `shouldSatisfy` Lazy.isInfixOf "href=\"/shows/jazz-hour/episodes/5\""
@@ -54,9 +75,9 @@ spec = describe "API.Dashboard.Analytics.Get.Templates.Page" $ do
         "data-chart=\"{&quot;labels&quot;:[&quot;2026-11-20T00:00:00Z&quot;,&quot;2026-11-20T01:00:00Z&quot;],&quot;values&quot;:[3,4.5]}\""
 
   it "has the three new panels" $ do
-    html `shouldSatisfy` Lazy.isInfixOf "LISTENERS BY HOUR (PT)"
-    html `shouldSatisfy` Lazy.isInfixOf "NEWSLETTER"
-    html `shouldSatisfy` Lazy.isInfixOf "TOP SHOWS"
+    html `shouldSatisfy` Lazy.isInfixOf "Listeners by Hour (PT)"
+    html `shouldSatisfy` Lazy.isInfixOf "Newsletter"
+    html `shouldSatisfy` Lazy.isInfixOf "Top Shows"
 
   it "labels the heatmap rows and gives a cell its value" $ do
     html `shouldSatisfy` Lazy.isInfixOf ">Mon<"
@@ -76,22 +97,31 @@ spec = describe "API.Dashboard.Analytics.Get.Templates.Page" $ do
     html `shouldSatisfy` Lazy.isInfixOf "href=\"/shows/bold-show\""
 
   it "renders empty states for the new panels" $ do
-    let empty = Lucid.renderText (template Range7d Nothing emptyData)
+    let empty = Lucid.renderText (pageBody (template Range7d Nothing emptyData))
     empty `shouldNotSatisfy` Lazy.isInfixOf "title=\"Mon"
     Lazy.count "No episode plays in this period." empty `shouldBe` 2
     Lazy.count "No data in this period." empty `shouldBe` 5
 
   it "renders empty states for a range with no data" $ do
-    let empty = Lucid.renderText (template Range7d Nothing emptyData)
+    let empty = Lucid.renderText (pageBody (template Range7d Nothing emptyData))
     empty `shouldSatisfy` Lazy.isInfixOf "No episode plays in this period."
     empty `shouldSatisfy` Lazy.isInfixOf "No data in this period."
     empty `shouldSatisfy` Lazy.isInfixOf "{&quot;labels&quot;:[],&quot;values&quot;:[]}"
 
 --------------------------------------------------------------------------------
 
--- | A class that only the active range button has.
+-- | A class that only the active range button has. It is the background of
+-- a primary button.
 activeClass :: Lazy.Text
-activeClass = "bg-[var(--theme-accent)]"
+activeClass = Lazy.fromStrict Tokens.bgInverse
+
+-- | Both sides of the top bar of a page.
+renderTopBar :: Page -> Lazy.Text
+renderTopBar p = Lucid.renderText (tbLeading (pageTopBar p) <> tbTrailing (pageTopBar p))
+
+-- | The opening tag of the first element.
+openingTag :: Lucid.Html () -> Lazy.Text
+openingTag el = Lazy.takeWhile (/= '>') (Lucid.renderText el) <> ">"
 
 -- | The opening tags of every @<a>@ element with the given @href@.
 anchorsTo :: Lazy.Text -> Lazy.Text -> [Lazy.Text]

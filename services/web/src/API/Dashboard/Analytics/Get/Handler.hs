@@ -26,7 +26,7 @@ import API.Types (Routes (..), ShowEpisodesRoutes (..), ShowsRoutes (..))
 import App.Auth.Roles (RoleAuth, Satisfies (..))
 import App.CustomContext (StreamConfig (..))
 import App.Dashboard.ShowContext (ShowContext (..))
-import App.Dashboard.Template (renderDashboardTemplate)
+import App.Dashboard.Template (renderDashboardPage)
 import App.Handler.Error (HandlerError, handleHtmlErrors)
 import App.Monad (AppM)
 import Component.DashboardFrame (DashboardNav (..))
@@ -73,7 +73,7 @@ handler (Satisfies _ auth) (fromMaybe defaultRange -> range) mFlash (foldHxReq -
   handleHtmlErrors "Analytics" apiLinks.rootGet $ do
     vd <- action auth.raMetadata range
     lift $
-      renderDashboardTemplate
+      renderDashboardPage
         hxRequest
         mFlash
         vd.avUserMetadata
