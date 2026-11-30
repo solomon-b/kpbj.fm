@@ -13,7 +13,7 @@ where
 
 import API.Links (dashboardShowsLinks)
 import API.Types
-import Component.BreakItems (audioHint, audioMaxSizeMb, formatDay, formatDuration, formatRange)
+import Component.BreakItems (audioHint, audioMaxSizeMb, formatDay, formatDuration, formatRange, reviewStatusBadge)
 import Component.Button ((&))
 import Component.Button qualified as Button
 import Component.Card qualified as Card
@@ -103,8 +103,7 @@ renderPromoRow backend showSlug promo =
       Lucid.toHtml (formatDuration promo.bimDurationSeconds)
 
     Lucid.td_ [class_ $ base [Tokens.p4, Tokens.textSm]] $ do
-      Lucid.span_ [Lucid.class_ Tokens.fontBold] $
-        Lucid.toHtml (statusLabel promo.bimReviewStatus)
+      reviewStatusBadge promo.bimReviewStatus (statusLabel promo.bimReviewStatus)
       case promo.bimReviewNote of
         Nothing -> mempty
         Just note ->

@@ -12,9 +12,11 @@ where
 import API.Links (dashboardEphemeralUploadsLinks, rootLink)
 import API.Types
 import App.Dashboard.Page qualified as Dashboard
+import Component.Badge qualified as Badge
 import Component.Button ((&))
 import Component.Button qualified as Button
 import Component.Card qualified as Card
+import Component.Choice qualified as Choice
 import Component.InlineAudioPlayer (renderInlineAudioPlayer)
 import Component.Table
   ( ColumnAlign (..),
@@ -168,11 +170,9 @@ renderEphemeralUploadRow backend isStaffOrAdmin ephemeralUpload =
           Lucid.td_ [class_ $ base [Tokens.p4]] $ do
             Lucid.span_ [Lucid.class_ Tokens.fontBold] $
               Lucid.toHtml title
-            if isFlagged
-              then
-                Lucid.span_ [class_ $ base [Tokens.textSm, Tokens.warningText, Tokens.fontBold, "ml-2"]] $
-                  Lucid.toHtml ("[FLAGGED: " <> flagReason <> "]")
-              else mempty
+            when isFlagged $
+              Lucid.span_ [class_ $ base ["ml-2"]] $
+                Badge.badge Badge.Compact Badge.Warning (Lucid.toHtml ("FLAGGED: " <> flagReason))
             Lucid.p_ [class_ $ base [Tokens.textSm, Tokens.fgMuted, "truncate", "max-w-xs"]] $
               Lucid.toHtml (Text.take 100 desc)
 
@@ -224,20 +224,18 @@ renderFlagActions uploadIdText flagUrl rowTarget otherButtons =
         class_ $ base ["mt-2", "flex", "flex-col", "text-left", Tokens.gap2]
       ]
       $ do
-        Lucid.fieldset_ [class_ $ base ["flex", "flex-col", Tokens.gap2]] $ do
-          Lucid.legend_ [Lucid.class_ Tokens.fontBold] "Reason"
-          forM_ [minBound .. maxBound :: EphemeralUploads.FlagReason] $ \reason -> do
-            let reasonText = EphemeralUploads.flagReasonToText reason
-                fieldId = [i|flag-reason-#{uploadIdText}-#{fromEnum reason}|] :: Text
-            Lucid.label_ [Lucid.for_ fieldId, class_ $ base ["flex", "items-center", Tokens.gap2]] $ do
-              Lucid.input_
-                [ Lucid.type_ "radio",
-                  Lucid.id_ fieldId,
-                  Lucid.name_ "reason",
-                  Lucid.value_ reasonText,
-                  Lucid.required_ "required"
-                ]
-              Lucid.toHtml reasonText
+        -- The fieldset and its legend name the group for a screen reader.
+        Lucid.fieldset_ [] $ do
+          Lucid.legend_ [class_ $ base [Tokens.fontBold, Tokens.mb2]] "Reason"
+          Choice.radioGroup [] $
+            forM_ [minBound .. maxBound :: EphemeralUploads.FlagReason] $ \reason -> do
+              let reasonText = EphemeralUploads.flagReasonToText reason
+                  fieldId = [i|flag-reason-#{uploadIdText}-#{fromEnum reason}|] :: Text
+              Choice.radioOption
+                fieldId
+                [Lucid.name_ "reason", Lucid.value_ reasonText, Lucid.required_ "required"]
+                (Lucid.toHtml reasonText)
+                Nothing
         Button.render (Button.defaults & Button.primary & Button.submit) "Send Flag"
 
 -- | Render the inline audio player with a download link beside it.

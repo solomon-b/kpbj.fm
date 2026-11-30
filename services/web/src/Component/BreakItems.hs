@@ -21,6 +21,7 @@ module Component.BreakItems
     renderUploadForm,
     renderEditForm,
     audioHint,
+    reviewStatusBadge,
 
     -- * Formatting
     formatDuration,
@@ -37,6 +38,7 @@ where
 import API.Links (dashboardUnderwritersLinks, rootLink)
 import API.Types (DashboardUnderwritersRoutes (..))
 import App.Dashboard.Page qualified as Dashboard
+import Component.Badge qualified as Badge
 import Component.Button ((&))
 import Component.Button qualified as Button
 import Component.Card qualified as Card
@@ -439,6 +441,24 @@ audioHint category =
 
     noncommercialRules =
       "Noncommercial rules apply. No call to action, no price or discount, no quality or comparison claim, and no inducement to buy. A staff member reviews the copy before it airs."
+
+--------------------------------------------------------------------------------
+-- Review Status
+
+-- | The review status of a show promo as a badge. The caller gives the text,
+-- because a host and a staff member read different words for the same status.
+reviewStatusBadge ::
+  BreakItems.ReviewStatus ->
+  -- | The text of the badge
+  Text ->
+  Lucid.Html ()
+reviewStatusBadge status text = Badge.badge Badge.Regular tone (Lucid.toHtml text)
+  where
+    tone :: Badge.Tone
+    tone = case status of
+      BreakItems.Pending -> Badge.Warning
+      BreakItems.Approved -> Badge.Success
+      BreakItems.Rejected -> Badge.Error
 
 --------------------------------------------------------------------------------
 -- Formatting

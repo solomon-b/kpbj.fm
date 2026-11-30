@@ -9,6 +9,7 @@ where
 
 import Component.Button ((&))
 import Component.Button qualified as Button
+import Component.Input qualified as Input
 import Component.Modal qualified as Modal
 import Data.Text (Text)
 import Data.Text.Display (display)
@@ -17,6 +18,7 @@ import Design.Tokens qualified as Tokens
 import Effects.Database.Tables.UserMetadata qualified as UserMetadata
 import Lucid qualified
 import Lucid.Alpine
+import Lucid.Base qualified as LucidBase
 
 --------------------------------------------------------------------------------
 
@@ -49,15 +51,18 @@ renderPasswordModal user plaintext =
         <> "sessions and must log in with this password."
 
     -- Password field + copy button
-    Lucid.div_ [class_ $ base ["flex", Tokens.gap2, Tokens.mb6]] $ do
-      Lucid.input_
-        [ Lucid.type_ "text",
-          Lucid.readonly_ "readonly",
-          xRef_ "pw",
-          Lucid.value_ plaintext,
-          Lucid.onclick_ "this.select()",
-          class_ $ base ["flex-1", "min-w-0", Tokens.p4, "font-mono", Tokens.textLg, Tokens.bgAlt, Tokens.fgPrimary, Tokens.border2, Tokens.borderDefault]
-        ]
+    Lucid.div_ [class_ $ base ["flex", "items-center", Tokens.gap2, Tokens.mb6]] $ do
+      -- The input takes the width of its box, so the box takes the free
+      -- width of the row.
+      Lucid.div_ [class_ $ base ["flex-1", "min-w-0"]] $
+        Input.input
+          [ Lucid.type_ "text",
+            Lucid.readonly_ "readonly",
+            xRef_ "pw",
+            Lucid.value_ plaintext,
+            Lucid.onclick_ "this.select()",
+            LucidBase.makeAttributes "aria-label" "New password"
+          ]
       Button.render
         ( Button.defaults
             & Button.with [xOnClick_ "navigator.clipboard.writeText($refs.pw.value).then(() => { copied = true; setTimeout(() => copied = false, 2000) })"]

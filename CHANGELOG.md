@@ -25,6 +25,10 @@ All notable changes to KPBJ 95.9FM are documented in this file.
   - The divider in the top bar shows only between the show selector and the content after it.
 - **The user detail page in the dashboard uses the shared components.** Each section is a detail card, as on the event and station blog detail pages. Before, each section had its own 2px border. The role shows as the badge of the users list. An archived episode shows an "Archived" badge. The show and episode cards no longer change color on hover, because they are not links.
 - **The episode detail page in the dashboard uses the shared components.** The details, the audio preview, and the track list are three detail cards, as on the event detail page. The title is "Episode N". An episode with no artwork shows "No artwork" in place of the text "[EPISODE ARTWORK]". The tags are badges. The track rows no longer change color on hover, because they are not links.
+- **The small forms and status texts of five dashboard pages use the shared components.**
+  - The review status of a show promo is a badge, on the staff Promos page and on the Promos page of a show: yellow for a promo that waits, green for an approved one, and red for a rejected one. Before, it was bold text.
+  - A flagged ephemeral upload shows a "FLAGGED" badge with the reason. Before, it showed text in brackets.
+  - The note field of a promo rejection, the flag reasons of an ephemeral upload, the name fields of the Underwriters page, and the password field of the reset password dialog are the shared input, textarea, and radio controls.
 - **The empty states of the Episodes page, the show Blog page, and the "No Shows Available" page are the shared empty state card.** They have the look of the empty Events and Station Blog lists. Before, each page built its own.
 - **The sections of every dashboard form are cards.** Each dashboard form now sets `fcSectionLook = CardSections`, as the two episode forms do.
   - Fields outside a section also get a card. Each run of such fields shares one card with no title. The Profile form and the newsletter bulk add form have no sections, so each one is now one card.
