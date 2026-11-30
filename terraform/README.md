@@ -54,7 +54,7 @@ Sensitive values (API tokens, zone IDs) are stored in `secrets/terraform.yaml`, 
 
 ```bash
 # Edit secrets (opens in $EDITOR, re-encrypts on save)
-just tf-edit-secrets
+just sops-edit-terraform
 ```
 
 ## Day-to-Day Usage

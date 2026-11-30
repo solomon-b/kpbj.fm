@@ -333,7 +333,7 @@ ssh root@<ip> "podman pull ghcr.io/solomon-b/kpbj-liquidsoap:latest && systemctl
 | Task | Command |
 |------|---------|
 | Edit streaming secrets | `just sops-edit-prod-streaming` / `just sops-edit-staging-streaming` |
-| Edit Terraform secrets | `just tf-edit-secrets` |
+| Edit Terraform secrets | `just sops-edit-terraform` |
 | Deploy NixOS config | `just prod-nixos-deploy` / `just staging-nixos-deploy` |
 | Edit web secrets | `just sops-edit-prod-web` / `just sops-edit-staging-web` |
 | Get a host's age key | `just sops-host-key <hostname>` |

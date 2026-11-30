@@ -4,7 +4,8 @@ All notable changes to KPBJ 95.9FM are documented in this file.
 
 ## [Unreleased]
 
-_No changes yet._
+### Fixed
+- **The docs name the correct recipe for the Terraform secrets.** `README.md`, `terraform/README.md`, and `PROVISIONING.md` said `just tf-edit-secrets`, which does not exist. They now say `just sops-edit-terraform`.
 
 ---
 

@@ -161,7 +161,7 @@ All secrets are SOPS-encrypted with age keys and stored in `secrets/`:
 Secrets are decrypted on the VPS at deploy time via [sops-nix](https://github.com/Mic92/sops-nix).
 
 ```bash
-just tf-edit-secrets                   # Edit Terraform secrets
+just sops-edit-terraform               # Edit Terraform secrets
 just sops-edit-dev-streaming           # Edit dev streaming secrets
 just sops-edit-prod-streaming          # Edit production streaming secrets
 just sops-edit-prod-web                # Edit production web secrets
