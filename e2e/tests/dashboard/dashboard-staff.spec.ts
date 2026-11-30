@@ -4,8 +4,8 @@ import { STAFF_AUTH } from "../../playwright.config";
 // ---------------------------------------------------------------------------
 // Staff dashboard tests
 //
-// Verifies that Staff users see the HOST section, ADMIN section (without
-// STREAM), and correct user info.
+// Verifies that Staff users see every group of the sidebar, without the
+// admin items, and correct user info.
 //
 // Staff users are NOT in the show_hosts table, so they have no shows.
 // We navigate to /dashboard/users (a non-show-scoped page) to test the
@@ -15,38 +15,39 @@ import { STAFF_AUTH } from "../../playwright.config";
 test.use({ storageState: STAFF_AUTH });
 
 test.describe("Staff dashboard", () => {
-  test("sidebar shows the HOST and ADMIN sections without STREAM", async ({ page }) => {
+  test("sidebar shows every group without the admin items", async ({ page }) => {
     await page.goto("/dashboard/users");
     const sidebar = page.locator("aside");
 
-    await expect(sidebar.getByText("HOST", { exact: true })).toBeVisible();
+    for (const group of ["My Show", "Air Breaks", "Stream", "Content", "People", "Store"]) {
+      await expect(sidebar.getByText(group, { exact: true }), group).toBeVisible();
+    }
 
-    // The users page is not about a show, so EPISODES and SHOW SETTINGS go
+    // The users page is not about a show, so Episodes and Show Settings go
     // to the current show route.
     await expect(
-      sidebar.getByRole("link", { name: "EPISODES", exact: true })
+      sidebar.getByRole("link", { name: "Episodes", exact: true })
     ).toHaveAttribute("href", "/dashboard/current-show/episodes");
     await expect(
-      sidebar.getByRole("link", { name: "SHOW SETTINGS" })
+      sidebar.getByRole("link", { name: "Show Settings" })
     ).toHaveAttribute("href", "/dashboard/current-show/settings");
 
-    await expect(sidebar.getByText("ADMIN", { exact: true })).toBeVisible();
-    // The exact regex distinguishes SHOWS from "SHOW SETTINGS".
+    // The exact regex distinguishes Shows from "Show Settings".
     for (const name of [
-      "STATION IDS",
-      "EPHEMERAL",
-      "USERS",
-      /^SHOWS$/,
-      "STATION BLOG",
-      "EVENTS",
-      "MISSING EPISODES",
-      "SITE PAGES",
+      "Station IDs",
+      "Ephemeral",
+      "Users",
+      /^Shows$/,
+      "Station Blog",
+      "Events",
+      "Missing Episodes",
+      "Site Pages",
     ]) {
       await expect(sidebar.getByRole("link", { name }), String(name)).toBeVisible();
     }
 
-    // STREAM is admin-only. It is guarded by `when (isAdmin ...)`.
-    await expect(sidebar.getByRole("link", { name: "STREAM" })).not.toBeAttached();
+    // Status is admin-only. It is guarded by `when isAdmin`.
+    await expect(sidebar.getByRole("link", { name: "Status", exact: true })).not.toBeAttached();
 
     await expect(sidebar.getByText("Staff Member", { exact: true })).toBeVisible();
     await expect(

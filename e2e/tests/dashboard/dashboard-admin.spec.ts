@@ -32,24 +32,26 @@ test.describe("Admin dashboard", () => {
     await expect(sidebar.getByText("KPBJ 95.9FM")).toBeVisible();
     await expect(sidebar.getByText("Dashboard")).toBeVisible();
 
-    await expect(sidebar.getByText("HOST", { exact: true })).toBeVisible();
-    await expect(sidebar.getByText("ADMIN", { exact: true })).toBeVisible();
-    await expect(sidebar.getByRole("link", { name: "EPISODES", exact: true })).toBeVisible();
-    // The exact regex distinguishes SHOWS from "SHOW SETTINGS".
+    for (const group of ["My Show", "Air Breaks", "Stream", "Content", "People", "Store"]) {
+      await expect(sidebar.getByText(group, { exact: true }), group).toBeVisible();
+    }
+    await expect(sidebar.getByRole("link", { name: "Episodes", exact: true })).toBeVisible();
+    // The exact regex distinguishes Shows from "Show Settings".
     for (const name of [
-      "SHOW SETTINGS",
-      "STATION IDS",
-      "EPHEMERAL",
-      "USERS",
-      /^SHOWS$/,
-      "STATION BLOG",
-      "EVENTS",
-      "MISSING EPISODES",
-      "SITE PAGES",
-      "STREAM",
+      "Show Settings",
+      "Station IDs",
+      "Ephemeral",
+      "Users",
+      /^Shows$/,
+      "Station Blog",
+      "Events",
+      "Missing Episodes",
+      "Site Pages",
     ]) {
       await expect(sidebar.getByRole("link", { name }), String(name)).toBeVisible();
     }
+    // Status is admin-only.
+    await expect(sidebar.getByRole("link", { name: "Status", exact: true })).toBeVisible();
 
     // Display name "Admin" shown in bold, and the role in a .text-xs span
     // inside the user info section at the bottom.
@@ -76,11 +78,11 @@ test.describe("Admin dashboard", () => {
     // the links one after another.
     const sidebar = page.locator("aside");
     const pages: [string | RegExp, RegExp][] = [
-      ["USERS", /\/dashboard\/users/],
-      [/^SHOWS$/, /\/dashboard\/shows/],
-      ["EVENTS", /\/dashboard\/events/],
-      ["STATION BLOG", /\/dashboard\/station-blog/],
-      ["STREAM", /\/dashboard\/stream-settings/],
+      ["Users", /\/dashboard\/users/],
+      [/^Shows$/, /\/dashboard\/shows/],
+      ["Events", /\/dashboard\/events/],
+      ["Station Blog", /\/dashboard\/station-blog/],
+      [/^Status$/, /\/dashboard\/stream-settings/],
     ];
     for (const [name, url] of pages) {
       await test.step(String(name), async () => {

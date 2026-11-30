@@ -37,7 +37,7 @@ import Test.Hspec
 spec :: Spec
 spec = describe "Component.DashboardFrame" $ do
   describe "NoShow" $ do
-    it "links each HOST item to the current show route" $ do
+    it "links each My Show item to the current show route" $ do
       let html = renderFrame NoShow [] NavEvents
       html `shouldSatisfy` Text.isInfixOf (currentShowHref SectionEpisodes)
       html `shouldSatisfy` Text.isInfixOf (currentShowHref SectionPromos)
@@ -134,6 +134,70 @@ spec = describe "Component.DashboardFrame" $ do
       sidebar `shouldNotSatisfy` Text.isInfixOf "id=\"show-selector\""
       sidebar `shouldNotSatisfy` Text.isInfixOf "Back to Site"
 
+  describe "sidebar groups" $ do
+    let sidebarFor role =
+          sidebarPart . LText.toStrict . Lucid.renderText $
+            DashboardFrame.template Nothing sampleUserMetadata {UserMetadata.mUserRole = role} Nothing NoShow [] NavEvents (Dashboard.page mempty mempty)
+        -- The labels of the groups and of the items, from top to bottom. A
+        -- group label is the text of a @span@, and an item label is the text
+        -- of a link.
+        labelsOf =
+          map (Text.takeWhileEnd (/= '>'))
+            . init
+            . Text.splitOn "</a>"
+            . Text.replace "</span>" "</a>"
+            . fst
+            . Text.breakOn "</nav>"
+            . snd
+            . Text.breakOn "<nav"
+        host = sidebarFor UserMetadata.Host
+        staff = sidebarFor UserMetadata.Staff
+        admin = sidebarFor UserMetadata.Admin
+
+    it "shows a host the items of the show, then the air break items that a host can add" $
+      labelsOf host
+        `shouldBe` ["My Show", "Episodes", "Promos", "Show Settings", "Air Breaks", "Station IDs", "Ephemeral"]
+
+    it "shows an admin each group by subject, with each item one time" $
+      labelsOf admin
+        `shouldBe` [ "My Show",
+                     "Episodes",
+                     "Promos",
+                     "Show Settings",
+                     "Air Breaks",
+                     "Station IDs",
+                     "Ephemeral",
+                     "PSAs",
+                     "Announcements",
+                     "Show Promos",
+                     "Underwriting",
+                     "Underwriters",
+                     "Underwriting Delivery",
+                     "Stream",
+                     "Timeline",
+                     "Missing Episodes",
+                     "Status",
+                     "Analytics",
+                     "Content",
+                     "Shows",
+                     "Station Blog",
+                     "Events",
+                     "Site Pages",
+                     "People",
+                     "Users",
+                     "Invitations",
+                     "Newsletter",
+                     "Email Sends",
+                     "Store",
+                     "Products",
+                     "Orders",
+                     "Store Settings"
+                   ]
+
+    it "hides the admin items from staff" $
+      filter (`notElem` labelsOf staff) (labelsOf admin)
+        `shouldBe` ["Status", "Analytics", "Email Sends", "Store Settings"]
+
   describe "sidebar colors" $ do
     it "uses the inverse text color only on the active item" $ do
       let sidebar = sidebarPart (renderFrame NoShow [] NavEpisodes)
@@ -144,7 +208,7 @@ spec = describe "Component.DashboardFrame" $ do
         `shouldNotSatisfy` Text.isInfixOf "text-[var(--theme-fg-inverse)]"
 
   describe "sidebar links" $ do
-    it "swaps the main content from a HOST item" $ do
+    it "swaps the main content from a My Show item" $ do
       let tag = anchorTag (showHref SectionEpisodes showA) (renderFrame (ForShow showA) [showA] NavEvents)
       tag `shouldSatisfy` Text.isInfixOf [i|hx-get="/#{sectionUrl SectionEpisodes showA}"|]
       tag `shouldSatisfy` Text.isInfixOf "hx-target=\"#main-content\""
