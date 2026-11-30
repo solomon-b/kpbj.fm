@@ -856,6 +856,7 @@ test-suite kpbj-web-test
        API.Dashboard.Blogs.Slug.Get.TemplatesSpec
        API.Dashboard.EmailSends.Get.TemplatesSpec
        API.Dashboard.Episodes.Slug.Get.TemplatesSpec
+       API.Dashboard.StationBlog.Slug.Get.TemplatesSpec
        API.Dashboard.Users.Detail.Get.TemplatesSpec
        API.Dashboard.Shows.Get.HandlerSpec
        API.Dashboard.Shows.New.Post.HandlerSpec
