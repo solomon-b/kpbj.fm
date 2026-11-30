@@ -12,8 +12,8 @@
 -- * From the browser. @window.showBanner@ copies one of the
 --   'bannerTemplates' and appends it to the container.
 --
--- Banners stack. The user removes one with its dismiss button, and a page
--- change removes all of them.
+-- Banners float over the page and stack. The user removes one with a click
+-- at any place on it, and a page change removes all of them.
 module Component.Banner
   ( -- * Types
     BannerType (..),
@@ -38,6 +38,7 @@ where
 --------------------------------------------------------------------------------
 
 import Data.Foldable (find, traverse_)
+import Data.List (nub)
 import Data.String.Interpolate (i)
 import Data.Text (Text)
 import Design (base, class_)
@@ -69,7 +70,7 @@ bannerTypeFromName name = find ((== name) . bannerTypeName) [minBound .. maxBoun
 
 --------------------------------------------------------------------------------
 
--- | One dismissible banner.
+-- | One banner. A click at any place on it closes it.
 --
 -- The title and the message have data attributes, so the browser can fill
 -- them in a copy of a template.
@@ -82,30 +83,56 @@ bannerItem ::
   Text ->
   Lucid.Html ()
 bannerItem bannerType title message =
+  -- The whole banner closes on a click. It has the role of a button, so the
+  -- Enter key and the Space key close it too.
   Lucid.div_
     [ LucidBase.makeAttributes "data-banner" (bannerTypeName bannerType),
-      class_ $ base [bgColor, Tokens.border2, borderColor, Tokens.p4, Tokens.fullWidth]
+      class_ $ base (boxClasses bannerType),
+      LucidBase.makeAttributes "role" "button",
+      Lucid.tabindex_ "0",
+      Lucid.title_ "Click to dismiss",
+      Lucid.onclick_ "this.remove()",
+      Lucid.onkeydown_ "if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); this.remove(); }"
     ]
+    $ Lucid.div_ [class_ $ base (tintClasses bannerType)]
     $ do
-      Lucid.div_ [class_ $ base ["flex", "items-center", "justify-between"]] $ do
-        Lucid.div_ [class_ $ base ["flex", "items-center", Tokens.gap4]] $ do
-          Lucid.span_ [Lucid.class_ Tokens.text2xl] $ Lucid.toHtml icon
-          Lucid.div_ $ do
-            Lucid.h3_ [LucidBase.makeAttributes "data-banner-title" "", class_ $ base [Tokens.fontBold, textColor]] $ Lucid.toHtml title
-            Lucid.p_ [LucidBase.makeAttributes "data-banner-message" "", class_ $ base [Tokens.textSm, textColor]] $ Lucid.toHtml message
-        Lucid.button_
-          [ Lucid.type_ "button",
-            Lucid.onclick_ "this.closest('[data-banner]').remove()",
-            class_ $ base [textColor, "hover:opacity-70", Tokens.fontBold, Tokens.textXl]
-          ]
-          "×"
+      Lucid.span_ [class_ $ base iconClasses] $ Lucid.toHtml icon
+      Lucid.div_ $ do
+        Lucid.h3_ [LucidBase.makeAttributes "data-banner-title" "", class_ $ base (titleClasses bannerType)] $ Lucid.toHtml title
+        Lucid.p_ [LucidBase.makeAttributes "data-banner-message" "", class_ $ base (messageClasses bannerType)] $ Lucid.toHtml message
   where
-    (bgColor, borderColor, textColor) = colorClasses bannerType
     icon = case bannerType of
       Success -> "✓" :: Text
       Error -> "✕"
       Warning -> "⚠"
       Info -> "ℹ"
+
+-- | The box of a banner. The banner floats over the page, so the box has the
+-- page background below the tint, and the page does not show through. The
+-- container lets clicks through, so the box takes them back.
+boxClasses :: BannerType -> [Text]
+boxClasses bannerType = [Tokens.bgMain, Tokens.border2, borderColor, Tokens.fullWidth, "pointer-events-auto", "cursor-pointer", "rounded", "overflow-hidden"]
+  where
+    (_, borderColor, _) = colorClasses bannerType
+
+-- | The tinted area inside the box, with the content of the banner.
+tintClasses :: BannerType -> [Text]
+tintClasses bannerType = [bgColor, Tokens.p4, "flex", "items-center", Tokens.gap4]
+  where
+    (bgColor, _, _) = colorClasses bannerType
+
+iconClasses :: [Text]
+iconClasses = [Tokens.text2xl]
+
+titleClasses :: BannerType -> [Text]
+titleClasses bannerType = [Tokens.fontBold, textColor]
+  where
+    (_, _, textColor) = colorClasses bannerType
+
+messageClasses :: BannerType -> [Text]
+messageClasses bannerType = [Tokens.textSm, textColor]
+  where
+    (_, _, textColor) = colorClasses bannerType
 
 -- | The tint, the border color, and the text color of a banner type.
 colorClasses :: BannerType -> (Text, Text, Text)
@@ -139,14 +166,18 @@ bannerContainerId = "banner-container"
 
 -- | The banner container of a frame, with the banners of a full page.
 --
--- The container holds all banner spacing. It takes no space when it is
--- empty. An out of band swap appends to it and does not replace it, so it
--- keeps these classes.
+-- The container floats over the page, in the top right corner of the window
+-- and below the top bar of the dashboard. A banner does not move the content
+-- of the page. The container is above a modal, so a banner from a dialog
+-- shows. Its empty space lets a click through to the page below.
+--
+-- An out of band swap appends to the container and does not replace it, so
+-- it keeps these classes. Put it at any place in the body of a frame.
 bannerContainer :: Lucid.Html () -> Lucid.Html ()
 bannerContainer =
   Lucid.div_
     [ Lucid.id_ bannerContainerId,
-      class_ $ base ["flex", "flex-col", Tokens.gap2, Tokens.mt4, Tokens.fullWidth, "empty:hidden"]
+      class_ $ base ["fixed", "top-20", "right-4", "z-[60]", "flex", "flex-col", Tokens.gap2, "w-96", "max-w-[calc(100vw-2rem)]", "pointer-events-none"]
     ]
 
 -- | The ID of the template for a banner type.
@@ -167,11 +198,13 @@ bannerTemplates = traverse_ template [minBound .. maxBound]
 --------------------------------------------------------------------------------
 -- Tailwind
 
--- | The color classes of every banner type. "Component.Tailwind" puts them in
--- the safelist, because a banner can first appear in an HTMX swap.
+-- | Every class of a banner, for every banner type. "Component.Tailwind" puts
+-- them in the safelist, because a banner can first appear in an HTMX swap.
 safelist :: [Text]
-safelist = foldMap typeClasses [minBound .. maxBound]
+safelist = nub (iconClasses <> foldMap typeClasses [minBound .. maxBound])
   where
     typeClasses bannerType =
-      let (bgColor, borderColor, textColor) = colorClasses bannerType
-       in [bgColor, borderColor, textColor]
+      boxClasses bannerType
+        <> tintClasses bannerType
+        <> titleClasses bannerType
+        <> messageClasses bannerType

@@ -78,6 +78,7 @@ test-suite kpbj-ui-test
   main-is:          Main.hs
   other-modules:
     Component.BadgeSpec
+    Component.BannerSpec
     Component.ButtonSpec
     Component.CardSpec
     Component.ChoiceSpec

@@ -998,10 +998,9 @@ template mGoogleAnalyticsId streamSettings mUser mFlash feedLinks main =
                   navigation
                   authWidget mUser
 
-            -- Banner container. The wrapper sets only the width, so it
-            -- takes no space when the container is empty.
-            Lucid.div_ [class_ $ base [Tokens.px4, Tokens.maxWidth, "mx-auto", Tokens.fullWidth]] $
-              bannerContainer (foldMap renderFlash mFlash)
+            -- Banner container. It floats over the page, so its place here
+            -- sets nothing on the screen.
+            bannerContainer (foldMap renderFlash mFlash)
             bannerTemplates
 
             -- Main content
