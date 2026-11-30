@@ -3,6 +3,7 @@ module Test.Samples
   ( sampleTime,
     sampleShow,
     sampleEpisode,
+    sampleShowBlogPost,
     sampleUserMetadata,
   )
 where
@@ -12,8 +13,10 @@ where
 import Data.Time (UTCTime (..), fromGregorian)
 import Domain.Types.DisplayName (mkDisplayNameUnsafe)
 import Domain.Types.FullName (mkFullNameUnsafe)
+import Domain.Types.PostStatus (BlogPostStatus (..))
 import Domain.Types.Slug (mkSlug)
 import Effects.Database.Tables.Episodes qualified as Episodes
+import Effects.Database.Tables.ShowBlogPosts qualified as ShowBlogPosts
 import Effects.Database.Tables.Shows qualified as Shows
 import Effects.Database.Tables.User qualified as User
 import Effects.Database.Tables.UserMetadata qualified as UserMetadata
@@ -58,6 +61,24 @@ sampleEpisode =
       Episodes.createdBy = User.Id 1,
       Episodes.createdAt = sampleTime,
       Episodes.updatedAt = sampleTime
+    }
+
+-- | A published post of 'sampleShow' with the title "Show News", with no
+-- excerpt.
+sampleShowBlogPost :: ShowBlogPosts.Model
+sampleShowBlogPost =
+  ShowBlogPosts.ShowBlogPost
+    { ShowBlogPosts.id = ShowBlogPosts.Id 1,
+      ShowBlogPosts.showId = Shows.Id 1,
+      ShowBlogPosts.title = "Show News",
+      ShowBlogPosts.slug = mkSlug "Show News",
+      ShowBlogPosts.content = "The content of the post.",
+      ShowBlogPosts.excerpt = Nothing,
+      ShowBlogPosts.authorId = User.Id 1,
+      ShowBlogPosts.status = Published,
+      ShowBlogPosts.publishedAt = Just sampleTime,
+      ShowBlogPosts.createdAt = sampleTime,
+      ShowBlogPosts.updatedAt = sampleTime
     }
 
 -- | A host with the name "Test Host".

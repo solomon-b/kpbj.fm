@@ -12,12 +12,14 @@ import API.Dashboard.Blogs.Get.Templates.BlogPostRow (renderStatusBadge)
 import API.Links (dashboardBlogsLinks)
 import API.Types
 import App.Dashboard.Page qualified as Dashboard
+import Component.Badge qualified as Badge
 import Component.Button ((&))
 import Component.Button qualified as Button
+import Component.Card qualified as Card
 import Component.TopBar qualified as TopBar
-import Control.Monad (unless)
+import Control.Monad (forM_, unless)
 import Data.String.Interpolate (i)
-import Data.Text qualified as Text
+import Data.Text (Text)
 import Data.Time.Format (defaultTimeLocale, formatTime)
 import Design (base, class_)
 import Design.Tokens qualified as Tokens
@@ -67,86 +69,74 @@ template _userMeta showModel blogPost tags = Dashboard.page (Dashboard.TopBar me
         Lucid.i_ [Lucid.class_ "fa-solid fa-arrow-left"] mempty
         "Back to Blog Posts"
 
-  -- Main blog post container
-  Lucid.div_ [class_ $ base [Tokens.bgMain, "rounded"]] $ do
-    -- Blog post header
-    Lucid.div_ [class_ $ base ["border-b", Tokens.borderDefault, Tokens.p6]] $ do
-      Lucid.div_ [class_ $ base ["flex", "items-start", "justify-between", Tokens.mb4]] $ do
-        Lucid.div_ $ do
-          Lucid.h1_ [class_ $ base [Tokens.text2xl, Tokens.fontBold, Tokens.mb2]] $ Lucid.toHtml blogPost.title
+  -- Header with the title, the status, and the actions
+  Card.card Card.Detail [Tokens.mb6] $ do
+    Lucid.div_ [class_ $ base ["flex", "items-start", "justify-between", Tokens.mb4]] $ do
+      Lucid.div_ $ do
+        Lucid.h2_ [class_ $ base [Tokens.text2xl, Tokens.fontBold, Tokens.mb2]] $ Lucid.toHtml blogPost.title
+        renderStatusBadge blogPost.status
 
-          -- Status badge
-          Lucid.div_ [class_ $ base [Tokens.mb4]] $
-            renderStatusBadge blogPost.status
+      -- Edit and Delete buttons
+      Button.group $ do
+        let editUrl = blogEditGetUrl showModel.slug blogPost.id
+        Button.render (Button.defaults & Button.dashboardLink [i|/#{editUrl}|]) "Edit Post"
+        let deleteUrl = blogDeleteUrl showModel.slug blogPost.id
+            backUrl = dashboardBlogsGetUrl showModel
+        Button.render
+          ( Button.defaults
+              & Button.danger
+              & Button.with
+                [ hxDelete_ [i|/#{deleteUrl}|],
+                  hxTarget_ "#main-content",
+                  hxSwap_ "innerHTML",
+                  hxConfirm_ "Are you sure you want to delete this blog post?",
+                  hxOnAfterRequest_ [i|if(event.detail.successful) window.location.href='/#{backUrl}'|]
+                ]
+          )
+          "Delete"
 
-        -- Edit and Delete buttons
-        Button.group $ do
-          let editUrl = blogEditGetUrl showModel.slug blogPost.id
-          Button.render (Button.defaults & Button.dashboardLink [i|/#{editUrl}|]) "Edit Post"
-          let deleteUrl = blogDeleteUrl showModel.slug blogPost.id
-              backUrl = dashboardBlogsGetUrl showModel
-          Button.render
-            ( Button.defaults
-                & Button.danger
-                & Button.with
-                  [ hxDelete_ [i|/#{deleteUrl}|],
-                    hxTarget_ "#main-content",
-                    hxSwap_ "innerHTML",
-                    hxConfirm_ "Are you sure you want to delete this blog post?",
-                    hxOnAfterRequest_ [i|if(event.detail.successful) window.location.href='/#{backUrl}'|]
-                  ]
-            )
-            "Delete"
+    -- Blog post metadata grid
+    Lucid.div_ [class_ $ base ["grid", "grid-cols-2", Tokens.gap4, Tokens.textSm, "mt-4", "pt-4", "border-t", Tokens.borderMuted]] $ do
+      renderInfo "Published" $ case blogPost.publishedAt of
+        Just publishedAt -> Lucid.toHtml (formatTime defaultTimeLocale "%B %d, %Y at %I:%M %p" publishedAt)
+        Nothing -> Lucid.span_ [class_ $ base [Tokens.fgMuted]] "Not published"
+      renderInfo "Created" $
+        Lucid.toHtml (formatTime defaultTimeLocale "%B %d, %Y" blogPost.createdAt)
+      renderInfo "Last Updated" $
+        Lucid.toHtml (formatTime defaultTimeLocale "%B %d, %Y at %I:%M %p" blogPost.updatedAt)
 
-      -- Blog post metadata grid
-      Lucid.div_ [class_ $ base ["grid", "grid-cols-2", Tokens.gap4, Tokens.textSm, Tokens.mb4]] $ do
-        -- Published date
-        case blogPost.publishedAt of
-          Just publishedAt -> do
-            Lucid.div_ $ do
-              Lucid.span_ [class_ $ base [Tokens.fontBold, Tokens.fgMuted]] "Published: "
-              let dateStr = Text.pack $ formatTime defaultTimeLocale "%B %d, %Y at %I:%M %p" publishedAt
-              Lucid.toHtml dateStr
-          Nothing ->
-            Lucid.div_ $ do
-              Lucid.span_ [class_ $ base [Tokens.fontBold, Tokens.fgMuted]] "Published: "
-              Lucid.span_ [class_ $ base [Tokens.fgMuted, "italic"]] "Not published"
+  -- Tags
+  unless (null tags) $
+    Card.card Card.Detail [Tokens.mb6] $ do
+      renderSectionTitle "Tags"
+      Lucid.div_ [class_ $ base ["flex", "flex-wrap", Tokens.gap2]] $
+        mapM_ renderTag tags
 
-        -- Created date
-        Lucid.div_ $ do
-          Lucid.span_ [class_ $ base [Tokens.fontBold, Tokens.fgMuted]] "Created: "
-          let dateStr = Text.pack $ formatTime defaultTimeLocale "%B %d, %Y" blogPost.createdAt
-          Lucid.toHtml dateStr
+  -- Excerpt section (if present)
+  forM_ blogPost.excerpt $ \excerpt ->
+    Card.card Card.Detail [Tokens.mb6] $ do
+      renderSectionTitle "Excerpt"
+      -- Blog cards show the excerpt as plain text, so the preview does too.
+      Lucid.p_ [class_ $ base [Tokens.fgMuted]] $ Lucid.toHtml (markdownToPlainText excerpt)
 
-        -- Updated date
-        Lucid.div_ $ do
-          Lucid.span_ [class_ $ base [Tokens.fontBold, Tokens.fgMuted]] "Last Updated: "
-          let dateStr = Text.pack $ formatTime defaultTimeLocale "%B %d, %Y at %I:%M %p" blogPost.updatedAt
-          Lucid.toHtml dateStr
-
-      -- Tags
-      unless (null tags) $ do
-        Lucid.div_ [class_ $ base ["flex", "flex-wrap", Tokens.gap2, "mt-4"]] $ do
-          mapM_ renderTag tags
-
-    -- Excerpt section (if present)
-    case blogPost.excerpt of
-      Just excerpt -> do
-        Lucid.div_ [class_ $ base ["border-b", Tokens.borderDefault, Tokens.p6, Tokens.bgAlt]] $ do
-          Lucid.h2_ [class_ $ base [Tokens.textSm, Tokens.fontBold, "uppercase", Tokens.fgMuted, Tokens.mb2]] "Excerpt"
-          -- Blog cards show the excerpt as plain text, so the preview does too.
-          Lucid.p_ [class_ $ base [Tokens.fgMuted, "italic"]] $ Lucid.toHtml (markdownToPlainText excerpt)
-      Nothing -> mempty
-
-    -- Content section
-    Lucid.div_ [class_ $ base [Tokens.p6]] $ do
-      Lucid.h2_ [class_ $ base [Tokens.textLg, Tokens.fontBold, Tokens.mb4, "uppercase", "border-b", Tokens.borderDefault, "pb-2", Tokens.fgPrimary]] "Content"
-      renderContent blogPost.content
+  -- Content section
+  Card.card Card.Detail [] $ do
+    renderSectionTitle "Content"
+    renderContent blogPost.content
 
 --------------------------------------------------------------------------------
 
+-- | The title of a section, as on the other detail pages.
+renderSectionTitle :: Lucid.Html () -> Lucid.Html ()
+renderSectionTitle = Lucid.h3_ [class_ $ base [Tokens.textLg, Tokens.fontBold, "mb-3"]]
+
+-- | One item of the metadata grid: a muted label, then the value.
+renderInfo :: Text -> Lucid.Html () -> Lucid.Html ()
+renderInfo label value =
+  Lucid.div_ $ do
+    Lucid.span_ [class_ $ base [Tokens.fontBold, Tokens.fgMuted]] (Lucid.toHtml (label <> ": "))
+    value
+
 -- | Render a tag badge
 renderTag :: ShowBlogTags.Model -> Lucid.Html ()
-renderTag tag =
-  Lucid.span_ [class_ $ base ["inline-block", Tokens.infoBg, Tokens.infoText, "px-2", "py-1", "rounded", "text-xs", "font-medium"]] $
-    Lucid.toHtml tag.sbtmName
+renderTag tag = Badge.badge Badge.Compact Badge.Neutral (Lucid.toHtml tag.sbtmName)
