@@ -7,6 +7,8 @@ module API.Dashboard.AirBreaks.Timeline.Get.HandlerSpec where
 import API.Dashboard.AirBreaks.Timeline.Get.Handler (action)
 import API.Dashboard.AirBreaks.Timeline.Get.Templates.Page (DayKind (..), TimelineView (..), dayNav, template)
 import App.Dashboard.Page (Page (..), TopBar (..))
+import Component.Card qualified as Card
+import Component.Table qualified as Table
 import Control.Monad (void)
 import Control.Monad.IO.Class (liftIO)
 import Control.Monad.Trans.Except (runExceptT)
@@ -48,6 +50,9 @@ spec =
       it "shows no rerun for a show with no earlier episode" showsMissWithoutRerun
       it "gives the fill after a rerun no error tint" . const $ noTintAfterRerun
       it "gives the fill of a slot with no rerun the error tint" . const $ tintWithoutRerun
+      it "puts the items in the shared table, inside a table panel" . const $ usesSharedTable
+      it "heads each segment with a group row of the shared table" . const $ usesGroupRows
+      it "shows a day with no segments the empty state card" . const $ emptyDayCard
 
 --------------------------------------------------------------------------------
 
@@ -214,9 +219,11 @@ tintPage firstContent flag =
           itemCueOut = Nothing
         }
 
--- | The class of the error tint, as it is in the page.
+-- | The start of a row with the error tint, as it is in the page. The badge
+-- of the problem bar has the same tint, so the class alone does not show
+-- that a row has it.
 errorTint :: Lazy.Text
-errorTint = Lazy.fromStrict Tokens.errorBg
+errorTint = "<tr class=\"" <> Lazy.fromStrict Tokens.errorBg
 
 -- | The fill after a rerun is normal fill, so no row has the error tint.
 noTintAfterRerun :: Expectation
@@ -229,6 +236,37 @@ tintWithoutRerun :: Expectation
 tintWithoutRerun = do
   let fill = EphemeralContent (EphemeralCandidate (EphemeralUploads.Id 2) "Field Notes" "audio/ephemeral/field.mp3" 3600)
   Lazy.isInfixOf errorTint (tintPage fill (NoPlayableEpisode tintSlot Nothing)) `shouldBe` True
+
+-- | The table is the shared table, with its inverse header, in a table panel.
+usesSharedTable :: Expectation
+usesSharedTable = do
+  let page = tintPage (RerunContent tintRerun) (NoPlayableEpisode tintSlot (Just tintRerun))
+  Lazy.isInfixOf (openingTag (Card.section Card.TablePanel [] mempty)) page `shouldBe` True
+  Lazy.isInfixOf (Lazy.fromStrict Tokens.bgInverse) page `shouldBe` True
+  Lazy.isInfixOf ">Start</th>" page `shouldBe` True
+
+-- | The row of a segment is a group row, and it keeps the anchor id.
+usesGroupRows :: Expectation
+usesGroupRows = do
+  let page = tintPage (RerunContent tintRerun) (NoPlayableEpisode tintSlot (Just tintRerun))
+      groupRow = Lucid.renderText (Table.groupRow "x" 5 mempty)
+      -- The markup of a group row from the end of its id to its content.
+      afterId = Lazy.dropEnd (Lazy.length "</td></tr>") (Lazy.drop (Lazy.length "<tr id=\"x") groupRow)
+  Lazy.isInfixOf "<tr id=\"segment-" page `shouldBe` True
+  Lazy.isInfixOf afterId page `shouldBe` True
+
+-- | A day with no segments has the empty state card and no table.
+emptyDayCard :: Expectation
+emptyDayCard = do
+  let page =
+        Lucid.renderText . pageBody . template $
+          TimelineView {tvDay = fromGregorian 2025 1 6, tvKind = FutureDay, tvNow = hourAt 0, tvSegments = [], tvProblems = []}
+  Lazy.isInfixOf (openingTag (Card.card Card.EmptyState [] mempty)) page `shouldBe` True
+  Lazy.isInfixOf "<table" page `shouldBe` False
+
+-- | The opening tag of the first element.
+openingTag :: Lucid.Html () -> Lazy.Text
+openingTag el = Lazy.takeWhile (/= '>') (Lucid.renderText el) <> ">"
 
 -- | The unscheduled hours are left out. The slot has no break inside it, so
 -- it is one segment.
