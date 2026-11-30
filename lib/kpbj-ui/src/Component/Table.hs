@@ -73,7 +73,9 @@ renderTableWithBodyId ::
 renderTableWithBodyId bodyId config bodyContent =
   Lucid.div_ [class_ $ base [config.wrapperClass, "border-l", "border-r", "border-b", Theme.borderMuted]] $
     Lucid.table_ [Lucid.class_ config.tableClass] $ do
-      Lucid.thead_ [class_ $ base [Tokens.bgInverse, Tokens.fgInverse]] $
+      -- The header stays at the top of a wrapper that scrolls down. In a
+      -- wrapper that does not scroll down, the sticky position changes nothing.
+      Lucid.thead_ [class_ $ base [Tokens.bgInverse, Tokens.fgInverse, "sticky", "top-0"]] $
         Lucid.tr_ $
           mapM_ renderHeader config.headers
       Lucid.tbody_ [Lucid.id_ bodyId] bodyContent

@@ -13,7 +13,9 @@ import API.Links (dashboardStreamSettingsLinks)
 import API.Types (DashboardStreamSettingsRoutes (..))
 import Component.Button ((&))
 import Component.Button qualified as Button
+import Component.Card qualified as Card
 import Component.SourceTypeBadge (sourceTypeBadge)
+import Component.Table (ColumnAlign (..), ColumnHeader (..), TableConfig (..), renderTableWithBodyId)
 import Data.Foldable (for_)
 import Data.Maybe (fromMaybe)
 import Data.String.Interpolate (i)
@@ -21,8 +23,7 @@ import Data.Text (Text)
 import Data.Text qualified as Text
 import Data.Time (UTCTime)
 import Data.Time.Format (defaultTimeLocale, formatTime)
-import Design (base, class_)
-import Design.Theme qualified as Theme
+import Design (base, class_, tablet)
 import Design.Tokens qualified as Tokens
 import Domain.Types.Timezone (utcToPacific)
 import Effects.Database.Tables.PlaybackHistory qualified as PlaybackHistory
@@ -84,8 +85,8 @@ template icecastReachable mStatus playbackHistory = do
 -- | Stream control section for managing playback and restarting services.
 streamControlSection :: Bool -> Lucid.Html ()
 streamControlSection icecastReachable =
-  Lucid.div_ [class_ $ base [Tokens.mb6, Tokens.p4, Tokens.bgMain, "rounded", "border", Theme.borderMuted]] $ do
-    Lucid.h2_ [class_ $ base [Tokens.fontBold, Tokens.textLg, Tokens.mb2]] "STREAM CONTROLS"
+  panel $ do
+    Lucid.h3_ [class_ $ base [Tokens.fontBold, Tokens.textLg, Tokens.mb2]] "STREAM CONTROLS"
     Lucid.p_
       [class_ $ base [Tokens.textSm, Tokens.fgMuted, Tokens.mb4]]
       "Restart or stop streaming services. These actions will briefly interrupt the stream."
@@ -152,17 +153,17 @@ streamControlSection icecastReachable =
 -- reachable with active source (green + full stats).
 statusSection :: Bool -> Maybe IcecastStatus -> Lucid.Html ()
 statusSection False _ =
-  Lucid.div_ [class_ $ base [Tokens.mb6, Tokens.p4, Tokens.bgMain, "rounded", "border", Theme.borderMuted]] $ do
+  panel $ do
     statusHeader False
     Lucid.div_ [class_ $ base [Tokens.fgMuted, Tokens.textSm]] $
       Lucid.p_ "Unable to connect to stream. Check that Icecast is running and the metadata URL is correct."
 statusSection True Nothing =
-  Lucid.div_ [class_ $ base [Tokens.mb6, Tokens.p4, Tokens.bgMain, "rounded", "border", Theme.borderMuted]] $ do
+  panel $ do
     statusHeader True
     Lucid.div_ [class_ $ base [Tokens.fgMuted, Tokens.textSm]] $
       Lucid.p_ "Icecast is running but no active source is connected. Check that Liquidsoap is running."
 statusSection True (Just status) =
-  Lucid.div_ [class_ $ base [Tokens.mb6, Tokens.p4, Tokens.bgMain, "rounded", "border", Theme.borderMuted]] $ do
+  panel $ do
     statusHeader True
 
     -- Now Playing
@@ -173,14 +174,14 @@ statusSection True (Just status) =
           fromMaybe "Unknown" status.isTitle
 
     -- Stats grid
-    Lucid.div_ [class_ $ base ["grid", "grid-cols-2", "md:grid-cols-4", "gap-4", Tokens.mb4]] $ do
+    Lucid.div_ [class_ $ base ["grid", "grid-cols-2", Tokens.gap4, Tokens.mb4] >> tablet ["grid-cols-4"]] $ do
       statBox "Listeners" $ maybe "0" (Lucid.toHtml . show) status.isListeners
       statBox "Peak" $ maybe "0" (Lucid.toHtml . show) status.isListenerPeak
       statBox "Bitrate" $ maybe "—" Lucid.toHtml status.isBitrate
       statBox "Genre" $ maybe "—" Lucid.toHtml status.isGenre
 
     -- Stream info
-    Lucid.div_ [class_ $ base ["grid", "grid-cols-1", "md:grid-cols-2", "gap-4", Tokens.textSm]] $ do
+    Lucid.div_ [class_ $ base ["grid", "grid-cols-1", Tokens.gap4, Tokens.textSm] >> tablet ["grid-cols-2"]] $ do
       infoRow "Server" $ fromMaybe "—" status.isServerName
       infoRow "Description" $ fromMaybe "—" status.isServerDescription
       infoRow "Stream Started" $ maybe "—" formatTimestamp status.isStreamStart
@@ -191,7 +192,7 @@ statusHeader :: Bool -> Lucid.Html ()
 statusHeader online =
   Lucid.div_ [class_ $ base ["flex", "items-center", "gap-2", Tokens.mb4]] $ do
     statusDot online
-    Lucid.h2_ [class_ $ base [Tokens.fontBold, Tokens.textLg]] "STREAM STATUS"
+    Lucid.h3_ [class_ $ base [Tokens.fontBold, Tokens.textLg]] "STREAM STATUS"
 
 -- | Green/red status indicator dot.
 statusDot :: Bool -> Lucid.Html ()
@@ -226,36 +227,47 @@ formatTimestamp = id
 -- | Playback history section
 playbackHistorySection :: [PlaybackHistory.Model] -> Lucid.Html ()
 playbackHistorySection [] =
-  Lucid.div_ [class_ $ base [Tokens.mb6, Tokens.p4, Tokens.bgMain, "rounded", "border", Theme.borderMuted]] $ do
-    Lucid.h2_ [class_ $ base [Tokens.fontBold, Tokens.textLg, Tokens.mb4]] "PLAYBACK HISTORY"
+  panel $ do
+    Lucid.h3_ [class_ $ base [Tokens.fontBold, Tokens.textLg, Tokens.mb4]] "PLAYBACK HISTORY"
     Lucid.div_ [class_ $ base [Tokens.fgMuted, Tokens.textSm]] $
       Lucid.p_ "No playback history recorded yet."
 playbackHistorySection history =
-  Lucid.div_ [class_ $ base [Tokens.mb6, Tokens.p4, Tokens.bgMain, "rounded", "border", Theme.borderMuted]] $ do
-    Lucid.h2_ [class_ $ base [Tokens.fontBold, Tokens.textLg, Tokens.mb4]] "PLAYBACK HISTORY"
-    Lucid.div_ [class_ $ base ["overflow-x-auto", "overflow-y-auto", "max-h-[640px]"]] $ do
-      Lucid.table_ [class_ $ base ["w-full", Tokens.textSm]] $ do
-        Lucid.thead_ [class_ $ base ["sticky", "top-0", Tokens.bgAlt]] $ do
-          Lucid.tr_ [class_ $ base ["border-b", Tokens.border2]] $ do
-            Lucid.th_ [class_ $ base ["text-left", Tokens.p2, Tokens.fgMuted]] "Started"
-            Lucid.th_ [class_ $ base ["text-left", Tokens.p2, Tokens.fgMuted]] "Track"
-            Lucid.th_ [class_ $ base ["text-left", Tokens.p2, Tokens.fgMuted]] "Artist"
-            Lucid.th_ [class_ $ base ["text-left", Tokens.p2, Tokens.fgMuted]] "Type"
-        Lucid.tbody_ $ do
-          for_ history $ \entry -> do
-            Lucid.tr_ [class_ $ base ["border-b", Tokens.hoverBg]] $ do
-              Lucid.td_ [class_ $ base [Tokens.p2, "whitespace-nowrap"]] $
-                Lucid.toHtml $
-                  formatUTCTime entry.phStartedAt
-              Lucid.td_ [class_ $ base [Tokens.p2]] $ do
-                Lucid.div_ $ Lucid.toHtml entry.phTitle
-                Lucid.div_ [class_ $ base [Tokens.textXs, Tokens.fgMuted, "truncate", "max-w-[400px]"]] $
-                  Lucid.toHtml $
-                    stripSourceUrlPrefix entry.phSourceUrl
-              Lucid.td_ [class_ $ base [Tokens.p2]] $
-                Lucid.toHtml (fromMaybe "" entry.phArtist)
-              Lucid.td_ [class_ $ base [Tokens.p2]] $
-                sourceTypeBadge entry.phSourceType
+  panel $ do
+    Lucid.h3_ [class_ $ base [Tokens.fontBold, Tokens.textLg, Tokens.mb4]] "PLAYBACK HISTORY"
+    -- The table scrolls inside its box. Its header stays at the top of the
+    -- box.
+    renderTableWithBodyId
+      "playback-history-body"
+      TableConfig
+        { headers =
+            [ ColumnHeader "Started" AlignLeft,
+              ColumnHeader "Track" AlignLeft,
+              ColumnHeader "Artist" AlignLeft,
+              ColumnHeader "Type" AlignLeft
+            ],
+          wrapperClass = "overflow-x-auto overflow-y-auto max-h-[640px]",
+          tableClass = "w-full"
+        }
+      $ for_ history
+      $ \entry ->
+        -- A row is not a link, so it has no hover color.
+        Lucid.tr_ [class_ $ base ["border-b", Tokens.borderMuted]] $ do
+          Lucid.td_ [class_ $ base [Tokens.p4, Tokens.textSm, "whitespace-nowrap"]] $
+            Lucid.toHtml $
+              formatUTCTime entry.phStartedAt
+          Lucid.td_ [class_ $ base [Tokens.p4, Tokens.textSm]] $ do
+            Lucid.div_ $ Lucid.toHtml entry.phTitle
+            Lucid.div_ [class_ $ base [Tokens.textXs, Tokens.fgMuted, "truncate", "max-w-[400px]"]] $
+              Lucid.toHtml $
+                stripSourceUrlPrefix entry.phSourceUrl
+          Lucid.td_ [class_ $ base [Tokens.p4, Tokens.textSm]] $
+            Lucid.toHtml (fromMaybe "" entry.phArtist)
+          Lucid.td_ [class_ $ base [Tokens.p4]] $
+            sourceTypeBadge entry.phSourceType
+
+-- | A panel of the page: a detail card with a bottom margin.
+panel :: Lucid.Html () -> Lucid.Html ()
+panel = Card.section Card.Detail [Tokens.mb6]
 
 -- | Format UTCTime for display in Pacific time
 formatUTCTime :: UTCTime -> Text
