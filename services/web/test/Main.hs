@@ -26,6 +26,7 @@ import API.Dashboard.Blogs.Slug.Delete.HandlerSpec qualified as DashboardBlogsDe
 import API.Dashboard.Blogs.Slug.Edit.Get.HandlerSpec qualified as DashboardBlogsEditGetHandler
 import API.Dashboard.Blogs.Slug.Edit.Post.HandlerSpec qualified as DashboardBlogsEditPostHandler
 import API.Dashboard.Blogs.Slug.Get.HandlerSpec qualified as DashboardBlogsSlugGetHandler
+import API.Dashboard.Blogs.Slug.Get.TemplatesSpec qualified as ShowBlogDetailTemplates
 import API.Dashboard.CurrentShow.Get.HandlerSpec qualified as DashboardCurrentShowGetHandler
 import API.Dashboard.EmailSends.Get.TemplatesSpec qualified as EmailSendsTemplates
 import API.Dashboard.EphemeralUploads.Get.HandlerSpec qualified as DashboardEphemeralUploadsGetHandler
@@ -184,6 +185,7 @@ main = do
     EmailSendsTemplates.spec
     UserDetailTemplates.spec
     EpisodeDetailTemplates.spec
+    ShowBlogDetailTemplates.spec
     IcecastStatus.spec
     BaseUrl.spec
     ClientIp.spec
