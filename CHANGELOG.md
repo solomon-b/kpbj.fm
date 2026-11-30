@@ -30,6 +30,12 @@ All notable changes to KPBJ 95.9FM are documented in this file.
   - The new show form and the edit show form share one host select, `Component.Form.HostSelect`. Before, each form had its own copy. The search field is the shared input, and the number of hosts is plain text in place of an inverse header bar.
   - The day, time, replay time, and start date fields of the schedule editor are the shared input and select. Its labels are in Title Case.
   - The audio player is an inset card with the shared primary button. `WaveformPlayer.Config` has no class fields now, because no caller set them.
+- **The dashboard sidebar has one group for each subject.** Before, the ADMIN group held 12 items with no order.
+  - The groups are My Show, Air Breaks, Stream, Content, People, and Store. The role of the user sets which items of a group show.
+  - My Show holds the three items that follow the show selector. Station IDs and Ephemeral are in Air Breaks for every role. Before, Station IDs moved between two groups by role.
+  - Stream holds Timeline, Missing Episodes, Status, and Analytics. "Status" is the page that the sidebar called "STREAM". The page has no settings.
+  - Three items have clearer names: "Show Promos" for the station list of promos, "Underwriting Delivery", and "Store Settings".
+  - The labels are in Title Case, as the top bar and the buttons are.
 - **The Timeline page uses the shared components and looks like the other dashboard tables.**
   - The items are in the shared table, in a table panel, with the header of the other dashboard tables. `Component.Table` has a group row for the head of a segment, and the classes of a dense row and a dense cell.
   - An item row has the line and the hover background of the rows in the other tables, and half of their vertical padding, because a day has many rows.

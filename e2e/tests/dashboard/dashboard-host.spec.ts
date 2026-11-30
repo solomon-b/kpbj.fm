@@ -4,28 +4,31 @@ import { HOST_AUTH } from "../../playwright.config";
 // ---------------------------------------------------------------------------
 // Host dashboard tests
 //
-// Verifies that Host users see the HOST section but NOT the ADMIN section,
-// have a single-show display (not a dropdown), and correct user info.
+// Verifies that Host users see the My Show and Air Breaks groups but NOT
+// the staff groups, have a single-show display (not a dropdown), and correct
+// user info.
 // ---------------------------------------------------------------------------
 
 test.use({ storageState: HOST_AUTH });
 
 test.describe("Host dashboard", () => {
-  test("sidebar shows the HOST section, no ADMIN section, and the host", async ({ page }) => {
+  test("sidebar shows the host groups, no staff group, and the host", async ({ page }) => {
     // Navigate directly to the host's show to skip the meta-refresh chain.
     await page.goto("/dashboard/episodes/sunday-morning-jazz");
     const sidebar = page.locator("aside");
 
-    // Use exact: true to avoid matching "Host" role text.
-    await expect(sidebar.getByText("HOST", { exact: true })).toBeVisible();
-    await expect(sidebar.getByRole("link", { name: "EPISODES", exact: true })).toBeVisible();
-    for (const name of ["SHOW SETTINGS", "STATION IDS", "EPHEMERAL"]) {
+    await expect(sidebar.getByText("My Show", { exact: true })).toBeVisible();
+    await expect(sidebar.getByText("Air Breaks", { exact: true })).toBeVisible();
+    await expect(sidebar.getByRole("link", { name: "Episodes", exact: true })).toBeVisible();
+    for (const name of ["Show Settings", "Station IDs", "Ephemeral"]) {
       await expect(sidebar.getByRole("link", { name }), name).toBeVisible();
     }
 
-    await expect(sidebar.getByText("ADMIN", { exact: true })).not.toBeAttached();
-    // The exact regex distinguishes SHOWS from "SHOW SETTINGS".
-    for (const name of ["USERS", /^SHOWS$/, "STATION BLOG", "STREAM"]) {
+    for (const group of ["Stream", "Content", "People", "Store"]) {
+      await expect(sidebar.getByText(group, { exact: true }), group).not.toBeAttached();
+    }
+    // The exact regex distinguishes Shows from "Show Settings".
+    for (const name of ["Users", /^Shows$/, "Station Blog", /^Status$/, "PSAs"]) {
       await expect(sidebar.getByRole("link", { name }), String(name)).not.toBeAttached();
     }
 
@@ -37,7 +40,7 @@ test.describe("Host dashboard", () => {
     ).toBeVisible();
 
     await expect(sidebar.getByText("Smooth Sullivan", { exact: true })).toBeVisible();
-    // Scope to the user info footer to avoid matching the "HOST" label.
+    // Scope to the user info footer, which holds the role.
     await expect(
       sidebar.locator(".mt-auto").locator("span.text-xs", { hasText: /^Host$/ })
     ).toBeVisible();

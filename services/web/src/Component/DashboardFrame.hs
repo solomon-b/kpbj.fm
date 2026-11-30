@@ -54,7 +54,7 @@ import Component.Flash (FlashMessage, renderFlash)
 import Component.Frame (clearBannerOnNavScript, darkModeScript, googleAnalyticsScript, htmxErrorBannerScript, htmxIndicatorStyles, showBannerScript)
 import Component.Tailwind qualified as Tailwind
 import Component.TopBar qualified as TopBar
-import Control.Monad (unless, when)
+import Control.Monad (when)
 import Control.Monad.Catch (MonadThrow)
 import Data.Aeson qualified as Aeson
 import Data.Aeson.Text qualified as Aeson
@@ -372,53 +372,80 @@ sidebarNav placement userMeta activeNav showContext =
         <> [hxSwapOob_ "innerHTML" | placement == OutOfBand]
     )
     $ do
-      Lucid.ul_ [class_ $ base ["space-y-2"]] $ do
-        Lucid.span_ [class_ $ base [Tokens.textXs, Tokens.fgMuted, "block", Tokens.px4, Tokens.mb2]] "HOST"
-        Lucid.ul_ [class_ $ base ["space-y-2"]] $ do
-          navItem "EPISODES" NavEpisodes activeNav (hostNavUrl SectionEpisodes showContext)
-          navItem "PROMOS" NavShowPromos activeNav (hostNavUrl SectionPromos showContext)
-          navItem "SHOW SETTINGS" NavSettings activeNav (hostNavUrl SectionSettings showContext)
-          -- Staff find station IDs under AIR BREAKS, so each user sees it once.
-          unless (UserMetadata.isStaffOrHigher userMeta.mUserRole) $
-            staffNavItem "STATION IDS" NavStationIds activeNav
-          staffNavItem "EPHEMERAL" NavEphemeralUploads activeNav
+      -- Each group has one subject. The role of the user sets which items of
+      -- a group show, so an item has one place for every role.
 
-      -- Staff/Admin section - shown only for Staff or higher roles
-      when (UserMetadata.isStaffOrHigher userMeta.mUserRole) $ do
-        Lucid.div_ [class_ $ base ["border-t", Theme.borderMuted, "mt-4", "pt-4"]] $ do
-          Lucid.span_ [class_ $ base [Tokens.textXs, Tokens.fgMuted, "block", Tokens.px4, Tokens.mb2]] "ADMIN"
-          Lucid.ul_ [class_ $ base ["space-y-2"]] $ do
-            staffNavItem "USERS" NavUsers activeNav
-            staffNavItem "INVITATIONS" NavInvitations activeNav
-            staffNavItem "NEWSLETTER" NavNewsletterSubscribers activeNav
-            staffNavItem "SHOWS" NavShows activeNav
-            staffNavItem "STATION BLOG" NavStationBlog activeNav
-            staffNavItem "EVENTS" NavEvents activeNav
-            staffNavItem "MISSING EPISODES" NavMissingEpisodes activeNav
-            staffNavItem "TIMELINE" NavTimeline activeNav
-            staffNavItem "SITE PAGES" NavSitePages activeNav
-            -- Admin-only items
-            when (UserMetadata.isAdmin userMeta.mUserRole) $ do
-              staffNavItem "STREAM" NavStreamSettings activeNav
-              staffNavItem "ANALYTICS" NavAnalytics activeNav
-              staffNavItem "EMAIL SENDS" NavEmailSends activeNav
-        Lucid.div_ [class_ $ base ["border-t", Theme.borderMuted, "mt-4", "pt-4"]] $ do
-          Lucid.span_ [class_ $ base [Tokens.textXs, Tokens.fgMuted, "block", Tokens.px4, Tokens.mb2]] "AIR BREAKS"
-          Lucid.ul_ [class_ $ base ["space-y-2"]] $ do
-            staffNavItem "STATION IDS" NavStationIds activeNav
-            staffNavItem "PSAS" NavPsas activeNav
-            staffNavItem "ANNOUNCEMENTS" NavAnnouncements activeNav
-            staffNavItem "PROMOS" NavPromos activeNav
-            staffNavItem "UNDERWRITING" NavUnderwriting activeNav
-            staffNavItem "UNDERWRITERS" NavUnderwriters activeNav
-            staffNavItem "DELIVERY" NavUnderwritingDelivery activeNav
-        Lucid.div_ [class_ $ base ["border-t", Theme.borderMuted, "mt-4", "pt-4"]] $ do
-          Lucid.span_ [class_ $ base [Tokens.textXs, Tokens.fgMuted, "block", Tokens.px4, Tokens.mb2]] "STORE"
-          Lucid.ul_ [class_ $ base ["space-y-2"]] $ do
-            staffNavItem "PRODUCTS" NavStoreProducts activeNav
-            staffNavItem "ORDERS" NavStoreOrders activeNav
-            when (UserMetadata.isAdmin userMeta.mUserRole) $
-              staffNavItem "SETTINGS" NavStoreSettings activeNav
+      -- The items of this group follow the show selector of the top bar.
+      firstNavGroup "My Show" $ do
+        navItem "Episodes" NavEpisodes activeNav (hostNavUrl SectionEpisodes showContext)
+        navItem "Promos" NavShowPromos activeNav (hostNavUrl SectionPromos showContext)
+        navItem "Show Settings" NavSettings activeNav (hostNavUrl SectionSettings showContext)
+
+      -- The audio that the automation plays around the shows. A host can add
+      -- station IDs and ephemeral audio. The other items are for staff.
+      navGroup "Air Breaks" $ do
+        staffNavItem "Station IDs" NavStationIds activeNav
+        staffNavItem "Ephemeral" NavEphemeralUploads activeNav
+        when isStaff $ do
+          staffNavItem "PSAs" NavPsas activeNav
+          staffNavItem "Announcements" NavAnnouncements activeNav
+          staffNavItem "Show Promos" NavPromos activeNav
+          staffNavItem "Underwriting" NavUnderwriting activeNav
+          staffNavItem "Underwriters" NavUnderwriters activeNav
+          staffNavItem "Underwriting Delivery" NavUnderwritingDelivery activeNav
+
+      when isStaff $ do
+        navGroup "Stream" $ do
+          staffNavItem "Timeline" NavTimeline activeNav
+          staffNavItem "Missing Episodes" NavMissingEpisodes activeNav
+          when isAdmin $ do
+            staffNavItem "Status" NavStreamSettings activeNav
+            staffNavItem "Analytics" NavAnalytics activeNav
+
+        navGroup "Content" $ do
+          staffNavItem "Shows" NavShows activeNav
+          staffNavItem "Station Blog" NavStationBlog activeNav
+          staffNavItem "Events" NavEvents activeNav
+          staffNavItem "Site Pages" NavSitePages activeNav
+
+        navGroup "People" $ do
+          staffNavItem "Users" NavUsers activeNav
+          staffNavItem "Invitations" NavInvitations activeNav
+          staffNavItem "Newsletter" NavNewsletterSubscribers activeNav
+          when isAdmin $
+            staffNavItem "Email Sends" NavEmailSends activeNav
+
+        navGroup "Store" $ do
+          staffNavItem "Products" NavStoreProducts activeNav
+          staffNavItem "Orders" NavStoreOrders activeNav
+          when isAdmin $
+            staffNavItem "Store Settings" NavStoreSettings activeNav
+  where
+    isStaff = UserMetadata.isStaffOrHigher userMeta.mUserRole
+    isAdmin = UserMetadata.isAdmin userMeta.mUserRole
+
+-- | The first group of the sidebar navigation: a label and its items.
+firstNavGroup ::
+  -- | The name of the group
+  Text ->
+  -- | The items
+  Lucid.Html () ->
+  Lucid.Html ()
+firstNavGroup label items = do
+  Lucid.span_ [class_ $ base [Tokens.textXs, Tokens.fgMuted, "block", Tokens.px4, Tokens.mb2]] (Lucid.toHtml label)
+  Lucid.ul_ [class_ $ base ["space-y-2"]] items
+
+-- | A later group of the sidebar navigation. A line divides it from the
+-- group above.
+navGroup ::
+  -- | The name of the group
+  Text ->
+  -- | The items
+  Lucid.Html () ->
+  Lucid.Html ()
+navGroup label items =
+  Lucid.div_ [class_ $ base ["border-t", Theme.borderMuted, "mt-4", "pt-4"]] $
+    firstNavGroup label items
 
 -- | The user name, the role, and the account links at the bottom of the
 -- sidebar. They are always visible.
@@ -575,7 +602,7 @@ abortOlderPageRequestScript =
 pageSwap :: Text
 pageSwap = "innerHTML show:window:top"
 
--- | URL of a HOST navigation item.
+-- | URL of a My Show navigation item.
 --
 -- A page for a show links to the section of that show. A page that is not
 -- about a show links to the route that finds the current show.
