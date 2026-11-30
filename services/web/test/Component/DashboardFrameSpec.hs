@@ -93,6 +93,11 @@ spec = describe "Component.DashboardFrame" $ do
       html `shouldSatisfy` Text.isInfixOf "id=\"dashboard-top-bar\""
       html `shouldNotSatisfy` Text.isInfixOf "hx-swap-oob"
 
+  describe "sidebar colors" $ do
+    it "uses the inverse text color only on the active item" $ do
+      let sidebar = sidebarPart (renderFrame NoShow [] NavEpisodes)
+      Text.count "text-[var(--theme-fg-inverse)]" sidebar `shouldBe` 1
+
   describe "sidebar links" $ do
     it "swaps the main content from a HOST item" $ do
       let tag = anchorTag (showHref SectionEpisodes showA) (renderFrame (ForShow showA) [showA] NavEvents)
@@ -249,6 +254,10 @@ renderHtmxResponse showContext selectorShows activeNav =
       (Just (Lucid.span_ "the stats"))
       (Just (Lucid.span_ "the action"))
       (Lucid.p_ "content")
+
+-- | The sidebar: the text from the @aside@ element to its end tag.
+sidebarPart :: Text -> Text
+sidebarPart = fst . Text.breakOn "</aside>" . snd . Text.breakOn "<aside"
 
 -- | Render the frame with the given context, selector options, and active item.
 renderFrame :: ShowContext -> [Shows.Model] -> DashboardNav -> Text
