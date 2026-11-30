@@ -10,7 +10,7 @@ import API.Links (apiLinks)
 import API.Types (Routes (..))
 import App.Auth.Roles (RoleAuth, Satisfies (..))
 import App.Dashboard.ShowContext (ShowContext (..))
-import App.Dashboard.Template (renderDashboardTemplate)
+import App.Dashboard.Template (renderDashboardNarrowTemplate)
 import App.Handler.Error (HandlerError, handleHtmlErrors, throwDatabaseError)
 import App.Monad (AppM)
 import Component.DashboardFrame (DashboardNav (..))
@@ -55,4 +55,4 @@ handler ::
 handler (Satisfies _ auth) mFlash (foldHxReq -> hxRequest) =
   handleHtmlErrors "New show form" apiLinks.rootGet $ do
     vd <- action auth.raMetadata
-    lift $ renderDashboardTemplate hxRequest mFlash vd.sngvUserMetadata NoShow NavShows (template vd.sngvEligibleHosts)
+    lift $ renderDashboardNarrowTemplate hxRequest mFlash vd.sngvUserMetadata NoShow NavShows (template vd.sngvEligibleHosts)

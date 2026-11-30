@@ -11,7 +11,7 @@ import API.Types
 import App.Auth.Roles (RoleAuth, Satisfies (..))
 import App.Config (Environment)
 import App.Dashboard.ShowContext (ShowContext (..))
-import App.Dashboard.Template (renderDashboardTemplate)
+import App.Dashboard.Template (renderDashboardNarrowTemplate)
 import App.Domains (audioUploadUrl)
 import App.Handler.Combinators (authorizeShow)
 import App.Handler.Error (HandlerError, handleHtmlErrors, throwDatabaseError, throwNotFound)
@@ -79,7 +79,7 @@ handler showSlug host@(Satisfies _ auth) mFlash (foldHxReq -> hxRequest) =
     void $ authorizeShow host showSlug
     vd <- action auth.raMetadata showSlug
     let content = episodeUploadForm vd.engvUploadUrl vd.engvShowModel vd.engvUpcomingDates vd.engvUserMetadata
-    lift $ renderDashboardTemplate hxRequest mFlash vd.engvUserMetadata (ForShow vd.engvShowModel) NavEpisodes content
+    lift $ renderDashboardNarrowTemplate hxRequest mFlash vd.engvUserMetadata (ForShow vd.engvShowModel) NavEpisodes content
 
 -- | Fetch show by slug or throw NotFound
 fetchShowOrNotFound ::

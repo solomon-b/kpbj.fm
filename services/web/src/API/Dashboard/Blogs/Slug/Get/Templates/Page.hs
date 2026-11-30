@@ -54,7 +54,7 @@ newPostButton showModel =
 
 -- | Dashboard blog post detail template
 template :: UserMetadata.Model -> Shows.Model -> ShowBlogPosts.Model -> [ShowBlogTags.Model] -> Dashboard.Page
-template _userMeta showModel blogPost tags = Dashboard.page (Dashboard.TopBar mempty (newPostButton showModel)) $ do
+template _userMeta showModel blogPost tags = Dashboard.narrow . Dashboard.page (Dashboard.TopBar mempty (newPostButton showModel)) $ do
   -- Back button and header
   Lucid.div_ [class_ $ base [Tokens.mb6]] $ do
     let backUrl = dashboardBlogsGetUrl showModel

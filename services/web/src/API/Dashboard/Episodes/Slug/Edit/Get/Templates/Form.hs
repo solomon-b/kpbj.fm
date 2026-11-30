@@ -82,9 +82,10 @@ episodeIndexUrl showSlug = rootLink $ dashboardEpisodesLinks.list showSlug Nothi
 -- - Publish status toggle
 template :: EpisodeEditContext -> Dashboard.Page
 template ctx =
-  Dashboard.page
-    (Dashboard.TopBar (TopBar.summary [Lucid.toHtml $ "Episode #" <> episodeNumText]) mempty)
-    (renderForm config form)
+  Dashboard.narrow $
+    Dashboard.page
+      (Dashboard.TopBar (TopBar.summary [Lucid.toHtml $ "Episode #" <> episodeNumText]) mempty)
+      (renderForm config form)
   where
     -- Extract from context
     showModel = ctx.eecShow

@@ -11,7 +11,7 @@ import API.Links (dashboardStationBlogLinks)
 import API.Types (DashboardStationBlogRoutes (..))
 import App.Auth.Roles (RoleAuth, Satisfies (..))
 import App.Dashboard.ShowContext (ShowContext (..))
-import App.Dashboard.Template (renderDashboardTemplate)
+import App.Dashboard.Template (renderDashboardNarrowTemplate)
 import App.Handler.Error (HandlerError, handleRedirectErrors, throwDatabaseError, throwNotFound)
 import App.Monad (AppM)
 import Component.DashboardFrame (DashboardNav (..))
@@ -99,7 +99,7 @@ handler blogPostId urlSlug (Satisfies _ auth) mFlash (foldHxReq -> hxRequest) =
         Log.logInfo "Authorized user accessing blog edit form" vd.sbevBlogPost.bpmId
         let editTemplate = template vd.sbevStorageBackend vd.sbevBlogPost vd.sbevTags vd.sbevUserMetadata
         lift $
-          renderDashboardTemplate
+          renderDashboardNarrowTemplate
             hxRequest
             mFlash
             vd.sbevUserMetadata

@@ -10,7 +10,7 @@ import API.Links (apiLinks)
 import API.Types (Routes (..))
 import App.Auth.Roles (RoleAuth, Satisfies (..))
 import App.Dashboard.ShowContext (ShowContext (..))
-import App.Dashboard.Template (renderDashboardTemplate)
+import App.Dashboard.Template (renderDashboardNarrowTemplate)
 import App.Handler.Error (HandlerError, handleHtmlErrors, throwUserSuspended)
 import App.Monad (AppM)
 import Component.DashboardFrame (DashboardNav (..))
@@ -41,7 +41,7 @@ handler (Satisfies _ auth) mFlash (foldHxReq -> hxRequest) =
   handleHtmlErrors "Profile edit" apiLinks.rootGet $ do
     when (UserMetadata.isSuspended auth.raMetadata) throwUserSuspended
     vd <- action auth.raUser auth.raMetadata
-    lift $ renderDashboardTemplate hxRequest mFlash vd.pefUserMetadata NoShow NavProfile (template vd.pefStorageBackend vd.pefUser vd.pefUserMetadata)
+    lift $ renderDashboardNarrowTemplate hxRequest mFlash vd.pefUserMetadata NoShow NavProfile (template vd.pefStorageBackend vd.pefUser vd.pefUserMetadata)
 
 --------------------------------------------------------------------------------
 

@@ -22,6 +22,7 @@ import Component.Banner qualified as Banner
 import Component.Button qualified as Button
 import Component.Card qualified as Card
 import Component.Choice qualified as Choice
+import Component.Column qualified as Column
 import Component.Field qualified as Field
 import Component.Input qualified as Input
 import Component.Modal qualified as Modal
@@ -38,7 +39,7 @@ import Lucid qualified
 -- | The classes that the Tailwind CDN always writes.
 --
 -- It holds every class of the buttons, the form controls, the badges, the
--- cards, the modals, and the top bar parts, the color classes of the banners, and the classes
+-- cards, the modals, the top bar parts, and the content column, the color classes of the banners, and the classes
 -- of other elements that showed the problem. It also holds the classes that
 -- place the remove button on an image thumbnail, because no component gives
 -- them.
@@ -54,6 +55,7 @@ safelist =
       <> Card.safelist
       <> Modal.safelist
       <> TopBar.safelist
+      <> Column.safelist
       <> ["max-h-64", "absolute", "top-1", "right-1"]
 
 -- | The @script@ element that sets @tailwind.config@.

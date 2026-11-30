@@ -10,7 +10,7 @@ import API.Links (apiLinks)
 import API.Types (Routes (..))
 import App.Auth.Roles (RoleAuth, Satisfies (..))
 import App.Dashboard.ShowContext (ShowContext (..))
-import App.Dashboard.Template (renderDashboardTemplate)
+import App.Dashboard.Template (renderDashboardNarrowTemplate)
 import App.Handler.Error (HandlerError, handleHtmlErrors)
 import App.Monad (AppM)
 import Component.DashboardFrame (DashboardNav (..))
@@ -48,7 +48,7 @@ handler (Satisfies _ auth) mFlash (foldHxReq -> hxRequest) =
   handleHtmlErrors "Blog post create form" apiLinks.rootGet $ do
     vd <- action auth.raMetadata
     lift $
-      renderDashboardTemplate
+      renderDashboardNarrowTemplate
         hxRequest
         mFlash
         vd.snvdUserMetadata

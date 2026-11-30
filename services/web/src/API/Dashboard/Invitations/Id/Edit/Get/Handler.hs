@@ -12,7 +12,7 @@ import API.Links (dashboardInvitationsLinks)
 import API.Types (DashboardInvitationsRoutes (..))
 import App.Auth.Roles (RoleAuth, Satisfies (..))
 import App.Dashboard.ShowContext (ShowContext (..))
-import App.Dashboard.Template (renderDashboardTemplate)
+import App.Dashboard.Template (renderDashboardNarrowTemplate)
 import App.Handler.Error (handleHtmlErrors, throwDatabaseError, throwNotFound, throwValidationError)
 import App.Monad (AppM)
 import Component.DashboardFrame (DashboardNav (..))
@@ -64,7 +64,7 @@ handler invitationId (Satisfies _ auth) mFlash (foldHxReq -> hxRequest) =
               sedMinDate = dateText (min today invitation.hiStartsOn)
             }
     lift $
-      renderDashboardTemplate hxRequest mFlash auth.raMetadata NoShow NavInvitations $
+      renderDashboardNarrowTemplate hxRequest mFlash auth.raMetadata NoShow NavInvitations $
         template invitation.hiId invitation.hiRecipientEmail editorData
 
 --------------------------------------------------------------------------------

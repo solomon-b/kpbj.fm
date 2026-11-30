@@ -15,7 +15,7 @@ import API.Links (apiLinks)
 import API.Types (Routes (..))
 import App.Auth.Roles (RoleAuth, Satisfies (..))
 import App.Dashboard.ShowContext (ShowContext (..))
-import App.Dashboard.Template (renderDashboardTemplate)
+import App.Dashboard.Template (renderDashboardNarrowTemplate)
 import App.Handler.Error (HandlerError, handleHtmlErrors, throwDatabaseError, throwNotFound)
 import App.Monad (AppM)
 import Component.DashboardFrame (DashboardNav (..))
@@ -67,7 +67,7 @@ handler productId (Satisfies _ auth) mFlash (foldHxReq -> hxRequest) =
   handleHtmlErrors "Product edit form" apiLinks.rootGet $ do
     vd <- action auth.raMetadata productId
     lift $
-      renderDashboardTemplate
+      renderDashboardNarrowTemplate
         hxRequest
         mFlash
         vd.pevUserMetadata

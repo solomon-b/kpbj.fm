@@ -47,6 +47,7 @@ library
     , Component.Button
     , Component.Card
     , Component.Choice
+    , Component.Column
     , Component.Field
     , Component.InfiniteScroll
     , Component.Input
@@ -80,6 +81,7 @@ test-suite kpbj-ui-test
     Component.ButtonSpec
     Component.CardSpec
     Component.ChoiceSpec
+    Component.ColumnSpec
     Component.FieldSpec
     Component.InputSpec
     Component.ModalSpec

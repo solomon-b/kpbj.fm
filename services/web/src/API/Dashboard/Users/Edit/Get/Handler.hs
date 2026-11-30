@@ -11,7 +11,7 @@ import API.Links (apiLinks)
 import API.Types
 import App.Auth.Roles (RoleAuth, Satisfies (..))
 import App.Dashboard.ShowContext (ShowContext (..))
-import App.Dashboard.Template (renderDashboardTemplate)
+import App.Dashboard.Template (renderDashboardNarrowTemplate)
 import App.Handler.Error (HandlerError, handleHtmlErrors, throwDatabaseError, throwNotFound)
 import App.Monad (AppM)
 import Component.DashboardFrame (DashboardNav (..))
@@ -68,7 +68,7 @@ handler targetUserId staff@(Satisfies _ auth) mFlash (foldHxReq -> hxRequest) =
   handleHtmlErrors "User edit" apiLinks.rootGet $ do
     vd <- action auth.raMetadata targetUserId
     let page = template (checkCanChangeRole staff) vd.uevBackend vd.uevTargetUser vd.uevTargetMetadata
-    lift $ renderDashboardTemplate hxRequest mFlash vd.uevUserMetadata NoShow NavUsers page
+    lift $ renderDashboardNarrowTemplate hxRequest mFlash vd.uevUserMetadata NoShow NavUsers page
 
 -- | Fetch target user and their metadata, or throw NotFound
 fetchTargetUserOrNotFound ::

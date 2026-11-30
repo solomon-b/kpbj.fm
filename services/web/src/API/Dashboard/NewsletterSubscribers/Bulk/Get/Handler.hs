@@ -9,7 +9,7 @@ import API.Links (apiLinks)
 import API.Types
 import App.Auth.Roles (RoleAuth, Satisfies (..))
 import App.Dashboard.ShowContext (ShowContext (..))
-import App.Dashboard.Template (renderDashboardTemplate)
+import App.Dashboard.Template (renderDashboardNarrowTemplate)
 import App.Handler.Error (handleHtmlErrors)
 import App.Monad (AppM)
 import Component.DashboardFrame (DashboardNav (..))
@@ -30,7 +30,7 @@ handler ::
 handler (Satisfies _ auth) mFlash (foldHxReq -> hxRequest) =
   handleHtmlErrors "Newsletter subscribers bulk add form" apiLinks.rootGet $ do
     lift $
-      renderDashboardTemplate
+      renderDashboardNarrowTemplate
         hxRequest
         mFlash
         auth.raMetadata

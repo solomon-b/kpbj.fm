@@ -12,6 +12,7 @@ import API.Types (DashboardEphemeralUploadsRoutes (..), DashboardRoutes (..))
 import App.Dashboard.Page qualified as Dashboard
 import App.Dashboard.ShowContext (ShowContext (..), ShowSection (..))
 import Component.Banner (BannerType (..))
+import Component.Column qualified as Column
 import Component.DashboardFrame (DashboardNav (..), sectionUrl)
 import Component.DashboardFrame qualified as DashboardFrame
 import Component.Flash (FlashMessage (..))
@@ -243,6 +244,24 @@ spec = describe "Component.DashboardFrame" $ do
     it "removes the snapshots that an older dashboard saved" $ do
       let (headHtml, _body) = Text.breakOn "</head>" (renderFrame NoShow [] NavEvents)
       headHtml `shouldSatisfy` Text.isInfixOf "localStorage.removeItem('htmx-history-cache')"
+
+  describe "the width of a page" $ do
+    let wide = Dashboard.page mempty (Lucid.p_ "content")
+        narrowColumn = LText.toStrict (Lucid.renderText (Column.column Column.Narrow (Lucid.p_ "content")))
+        frameOf = LText.toStrict . Lucid.renderText . DashboardFrame.template Nothing sampleUserMetadata Nothing NoShow [] NavEvents
+        swapOf = LText.toStrict . Lucid.renderText . DashboardFrame.htmxResponse sampleUserMetadata NoShow [] NavEvents
+
+    it "puts the body of a narrow page in the narrow column, in the frame and in a swap" $ do
+      frameOf (Dashboard.narrow wide) `shouldSatisfy` Text.isInfixOf narrowColumn
+      swapOf (Dashboard.narrow wide) `shouldSatisfy` Text.isInfixOf narrowColumn
+
+    it "gives the body of a wide page the full width" $ do
+      frameOf wide `shouldNotSatisfy` Text.isInfixOf narrowColumn
+      swapOf wide `shouldNotSatisfy` Text.isInfixOf narrowColumn
+      frameOf wide `shouldSatisfy` Text.isInfixOf "id=\"main-content\"><p>content</p></main>"
+
+    it "sets no maximum width on the main element, so a swap can change the width" $
+      openingTag "<main" (frameOf wide) `shouldNotSatisfy` Text.isInfixOf "max-w-"
 
   describe "htmxResponse" $ do
     it "puts the cookie script before the content of a show page" $ do

@@ -11,7 +11,7 @@ import API.Links (apiLinks)
 import API.Types
 import App.Auth.Roles (RoleAuth, Satisfies (..))
 import App.Dashboard.ShowContext (ShowContext (..))
-import App.Dashboard.Template (renderDashboardTemplate)
+import App.Dashboard.Template (renderDashboardNarrowTemplate)
 import App.Handler.Combinators (authorizeShow)
 import App.Handler.Error (HandlerError, handleHtmlErrors, throwNotFound)
 import App.Monad (AppM)
@@ -114,10 +114,10 @@ renderShowDetails backend hxRequest mFlash userMetadata showModel mPage = do
     Left err -> do
       Log.logAttention "Failed to fetch show details from database" (show err)
       let content = template backend showModel [] [] [] [] [] page
-      renderDashboardTemplate hxRequest mFlash userMetadata (ForShow showModel) NavShows content
+      renderDashboardNarrowTemplate hxRequest mFlash userMetadata (ForShow showModel) NavShows content
     Right (hosts, schedule, episodes, blogPosts, tags) -> do
       let content = template backend showModel episodes hosts schedule blogPosts tags page
-      renderDashboardTemplate hxRequest mFlash userMetadata (ForShow showModel) NavShows content
+      renderDashboardNarrowTemplate hxRequest mFlash userMetadata (ForShow showModel) NavShows content
 
 fetchShowDetails ::
   UTCTime ->
