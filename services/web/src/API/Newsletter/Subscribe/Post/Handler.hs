@@ -4,9 +4,9 @@
 --
 -- Inserts into @newsletter_subscribers@, and
 -- returns either a thank-you HTML fragment (which HTMX swaps in for the
--- form) or an OOB error banner. The form decoder refuses an invalid address. Duplicate emails are silently treated as
+-- form) or the form again with an OOB banner. The form decoder refuses an invalid address. Duplicate emails are silently treated as
 -- success so subscribers never see "you're already subscribed".
-module API.Newsletter.Subscribe.Post.Handler (handler, action, SubscribeResult (..)) where
+module API.Newsletter.Subscribe.Post.Handler (handler, action, resultResponse, SubscribeResult (..)) where
 
 --------------------------------------------------------------------------------
 
@@ -31,7 +31,7 @@ import Effects.Turnstile (WithCaptcha (..))
 import Effects.Turnstile qualified as Turnstile
 import Log qualified
 import Lucid qualified
-import Turnstile.Types (RemoteIp (..))
+import Turnstile.Types (RemoteIp (..), SiteKey)
 
 --------------------------------------------------------------------------------
 
@@ -64,16 +64,25 @@ handler mClientIp WithCaptcha {wcToken = mToken, wcForm = form} =
           signupForm Captcha.OnArrival mSiteKey (Just (sfEmail form))
           renderBanner Error "Subscription Failed" (Turnstile.visitorMessage reason)
       Turnstile.Passed -> do
-        result <- action form
-        case result of
-          SubscribeSuccess ->
-            pure thanksFragment
-          SubscribeBlockedCleaned ->
-            pure $
-              renderBanner
-                Warning
-                "Address previously bounced"
-                "This email address was previously marked undeliverable by our mail provider. Email us at contact@kpbj.fm to resubscribe."
+        mSiteKey <- lift Turnstile.siteKey
+        resultResponse mSiteKey form <$> action form
+
+-- | The response for the result of 'action'.
+resultResponse ::
+  -- | The site key for the widget of a form that comes back
+  Maybe SiteKey ->
+  SubscribeForm ->
+  SubscribeResult ->
+  Lucid.Html ()
+resultResponse mSiteKey form = \case
+  SubscribeSuccess -> thanksFragment
+  SubscribeBlockedCleaned -> do
+    -- The form comes back, so the visitor can try a different address.
+    signupForm Captcha.OnArrival mSiteKey (Just (sfEmail form))
+    renderBanner
+      Warning
+      "Address previously bounced"
+      "This email address was previously marked undeliverable by our mail provider. Email us at contact@kpbj.fm to resubscribe."
 
 --------------------------------------------------------------------------------
 

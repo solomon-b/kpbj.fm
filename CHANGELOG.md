@@ -18,6 +18,7 @@ All notable changes to KPBJ 95.9FM are documented in this file.
   - No new keys. Each form of an environment uses the Turnstile widget that the environment already has. The two widgets have new names in Terraform, "kpbj.fm public forms (prod)" and "kpbj.fm public forms (staging)", so the next `terraform apply` changes the names in place.
 
 ### Fixed
+- **The newsletter form stays on the page after a bounced address.** When a visitor gave an address that Mailchimp marked as `cleaned`, the response had only the warning banner. HTMX replaced the form with nothing, so the visitor had to load the page again to try a different address. The response now has the form, with the address in the field, and the banner.
 - **A link or a form on an account page no longer removes the header of the site.** The links and forms on the login, register, forgot password, reset password, and invitation pages had the HTMX target `body`. The server answers an HTMX request with the page content only, so the swap removed the logo, the player, and the navigation. An example is the "Forgot password?" link on the login page. The target is now `#main-content`. The "All invitations" link on the invitation preview goes to the dashboard, which has a different frame, so it is now a full page load.
 - **The docs name the correct recipe for the Terraform secrets.** `README.md`, `terraform/README.md`, and `PROVISIONING.md` said `just tf-edit-secrets`, which does not exist. They now say `just sops-edit-terraform`.
 
