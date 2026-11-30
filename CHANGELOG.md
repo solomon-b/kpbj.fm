@@ -4,6 +4,12 @@ All notable changes to KPBJ 95.9FM are documented in this file.
 
 ## [Unreleased]
 
+_No changes yet._
+
+---
+
+## [0.15.0] - 2026-11-29
+
 ### Added
 - **Email Sends page in the dashboard for admins.** The page at `/dashboard/email-sends` lists each email that the app sent, with the result of the send. A counts table shows the sends of the last 24 hours and the last 7 days for each label and status. The list has filters for the label and the status, and a search of the recipient and the subject. A failed send shows its error text under the row.
 - **The registration form has a CAPTCHA.** The form at `/user/register` shows a Cloudflare Turnstile widget at the left of the submit button. On a narrow screen, the button is below the widget. `POST /user/register` sends the token of the widget to the Turnstile siteverify API before it does any other work. A request that does not pass creates no user and no newsletter subscriber, and sends no email. The browser returns to the form with a message. Before, a bot used the form to send verification emails to the addresses of other people.
