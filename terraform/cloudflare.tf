@@ -384,7 +384,10 @@ resource "cloudflare_ruleset" "waf_custom" {
 # ──────────────────────────────────────────────────────────────
 #
 # One widget for each environment, so that the two secret keys are
-# separate. A hostname covers its subdomains, so the prod widget
+# separate. A widget belongs to a hostname and not to a form, so each
+# public form of an environment uses the same widget. The resource
+# names say "register" because the registration form was the first
+# one. A hostname covers its subdomains, so the prod widget
 # lists www.kpbj.fm and not kpbj.fm. With kpbj.fm, the prod site
 # key would also work on staging.kpbj.fm.
 #
@@ -400,14 +403,14 @@ locals {
 
 resource "cloudflare_turnstile_widget" "register_prod" {
   account_id = local.cloudflare_account_id
-  name       = "kpbj.fm registration form (prod)"
+  name       = "kpbj.fm public forms (prod)"
   domains    = ["www.kpbj.fm"]
   mode       = "managed"
 }
 
 resource "cloudflare_turnstile_widget" "register_staging" {
   account_id = local.cloudflare_account_id
-  name       = "kpbj.fm registration form (staging)"
+  name       = "kpbj.fm public forms (staging)"
   domains    = ["staging.kpbj.fm"]
   mode       = "managed"
 }

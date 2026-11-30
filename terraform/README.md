@@ -129,7 +129,7 @@ The private key lives in encrypted S3 backend state and in sops-encrypted YAML â
 
 ## Turnstile setup
 
-The registration form has a Cloudflare Turnstile widget. Terraform creates one widget for prod and one for staging. The web service rejects every registration until its secrets file has both keys.
+The public forms have a Cloudflare Turnstile widget: registration, forgot password, resend verification, and newsletter. Terraform creates one widget for prod and one for staging, and each form of an environment uses the same widget. The web service rejects every request from these forms until its secrets file has both keys.
 
 ```bash
 # 1. Add the Cloudflare account ID to the Terraform secrets as cloudflare_account_id.
