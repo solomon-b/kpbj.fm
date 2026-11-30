@@ -194,6 +194,10 @@ spec = describe "Component.DashboardFrame" $ do
                      "Store Settings"
                    ]
 
+    it "links the Status item to the stream status page" $ do
+      admin `shouldSatisfy` Text.isInfixOf "href=\"/dashboard/stream-status\""
+      admin `shouldNotSatisfy` Text.isInfixOf "stream-settings"
+
     it "hides the admin items from staff" $
       filter (`notElem` labelsOf staff) (labelsOf admin)
         `shouldBe` ["Status", "Analytics", "Email Sends", "Store Settings"]

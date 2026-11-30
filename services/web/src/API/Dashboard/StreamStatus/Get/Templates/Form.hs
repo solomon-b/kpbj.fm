@@ -1,7 +1,7 @@
 {-# LANGUAGE OverloadedRecordDot #-}
 {-# LANGUAGE QuasiQuotes #-}
 
-module API.Dashboard.StreamSettings.Get.Templates.Form
+module API.Dashboard.StreamStatus.Get.Templates.Form
   ( template,
     IcecastStatus (..),
   )
@@ -9,8 +9,8 @@ where
 
 --------------------------------------------------------------------------------
 
-import API.Links (dashboardStreamSettingsLinks)
-import API.Types (DashboardStreamSettingsRoutes (..))
+import API.Links (dashboardStreamStatusLinks)
+import API.Types (DashboardStreamStatusRoutes (..))
 import Component.Button ((&))
 import Component.Button qualified as Button
 import Component.Card qualified as Card
@@ -52,20 +52,20 @@ data IcecastStatus = IcecastStatus
 
 -- URL helpers
 restartIcecastUrl :: Links.URI
-restartIcecastUrl = Links.linkURI dashboardStreamSettingsLinks.restartIcecastPost
+restartIcecastUrl = Links.linkURI dashboardStreamStatusLinks.restartIcecastPost
 
 restartLiquidsoapUrl :: Links.URI
-restartLiquidsoapUrl = Links.linkURI dashboardStreamSettingsLinks.restartLiquidsoapPost
+restartLiquidsoapUrl = Links.linkURI dashboardStreamStatusLinks.restartLiquidsoapPost
 
 stopStreamUrl :: Links.URI
-stopStreamUrl = Links.linkURI dashboardStreamSettingsLinks.stopStreamPost
+stopStreamUrl = Links.linkURI dashboardStreamStatusLinks.stopStreamPost
 
 startStreamUrl :: Links.URI
-startStreamUrl = Links.linkURI dashboardStreamSettingsLinks.startStreamPost
+startStreamUrl = Links.linkURI dashboardStreamStatusLinks.startStreamPost
 
 --------------------------------------------------------------------------------
 
--- | Stream settings page template.
+-- | Stream status page template.
 --
 -- Shows stream status, playback history, and container management controls.
 -- Stream URLs are configured via environment variables, not editable here.

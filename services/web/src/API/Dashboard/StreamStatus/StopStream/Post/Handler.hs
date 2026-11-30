@@ -1,4 +1,4 @@
-module API.Dashboard.StreamSettings.Restart.Liquidsoap.Post.Handler (handler, action) where
+module API.Dashboard.StreamStatus.StopStream.Post.Handler (handler, action) where
 
 --------------------------------------------------------------------------------
 
@@ -20,26 +20,27 @@ import Lucid qualified
 
 --------------------------------------------------------------------------------
 
+-- | Stop the entire stream by stopping Liquidsoap then Icecast.
 handler ::
   Satisfies 'Admin RoleAuth ->
   AppM (Lucid.Html ())
 handler _ =
-  handleBannerErrors "Restart Liquidsoap" $ do
+  handleBannerErrors "Stop Stream" $ do
     result <- action
     pure $ case result of
-      WebhookSuccess -> renderBanner Success "Liquidsoap Restarting" "The Liquidsoap container is restarting. Audio playback will resume shortly."
-      WebhookNotConfigured -> renderBanner Error "Not Configured" "Webhook URL or secret is not configured. Cannot restart containers."
-      WebhookError _ -> renderBanner Error "Restart Failed" "Failed to restart Liquidsoap. Check server logs for details."
+      WebhookSuccess -> renderBanner Success "Stream Stopping" "Liquidsoap and Icecast are shutting down."
+      WebhookNotConfigured -> renderBanner Error "Not Configured" "Webhook URL or secret is not configured. Cannot stop stream."
+      WebhookError _ -> renderBanner Error "Stop Failed" "Failed to stop the stream. Check server logs for details."
 
 --------------------------------------------------------------------------------
 
--- | Business logic: call restart-liquidsoap webhook.
+-- | Business logic: call stop-stream webhook.
 action :: ExceptT HandlerError AppM WebhookResult
 action = do
   webhookConfig <- asks (Has.getter @WebhookConfig)
-  result <- lift $ callWebhook webhookConfig "restart-liquidsoap"
+  result <- lift $ callWebhook webhookConfig "stop-stream"
   case result of
-    WebhookSuccess -> Log.logInfo "Liquidsoap restart triggered" Aeson.Null
-    WebhookNotConfigured -> Log.logInfo "Webhook not configured for liquidsoap restart" Aeson.Null
-    WebhookError errMsg -> Log.logInfo "Liquidsoap restart failed" (Aeson.object ["error" .= errMsg])
+    WebhookSuccess -> Log.logInfo "Stream stop triggered" Aeson.Null
+    WebhookNotConfigured -> Log.logAttention "Webhook not configured for stream stop" Aeson.Null
+    WebhookError errMsg -> Log.logAttention "Stream stop failed" (Aeson.object ["error" .= errMsg])
   pure result

@@ -1,9 +1,7 @@
-module API.Dashboard.StreamSettings.Get.Route where
+module API.Dashboard.StreamStatus.Restart.Icecast.Post.Route where
 
 --------------------------------------------------------------------------------
 
-import App.Flash (ReadFlash)
-import Domain.Types.HxRequest (HxRequest)
 import Effects.Database.Tables.UserMetadata (UserRole (..))
 import Lucid qualified
 import Servant ((:>))
@@ -13,11 +11,11 @@ import Text.HTML (HTML)
 
 --------------------------------------------------------------------------------
 
--- | "GET /dashboard/stream-settings"
+-- | "POST /dashboard/stream-status/restart/icecast"
 type Route =
   "dashboard"
-    :> "stream-settings"
+    :> "stream-status"
+    :> "restart"
+    :> "icecast"
     :> RequireRole "cookie-auth" 'Admin
-    :> ReadFlash
-    :> Servant.Header "HX-Request" HxRequest
-    :> Servant.Get '[HTML] (Lucid.Html ())
+    :> Servant.Post '[HTML] (Lucid.Html ())

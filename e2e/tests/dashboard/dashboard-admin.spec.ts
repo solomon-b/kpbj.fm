@@ -82,7 +82,7 @@ test.describe("Admin dashboard", () => {
       [/^Shows$/, /\/dashboard\/shows/],
       ["Events", /\/dashboard\/events/],
       ["Station Blog", /\/dashboard\/station-blog/],
-      [/^Status$/, /\/dashboard\/stream-settings/],
+      [/^Status$/, /\/dashboard\/stream-status/],
     ];
     for (const [name, url] of pages) {
       await test.step(String(name), async () => {

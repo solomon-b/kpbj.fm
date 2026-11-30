@@ -2,11 +2,11 @@
 {-# LANGUAGE OverloadedRecordDot #-}
 {-# LANGUAGE ViewPatterns #-}
 
-module API.Dashboard.StreamSettings.Get.Handler (handler) where
+module API.Dashboard.StreamStatus.Get.Handler (handler) where
 
 --------------------------------------------------------------------------------
 
-import API.Dashboard.StreamSettings.Get.Templates.Form (IcecastStatus (..), template)
+import API.Dashboard.StreamStatus.Get.Templates.Form (IcecastStatus (..), template)
 import API.Links (apiLinks)
 import API.Types (Routes (..))
 import App.Auth.Roles (RoleAuth, Satisfies (..))
@@ -45,7 +45,7 @@ handler ::
   Maybe HxRequest ->
   AppM (Lucid.Html ())
 handler (Satisfies _ auth) mFlash (foldHxReq -> hxRequest) =
-  handleHtmlErrors "Stream settings" apiLinks.rootGet $ do
+  handleHtmlErrors "Stream status" apiLinks.rootGet $ do
     vd <- action auth.raMetadata
     lift $
       renderDashboardNarrowTemplate
@@ -53,13 +53,13 @@ handler (Satisfies _ auth) mFlash (foldHxReq -> hxRequest) =
         mFlash
         vd.ssvUserMetadata
         NoShow
-        NavStreamSettings
+        NavStreamStatus
         (template vd.ssvIcecastReachable vd.ssvIcecastStatus vd.ssvRecentHistory)
 
 --------------------------------------------------------------------------------
 
--- | All data needed to render the stream settings page.
-data StreamSettingsViewData = StreamSettingsViewData
+-- | All data needed to render the stream status page.
+data StreamStatusViewData = StreamStatusViewData
   { ssvUserMetadata :: UserMetadata.Model,
     ssvIcecastReachable :: Bool,
     ssvIcecastStatus :: Maybe IcecastStatus,
@@ -67,7 +67,7 @@ data StreamSettingsViewData = StreamSettingsViewData
   }
 
 -- | Business logic: fetch icecast status, playback history.
-action :: UserMetadata.Model -> ExceptT HandlerError AppM StreamSettingsViewData
+action :: UserMetadata.Model -> ExceptT HandlerError AppM StreamStatusViewData
 action userMetadata = do
   -- 1. Read stream config from environment
   streamCfg <- asks (getter @StreamConfig)
@@ -80,7 +80,7 @@ action userMetadata = do
   let recentHistory = fromRight [] historyResult
 
   pure
-    StreamSettingsViewData
+    StreamStatusViewData
       { ssvUserMetadata = userMetadata,
         ssvIcecastReachable = icecastReachable,
         ssvIcecastStatus = icecastStatus,

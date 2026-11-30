@@ -1,4 +1,4 @@
-module API.Dashboard.StreamSettings.Restart.Icecast.Post.Handler (handler, action) where
+module API.Dashboard.StreamStatus.StartStream.Post.Handler (handler, action) where
 
 --------------------------------------------------------------------------------
 
@@ -20,26 +20,27 @@ import Lucid qualified
 
 --------------------------------------------------------------------------------
 
+-- | Start the entire stream by starting Icecast then Liquidsoap.
 handler ::
   Satisfies 'Admin RoleAuth ->
   AppM (Lucid.Html ())
 handler _ =
-  handleBannerErrors "Restart Icecast" $ do
+  handleBannerErrors "Start Stream" $ do
     result <- action
     pure $ case result of
-      WebhookSuccess -> renderBanner Success "Icecast Restarting" "The Icecast container is restarting. Stream will be back shortly."
-      WebhookNotConfigured -> renderBanner Error "Not Configured" "Webhook URL or secret is not configured. Cannot restart containers."
-      WebhookError _ -> renderBanner Error "Restart Failed" "Failed to restart Icecast. Check server logs for details."
+      WebhookSuccess -> renderBanner Success "Stream Starting" "Icecast and Liquidsoap are starting up."
+      WebhookNotConfigured -> renderBanner Error "Not Configured" "Webhook URL or secret is not configured. Cannot start stream."
+      WebhookError _ -> renderBanner Error "Start Failed" "Failed to start the stream. Check server logs for details."
 
 --------------------------------------------------------------------------------
 
--- | Business logic: call restart-icecast webhook.
+-- | Business logic: call start-stream webhook.
 action :: ExceptT HandlerError AppM WebhookResult
 action = do
   webhookConfig <- asks (Has.getter @WebhookConfig)
-  result <- lift $ callWebhook webhookConfig "restart-icecast"
+  result <- lift $ callWebhook webhookConfig "start-stream"
   case result of
-    WebhookSuccess -> Log.logInfo "Icecast restart triggered" Aeson.Null
-    WebhookNotConfigured -> Log.logInfo "Webhook not configured for icecast restart" Aeson.Null
-    WebhookError errMsg -> Log.logInfo "Icecast restart failed" (Aeson.object ["error" .= errMsg])
+    WebhookSuccess -> Log.logInfo "Stream start triggered" Aeson.Null
+    WebhookNotConfigured -> Log.logAttention "Webhook not configured for stream start" Aeson.Null
+    WebhookError errMsg -> Log.logAttention "Stream start failed" (Aeson.object ["error" .= errMsg])
   pure result

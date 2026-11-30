@@ -33,7 +33,7 @@ All notable changes to KPBJ 95.9FM are documented in this file.
 - **The dashboard sidebar has one group for each subject.** Before, the ADMIN group held 12 items with no order.
   - The groups are My Show, Air Breaks, Stream, Content, People, and Store. The role of the user sets which items of a group show.
   - My Show holds the three items that follow the show selector. Station IDs and Ephemeral are in Air Breaks for every role. Before, Station IDs moved between two groups by role.
-  - Stream holds Timeline, Missing Episodes, Status, and Analytics. "Status" is the page that the sidebar called "STREAM". The page has no settings.
+  - Stream holds Timeline, Missing Episodes, Status, and Analytics. "Status" is the page that the sidebar called "STREAM". The page has no settings, so it moves from `/dashboard/stream-settings` to `/dashboard/stream-status`. The stream control actions move with it. A bookmark of the old URL no longer works.
   - Three items have clearer names: "Show Promos" for the station list of promos, "Underwriting Delivery", and "Store Settings".
   - The labels are in Title Case, as the top bar and the buttons are.
 - **The Timeline page uses the shared components and looks like the other dashboard tables.**

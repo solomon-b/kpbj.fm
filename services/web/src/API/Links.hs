@@ -46,7 +46,7 @@ module API.Links
     dashboardEventsLinks,
     dashboardUsersLinks,
     dashboardSitePagesLinks,
-    dashboardStreamSettingsLinks,
+    dashboardStreamStatusLinks,
     dashboardMissingEpisodesLink,
     dashboardEmailSendsLink,
     dashboardAnalyticsLinks,
@@ -188,9 +188,9 @@ dashboardUsersLinks = dashboardAdminLinks.users
 dashboardSitePagesLinks :: DashboardSitePagesRoutes (AsLink Link)
 dashboardSitePagesLinks = dashboardAdminLinks.sitePages
 
--- | Dashboard stream settings route links
-dashboardStreamSettingsLinks :: DashboardStreamSettingsRoutes (AsLink Link)
-dashboardStreamSettingsLinks = dashboardAdminLinks.streamSettings
+-- | Dashboard stream status route links
+dashboardStreamStatusLinks :: DashboardStreamStatusRoutes (AsLink Link)
+dashboardStreamStatusLinks = dashboardAdminLinks.streamStatus
 
 -- | Dashboard missing episodes link
 dashboardMissingEpisodesLink :: Link

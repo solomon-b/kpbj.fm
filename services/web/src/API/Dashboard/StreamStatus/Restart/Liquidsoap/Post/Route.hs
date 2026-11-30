@@ -1,4 +1,4 @@
-module API.Dashboard.StreamSettings.Restart.Liquidsoap.Post.Route where
+module API.Dashboard.StreamStatus.Restart.Liquidsoap.Post.Route where
 
 --------------------------------------------------------------------------------
 
@@ -11,10 +11,10 @@ import Text.HTML (HTML)
 
 --------------------------------------------------------------------------------
 
--- | "POST /dashboard/stream-settings/restart/liquidsoap"
+-- | "POST /dashboard/stream-status/restart/liquidsoap"
 type Route =
   "dashboard"
-    :> "stream-settings"
+    :> "stream-status"
     :> "restart"
     :> "liquidsoap"
     :> RequireRole "cookie-auth" 'Admin
