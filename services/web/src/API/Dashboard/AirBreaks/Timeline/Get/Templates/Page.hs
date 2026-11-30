@@ -38,6 +38,7 @@ import App.Dashboard.Page qualified as Dashboard
 import Component.Badge qualified as Badge
 import Component.Button qualified as Button
 import Component.Card qualified as Card
+import Component.DashboardFrame (mainContentSwap)
 import Component.SourceTypeBadge (sourceTypeBadge)
 import Component.Table qualified as Table
 import Component.TopBar qualified as TopBar
@@ -118,9 +119,9 @@ timelineUri = Links.linkURI . dashboardTimelineLink
 dayParam :: Day -> Text
 dayParam = Text.pack . formatTime defaultTimeLocale "%Y-%m-%d"
 
--- | A day as @FRI NOV 13@.
+-- | A day as @Fri Nov 13@.
 shortDay :: Day -> Text
-shortDay = Text.toUpper . Text.pack . formatTime defaultTimeLocale "%a %b %d"
+shortDay = Text.pack . formatTime defaultTimeLocale "%a %b %d"
 
 --------------------------------------------------------------------------------
 -- Problems
@@ -156,9 +157,9 @@ problemText p = case p.problemFlag of
     Text.unwords [clockTime window.swStart, showTitle window, "does not air"]
       <> maybe "" (\airing -> ": it overlaps " <> showTitle airing) mAiring
 
--- | The show title of a slot window, in capitals.
+-- | The show title of a slot window, as it is written.
 showTitle :: Episodes.SlotWindow -> Text
-showTitle window = Text.toUpper window.swShowTitle
+showTitle window = window.swShowTitle
 
 --------------------------------------------------------------------------------
 -- The table
@@ -179,22 +180,27 @@ renderTable view
           Table.TableConfig
             { Table.headers = [Table.ColumnHeader heading Table.AlignLeft | heading <- ["Start", "Length", "Type", "Title", "Cue"]],
               Table.wrapperClass = "overflow-x-auto",
-              Table.tableClass = Text.unwords ["w-full", Tokens.textSm]
+              Table.tableClass = "w-full"
             }
         $ forM_ view.tvSegments (renderSegment view)
 
 renderSegment :: TimelineView -> SegmentView -> Lucid.Html ()
 renderSegment view sv = do
-  Table.groupRow (segmentAnchor segment.segStart) 5 $ do
-    Lucid.toHtml (clockTime segment.segStart <> " – " <> clockTime segment.segEnd <> " · " <> maybe "UNSCHEDULED" showTitle sv.svSlot)
-    forM_ sv.svFlags $ \flag ->
-      Lucid.span_ [class_ $ base [Tokens.errorText]] $ Lucid.toHtml (" · " <> flagText flag)
+  -- The head of the segment: the time range in muted text, the title of the
+  -- show, and a badge for each flag.
+  Table.groupRow (segmentAnchor segment.segStart) 5 $
+    Lucid.div_ [class_ $ base ["flex", "flex-wrap", "items-center", Tokens.gap3]] $ do
+      Lucid.span_ [class_ $ base [Tokens.textSm, Tokens.fgMuted, "font-normal"]] $
+        Lucid.toHtml (clockTime segment.segStart <> " – " <> clockTime segment.segEnd)
+      Lucid.span_ $ Lucid.toHtml (maybe "Unscheduled" showTitle sv.svSlot)
+      forM_ sv.svFlags $ \flag ->
+        Badge.badge Badge.Compact Badge.Error (Lucid.toHtml (flagText flag))
   forM_ (fillerRuns segment.segItems) $ \case
     Single item -> renderItem view sv item
     FillerRun first rest -> do
       renderItem view sv first
       when (any (isCurrentItem view) rest) nowMarker
-      Lucid.tr_ [class_ $ base [Tokens.errorBg]] $ do
+      Lucid.tr_ [class_ $ base (Tokens.errorBg : Table.compactRowClasses)] $ do
         Lucid.td_ [class_ $ base cellClasses] (Lucid.toHtml (clockTimeSeconds (itemPlannedStart (NonEmpty.head rest))))
         Lucid.td_ [Lucid.colspan_ "4", class_ $ base (Tokens.errorText : cellClasses)] $
           Lucid.toHtml ([i|… #{length rest} more filler items, #{duration (sum (fmap itemSeconds rest))} in all|] :: Text)
@@ -204,10 +210,10 @@ renderSegment view sv = do
 -- | The flag text on a segment row.
 flagText :: Flag -> Text
 flagText = \case
-  NoPlayableEpisode _ Nothing -> "NO PLAYABLE EPISODE"
-  NoPlayableEpisode _ (Just _) -> "NO NEW EPISODE · RERUN"
-  LongFiller seconds -> [i|#{minutes seconds} MIN FILLER|]
-  DroppedSlot window _ -> showTitle window <> " DOES NOT AIR"
+  NoPlayableEpisode _ Nothing -> "No Playable Episode"
+  NoPlayableEpisode _ (Just _) -> "No New Episode · Rerun"
+  LongFiller seconds -> [i|#{minutes seconds} Min Filler|]
+  DroppedSlot window _ -> showTitle window <> " Does Not Air"
 
 renderItem :: TimelineView -> SegmentView -> Item -> Lucid.Html ()
 renderItem view sv item = do
@@ -217,14 +223,21 @@ renderItem view sv item = do
       Lucid.toHtml (clockTimeSeconds (itemPlannedStart item))
     Lucid.td_ [class_ $ base cellClasses] $ Lucid.toHtml (duration (itemSeconds item))
     Lucid.td_ [class_ $ base cellClasses] $ sourceTypeBadge sourceType
-    Lucid.td_ [class_ $ base ["w-full", "whitespace-normal", Tokens.px4, "py-1", "border-t", Tokens.borderMuted]] $ do
+    Lucid.td_ [class_ $ base ["w-full", "whitespace-normal", Tokens.px4, Tokens.py2, Tokens.textSm]] $ do
       case itemLink sv (itemContent item) of
-        Just uri -> Lucid.a_ [Lucid.href_ [i|/#{uri}|], class_ $ base ["underline"]] (Lucid.toHtml title)
-        Nothing -> Lucid.toHtml title
+        -- The title is bold, as the main column of the other tables is. The
+        -- link opens the page of the item inside the dashboard frame.
+        Just uri ->
+          Lucid.a_
+            ( [Lucid.href_ [i|/#{uri}|], class_ $ base [Tokens.fontBold, "hover:underline"]]
+                <> mainContentSwap uri
+            )
+            (Lucid.toHtml title)
+        Nothing -> Lucid.span_ [class_ $ base [Tokens.fgMuted]] (Lucid.toHtml title)
       when isCurrent $
         Lucid.span_ [class_ $ base ["ml-2"]] $
           Badge.badge Badge.Compact Badge.Warning "On Air"
-    Lucid.td_ [class_ $ base cellClasses] $ Lucid.toHtml (cueText item)
+    Lucid.td_ [class_ $ base (Tokens.fgMuted : cellClasses)] $ Lucid.toHtml (cueText item)
   where
     (sourceType, title) = describe (itemContent item)
     isCurrent = isCurrentItem view item
@@ -232,9 +245,12 @@ renderItem view sv item = do
       FillerContent -> any isLongFiller sv.svFlags
       EphemeralContent _ -> any isOnlyFill sv.svFlags
       _ -> False
+    -- The tint of a row with a status comes first, then the line and the
+    -- hover background of every row.
     rowClasses =
       [Tokens.warningBg | isCurrent]
         <> [Tokens.errorBg | isProblem, not isCurrent]
+        <> Table.compactRowClasses
 
 -- | The row that marks the current time.
 nowMarker :: Lucid.Html ()

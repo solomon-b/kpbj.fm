@@ -54,18 +54,17 @@ spec = describe "Component.Badge" $ do
       classSet (Badge.badge Compact Error "ARCHIVED")
         `shouldBe` sort (compact <> [tint "error", "text-[var(--theme-error)]"])
 
-  describe "Tall" $ do
-    it "renders an info badge with the old source type classes" $
-      classSet (Badge.badge Tall Info "ephemeral")
-        `shouldBe` sort (tall <> [tint "info", "text-[var(--theme-info)]"])
+    it "renders an info badge" $
+      classSet (Badge.badge Compact Info "Ephemeral")
+        `shouldBe` sort (compact <> [tint "info", "text-[var(--theme-info)]"])
 
     it "renders a muted badge with the muted tint" $
-      classSet (Badge.badge Tall Muted "filler")
-        `shouldBe` sort (tall <> [tint "fg-muted", "text-[var(--theme-fg-muted)]"])
+      classSet (Badge.badge Compact Muted "Filler")
+        `shouldBe` sort (compact <> [tint "fg-muted", "text-[var(--theme-fg-muted)]"])
 
     it "renders an inverse badge with the inverse colors" $
-      classSet (Badge.badge Tall Inverse "other")
-        `shouldBe` sort (tall <> ["bg-[var(--theme-bg-inverse)]", "text-[var(--theme-fg-inverse)]"])
+      classSet (Badge.badge Compact Inverse "Other")
+        `shouldBe` sort (compact <> ["bg-[var(--theme-bg-inverse)]", "text-[var(--theme-fg-inverse)]"])
 
   it "renders a span with the label inside" $
     render (Badge.badge Regular Success "Active")
@@ -78,9 +77,6 @@ regular = ["inline-block", "px-3", "py-1", "text-sm", "font-bold", "rounded"]
 
 compact :: [Text]
 compact = ["inline-block", "px-2", "py-1", "rounded", "text-xs", "font-bold"]
-
-tall :: [Text]
-tall = ["text-xs", "px-3", "py-2", "rounded"]
 
 -- | The 10% tint of a theme color, such as @tint "success"@.
 tint :: Text -> Text

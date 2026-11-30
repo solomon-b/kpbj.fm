@@ -40,12 +40,9 @@ import Lucid qualified
 data Shape
   = -- | Small text, bold. Most status badges in the dashboard tables use it.
     Regular
-  | -- | Extra small text, bold, less side padding. The blog post and episode
-    -- badges use it.
+  | -- | Extra small text, bold, less side padding. The blog post badges, the
+    -- episode badges, and the playout source type badge use it.
     Compact
-  | -- | Extra small text, normal weight, more vertical padding. The playout
-    -- source type badge uses it.
-    Tall
   deriving stock (Eq, Show, Enum, Bounded)
 
 -- | The colors of a badge.
@@ -71,7 +68,6 @@ shapeClasses :: Shape -> [Text]
 shapeClasses = \case
   Regular -> ["inline-block", Tokens.px3, "py-1", Tokens.textSm, Tokens.fontBold, "rounded"]
   Compact -> ["inline-block", "px-2", "py-1", "rounded", Tokens.textXs, Tokens.fontBold]
-  Tall -> [Tokens.textXs, Tokens.px3, Tokens.py2, "rounded"]
 
 toneClasses :: Tone -> [Text]
 toneClasses = \case

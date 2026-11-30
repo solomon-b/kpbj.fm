@@ -7,11 +7,13 @@ module API.Dashboard.AirBreaks.Timeline.Get.HandlerSpec where
 import API.Dashboard.AirBreaks.Timeline.Get.Handler (action)
 import API.Dashboard.AirBreaks.Timeline.Get.Templates.Page (DayKind (..), TimelineView (..), dayNav, template)
 import App.Dashboard.Page (Page (..), TopBar (..))
+import Component.Badge qualified as Badge
 import Component.Card qualified as Card
 import Component.Table qualified as Table
 import Control.Monad (void)
 import Control.Monad.IO.Class (liftIO)
 import Control.Monad.Trans.Except (runExceptT)
+import Data.Text qualified as Text
 import Data.Text.Lazy qualified as Lazy
 import Data.Time (LocalTime (..), TimeOfDay (..), UTCTime, fromGregorian)
 import Data.Time.Calendar (DayOfWeek (..))
@@ -53,6 +55,9 @@ spec =
       it "puts the items in the shared table, inside a table panel" . const $ usesSharedTable
       it "heads each segment with a group row of the shared table" . const $ usesGroupRows
       it "shows a day with no segments the empty state card" . const $ emptyDayCard
+      it "gives an item row the line and the hover of the rows in the other tables" . const $ rowsLikeOtherTables
+      it "shows the title of a show as it is written, and a flag as an error badge" . const $ segmentHeadLook
+      it "opens the page of an item inside the dashboard frame, from a bold link" . const $ itemLinkLook
 
 --------------------------------------------------------------------------------
 
@@ -147,9 +152,9 @@ showsRerun cfg = bracketAppM cfg $ do
   liftIO $ do
     Lazy.isInfixOf "has no playable episode: a rerun of episode 1 airs" page `shouldBe` True
     -- The flag stays, with a text of its own for a slot that a rerun covers.
-    Lazy.isInfixOf "NO NEW EPISODE · RERUN" page `shouldBe` True
-    Lazy.isInfixOf "NO PLAYABLE EPISODE" page `shouldBe` False
-    Lazy.isInfixOf ">rerun</span>" page `shouldBe` True
+    Lazy.isInfixOf "No New Episode · Rerun" page `shouldBe` True
+    Lazy.isInfixOf "No Playable Episode" page `shouldBe` False
+    Lazy.isInfixOf ">Rerun</span>" page `shouldBe` True
     Lazy.isInfixOf "Noon Show - Episode 1" page `shouldBe` True
 
 showsMissWithoutRerun :: TestDBConfig -> IO ()
@@ -158,8 +163,8 @@ showsMissWithoutRerun cfg = bracketAppM cfg $ do
   page <- renderedDay
   liftIO $ do
     Lazy.isInfixOf "has no playable episode" page `shouldBe` True
-    Lazy.isInfixOf "NO PLAYABLE EPISODE" page `shouldBe` True
-    Lazy.isInfixOf "rerun" page `shouldBe` False
+    Lazy.isInfixOf "No Playable Episode" page `shouldBe` True
+    Lazy.isInfixOf "Rerun" page `shouldBe` False
 
 --------------------------------------------------------------------------------
 -- The error tint of fill rows
@@ -263,6 +268,32 @@ emptyDayCard = do
           TimelineView {tvDay = fromGregorian 2025 1 6, tvKind = FutureDay, tvNow = hourAt 0, tvSegments = [], tvProblems = []}
   Lazy.isInfixOf (openingTag (Card.card Card.EmptyState [] mempty)) page `shouldBe` True
   Lazy.isInfixOf "<table" page `shouldBe` False
+
+-- | A page with a rerun and a flag, for the look tests.
+lookPage :: Lazy.Text
+lookPage = tintPage (RerunContent tintRerun) (NoPlayableEpisode tintSlot (Just tintRerun))
+
+-- | An item row has the classes of a dense row of the shared table.
+rowsLikeOtherTables :: Expectation
+rowsLikeOtherTables =
+  Lazy.isInfixOf (Lazy.fromStrict (Text.unwords Table.compactRowClasses)) lookPage `shouldBe` True
+
+-- | The head of a segment does not change the title to capitals, and the
+-- flag is a badge.
+segmentHeadLook :: Expectation
+segmentHeadLook = do
+  Lazy.isInfixOf "NOON SHOW" lookPage `shouldBe` False
+  Lazy.isInfixOf "Noon Show" lookPage `shouldBe` True
+  Lazy.isInfixOf (Lucid.renderText (Badge.badge Badge.Compact Badge.Error "No New Episode · Rerun")) lookPage `shouldBe` True
+
+-- | The title of an item with a page is a bold link, with no underline, that
+-- swaps the main content.
+itemLinkLook :: Expectation
+itemLinkLook = do
+  let link = Lazy.takeWhile (/= '>') (snd (Lazy.breakOn "<a href=\"/dashboard/episodes/noon-show/4\"" lookPage))
+  Lazy.isInfixOf "hx-target=\"#main-content\"" link `shouldBe` True
+  Lazy.isInfixOf (Lazy.fromStrict Tokens.fontBold) link `shouldBe` True
+  Lazy.isInfixOf " underline" link `shouldBe` False
 
 -- | The opening tag of the first element.
 openingTag :: Lucid.Html () -> Lazy.Text
