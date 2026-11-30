@@ -4,19 +4,21 @@ module Test.Samples
     sampleShow,
     sampleEpisode,
     sampleShowBlogPost,
+    sampleSlot,
     sampleUserMetadata,
   )
 where
 
 --------------------------------------------------------------------------------
 
-import Data.Time (UTCTime (..), fromGregorian)
+import Data.Time (DayOfWeek (..), UTCTime (..), fromGregorian)
 import Domain.Types.DisplayName (mkDisplayNameUnsafe)
 import Domain.Types.FullName (mkFullNameUnsafe)
 import Domain.Types.PostStatus (BlogPostStatus (..))
 import Domain.Types.Slug (mkSlug)
 import Effects.Database.Tables.Episodes qualified as Episodes
 import Effects.Database.Tables.ShowBlogPosts qualified as ShowBlogPosts
+import Effects.Database.Tables.ShowSchedule qualified as ShowSchedule
 import Effects.Database.Tables.Shows qualified as Shows
 import Effects.Database.Tables.User qualified as User
 import Effects.Database.Tables.UserMetadata qualified as UserMetadata
@@ -79,6 +81,23 @@ sampleShowBlogPost =
       ShowBlogPosts.publishedAt = Just sampleTime,
       ShowBlogPosts.createdAt = sampleTime,
       ShowBlogPosts.updatedAt = sampleTime
+    }
+
+-- | The open slot of schedule template 7 of 'sampleShow' on the given day of
+-- December 2025. It runs from 8 PM to 10 PM Pacific time.
+sampleSlot ::
+  -- | Day of December 2025. Use a day before the 31st.
+  Int ->
+  ShowSchedule.UpcomingShowDate
+sampleSlot day =
+  ShowSchedule.UpcomingShowDate
+    { ShowSchedule.usdId = Shows.Id 1,
+      ShowSchedule.usdTemplateId = ShowSchedule.TemplateId 7,
+      ShowSchedule.usdShowDate = fromGregorian 2025 12 day,
+      ShowSchedule.usdDayOfWeek = Sunday,
+      -- 8 PM Pacific standard time is 4 AM UTC on the next day.
+      ShowSchedule.usdStartTime = UTCTime (fromGregorian 2025 12 (day + 1)) (4 * 3600),
+      ShowSchedule.usdEndTime = UTCTime (fromGregorian 2025 12 (day + 1)) (6 * 3600)
     }
 
 -- | A host with the name "Test Host".

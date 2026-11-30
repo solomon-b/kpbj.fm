@@ -645,6 +645,7 @@ library
     Component.ScheduleEditor
     Component.Flash
     Component.Form.Hints
+    Component.Form.ScheduleSlot
     Component.Captcha
     Component.Card.BlogPost
     Component.Card.Episode
@@ -855,7 +856,9 @@ test-suite kpbj-web-test
        API.Dashboard.MissingEpisodes.Get.HandlerSpec
        API.Dashboard.Blogs.Slug.Get.TemplatesSpec
        API.Dashboard.EmailSends.Get.TemplatesSpec
+       API.Dashboard.Episodes.Slug.Edit.Get.TemplatesSpec
        API.Dashboard.Episodes.Slug.Get.TemplatesSpec
+       API.Dashboard.Shows.Slug.Episode.New.Get.TemplatesSpec
        API.Dashboard.StationBlog.Slug.Get.TemplatesSpec
        API.Dashboard.Users.Detail.Get.TemplatesSpec
        API.Dashboard.Shows.Get.HandlerSpec

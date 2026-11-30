@@ -41,6 +41,7 @@ import API.Dashboard.Episodes.Get.HandlerSpec qualified as DashboardEpisodesGetH
 import API.Dashboard.Episodes.Redirect.HandlerSpec qualified as DashboardEpisodesRedirectHandler
 import API.Dashboard.Episodes.Slug.Delete.HandlerSpec qualified as DashboardEpisodesDeleteHandler
 import API.Dashboard.Episodes.Slug.Edit.Get.HandlerSpec qualified as EpisodeEditHandler
+import API.Dashboard.Episodes.Slug.Edit.Get.TemplatesSpec qualified as EpisodeEditTemplates
 import API.Dashboard.Episodes.Slug.Edit.Post.HandlerSpec qualified as DashboardEpisodesEditPostHandler
 import API.Dashboard.Episodes.Slug.Get.HandlerSpec qualified as DashboardEpisodesSlugGetHandler
 import API.Dashboard.Episodes.Slug.Get.TemplatesSpec qualified as EpisodeDetailTemplates
@@ -66,6 +67,7 @@ import API.Dashboard.Shows.Slug.Delete.HandlerSpec qualified as DashboardShowsDe
 import API.Dashboard.Shows.Slug.Edit.Get.HandlerSpec qualified as DashboardShowsSlugEditGetHandler
 import API.Dashboard.Shows.Slug.Edit.Post.HandlerSpec qualified as DashboardShowsEditPostHandler
 import API.Dashboard.Shows.Slug.Edit.Post.ScheduleDiffSpec qualified as ScheduleDiff
+import API.Dashboard.Shows.Slug.Episode.New.Get.TemplatesSpec qualified as EpisodeNewTemplates
 import API.Dashboard.Shows.Slug.Episode.New.Post.HandlerSpec qualified as DashboardShowsEpisodeNewPostHandler
 import API.Dashboard.Shows.Slug.Get.HandlerSpec qualified as DashboardShowsSlugGetHandler
 import API.Dashboard.Shows.Slug.Promos.Id.Delete.HandlerSpec qualified as DashboardShowPromosDeleteHandler
@@ -186,6 +188,8 @@ main = do
     EmailSendsTemplates.spec
     UserDetailTemplates.spec
     EpisodeDetailTemplates.spec
+    EpisodeEditTemplates.spec
+    EpisodeNewTemplates.spec
     ShowBlogDetailTemplates.spec
     StationBlogDetailTemplates.spec
     IcecastStatus.spec

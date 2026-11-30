@@ -13,6 +13,7 @@ import API.Links (dashboardEpisodesLinks, rootLink)
 import API.Types
 import App.Dashboard.Page qualified as Dashboard
 import Component.Form.Hints (markdownHint)
+import Component.Form.ScheduleSlot (SlotChoice (..), scheduleSlotField)
 import Component.TopBar qualified as TopBar
 import Component.TrackListingEditor qualified as TrackListingEditor
 import Data.Maybe (fromMaybe)
@@ -21,8 +22,6 @@ import Data.Text (Text)
 import Data.Text qualified as Text
 import Data.Text.Display (display)
 import Data.Time (UTCTime)
-import Design (base, class_)
-import Design.Tokens qualified as Tokens
 import Domain.Types.Slug (Slug)
 import Domain.Types.StorageBackend (StorageBackend, buildMediaUrl)
 import Effects.Database.Tables.EpisodeTags qualified as EpisodeTags
@@ -112,13 +111,6 @@ template ctx =
     audioUrl = maybe "" (buildMediaUrl backend) episode.audioFilePath
     artworkUrl = maybe "" (buildMediaUrl backend) episode.artworkUrl
 
-    -- Encode the schedule slot as "template_id|air_date" for the form.
-    -- The form does not send the air time. The handler reads the air time from
-    -- the template, so the form cannot ask for a time the slot does not hold.
-    encodeScheduleValue :: ShowSchedule.UpcomingShowDate -> Text.Text
-    encodeScheduleValue usd =
-      display (ShowSchedule.usdTemplateId usd) <> "|" <> Text.pack (show $ ShowSchedule.usdShowDate usd)
-
     postUrl = [i|/dashboard/episodes/#{showSlugText}/#{episodeNumText}/edit|]
 
     config :: FormConfig
@@ -128,6 +120,7 @@ template ctx =
           fcMethod = "post",
           fcHtmxTarget = Just "#main-content",
           fcFooterLook = DashboardFooter,
+          fcSectionLook = CardSections,
           fcHtmxSwap = Just "innerHTML"
         }
 
@@ -139,35 +132,9 @@ template ctx =
     form = do
       section "EPISODE DETAILS" $ do
         -- Schedule slot section (only shown if episode is in future or user is staff)
-        when allowScheduleChange $ do
-          section "SCHEDULE SLOT" $ do
-            case (mCurrentSlot, upcomingDates) of
-              (Nothing, []) ->
-                -- Unscheduled with no available slots — read-only display
-                plain $
-                  Lucid.div_ $ do
-                    Lucid.label_ [class_ $ base ["block", Tokens.fontBold, Tokens.mb2]] "Scheduled Date"
-                    Lucid.div_
-                      [class_ $ base [Tokens.fullWidth, Tokens.p3, Tokens.border2, Tokens.borderDefault, Tokens.bgAlt, "font-mono", Tokens.textSm]]
-                      "Unscheduled"
-                    Lucid.p_
-                      [class_ $ base [Tokens.textSm, Tokens.fgMuted, "mt-2", "italic"]]
-                      "No available time slots."
-              (Nothing, _) ->
-                -- Unscheduled with available slots — allow assigning
-                selectField "scheduled_date" $ do
-                  label "Scheduled Date"
-                  hint "Choose when this episode will air"
-                  addOptionSelected "" "Unscheduled (Current)"
-                  mapM_ (\usd -> addOption (encodeScheduleValue usd) (display usd)) upcomingDates
-              (Just currentSlot, _) ->
-                -- Scheduled — allow rescheduling, or clearing the slot
-                selectField "scheduled_date" $ do
-                  label "Scheduled Date"
-                  hint "Choose when this episode will air"
-                  addOptionSelected (encodeScheduleValue currentSlot) (display currentSlot <> " (Current)")
-                  mapM_ (\usd -> addOption (encodeScheduleValue usd) (display usd)) upcomingDates
-                  addOption "" "Unscheduled"
+        when allowScheduleChange $
+          section "SCHEDULE SLOT" $
+            scheduleSlotField (maybe Unscheduled Scheduled mCurrentSlot) upcomingDates
 
         textareaField "description" 6 $ do
           label "Description"

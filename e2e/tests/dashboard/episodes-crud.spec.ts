@@ -47,16 +47,16 @@ test.describe("Episodes CRUD", () => {
 
   test("submit without audio file shows server error", async ({ page }) => {
     await page.goto(NEW_URL);
-    // Select the first available date.
-    const select = page.locator('select[name="scheduled_date"]');
-    const value = await select.locator("option:not([value=''])").first().getAttribute("value");
-    await select.selectOption(value!);
+    // Select the first available date. Each date is a tile: a label around
+    // a radio input that is hidden from view.
+    const value = await page
+      .locator('input[name="scheduled_date"]:not([value=""])')
+      .first()
+      .getAttribute("value");
+    await page.locator(`label[for="scheduled_date-${value}"]`).click();
     await page.locator('textarea[name="description"]').fill("Test description for missing audio validation.");
     // Bypass client-side validation.
     await page.locator('textarea[name="description"]').evaluate((el) => {
-      el.removeAttribute("required");
-    });
-    await select.evaluate((el) => {
       el.removeAttribute("required");
     });
     await page.getByRole("button", { name: "SUBMIT" }).click();
@@ -68,11 +68,11 @@ test.describe("Episodes CRUD", () => {
 
     // Select the last available scheduled date to avoid collision with
     // episode-schedule.spec.ts which picks the first date concurrently.
-    const select = page.locator('select[name="scheduled_date"]');
-    const options = select.locator("option:not([value=''])");
+    const options = page.locator('input[name="scheduled_date"]:not([value=""])');
     const count = await options.count();
     expect(count).toBeGreaterThanOrEqual(1);
-    await select.selectOption((await options.nth(count - 1).getAttribute("value"))!);
+    const lastValue = await options.nth(count - 1).getAttribute("value");
+    await page.locator(`label[for="scheduled_date-${lastValue}"]`).click();
 
     await page.locator('textarea[name="description"]').fill(episodeDescription);
     await page.locator('input[name="tags"]').fill("e2e, playwright");

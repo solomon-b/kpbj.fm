@@ -17,6 +17,7 @@ import Lucid.Form.Builder
   ( FooterLook (..),
     FormBuilder,
     FormConfig (..),
+    SectionLook (..),
     addOption,
     addOptionSelected,
     addOptionSelectedWithDesc,
@@ -39,6 +40,7 @@ import Lucid.Form.Builder
     radioField,
     renderForm,
     required,
+    section,
     selectField,
     stagedAudioField,
     stagedImageField,
@@ -237,6 +239,26 @@ inputSpec = describe "Lucid.Form.Builder.Render inputs" $ do
       html `shouldSatisfy` Text.isInfixOf "&#39;p-2 -m-2 border border-[var(--theme-error)]&#39;: showErrors &amp;&amp; !fields.choice.isValid"
       html `shouldSatisfy` Text.isInfixOf "x-model=\"fields.choice.value\""
       html `shouldSatisfy` Text.isInfixOf "x-on:change=\"showErrors &amp;&amp; validateChoice()\""
+
+  describe "a section" $ do
+    let sectionForm config =
+          LText.toStrict . Lucid.renderText $
+            renderForm config {fcAction = "/save"} $
+              section "DETAILS" (textField "title" (label "Title"))
+
+    it "has the flat look by default" $ do
+      let html = sectionForm defaultFormConfig
+      html `shouldSatisfy` Text.isInfixOf "<section class=\"fb-section\">"
+
+    it "is a detail card with the card look" $ do
+      let html = sectionForm defaultFormConfig {fcSectionLook = CardSections}
+      html `shouldSatisfy` Text.isInfixOf "<section class=\"bg-[var(--theme-bg)] rounded p-6\">"
+      html `shouldNotSatisfy` Text.isInfixOf "\"fb-section\""
+
+    it "keeps the title and the content of the section with the card look" $ do
+      let html = sectionForm defaultFormConfig {fcSectionLook = CardSections}
+      html `shouldSatisfy` Text.isInfixOf "<h2 class=\"fb-section-title\">DETAILS</h2>"
+      html `shouldSatisfy` Text.isInfixOf "<div class=\"fb-section-content\">"
 
   describe "a tiles field" $ do
     let html =

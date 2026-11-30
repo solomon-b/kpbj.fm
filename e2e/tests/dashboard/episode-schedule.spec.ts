@@ -14,9 +14,10 @@ import { ADMIN_AUTH, HOST_AUTH } from "../../playwright.config";
 // episode for sunday-morning-jazz with description
 // "Unscheduled jazz episode for e2e testing".
 //
-// Form builder note: the select field always renders a disabled "Select..."
-// placeholder as the first <option>. Template options added via addOption are
-// NOT pre-selected, so the placeholder is the default selected option.
+// Form builder note: the schedule field is a group of tiles. Each tile is a
+// label around a radio input with the name "scheduled_date". The input is
+// hidden from view, so a test clicks the label. The tile for no slot has an
+// empty value.
 // ---------------------------------------------------------------------------
 
 const SHOW_SLUG = "sunday-morning-jazz";
@@ -48,19 +49,33 @@ async function submitAndWaitForList(page: Page) {
   await expect(page.locator("#banner-container")).toContainText(/updated/i);
 }
 
-// The value of the slot option marked "(Current)".
+// The radio input of the tile with the given value.
+function slotInput(page: Page, value: string) {
+  return page.locator(`input[name="scheduled_date"][value="${value}"]`);
+}
+
+// Select the tile with the given value. The empty value is the tile for no
+// slot.
+async function selectSlot(page: Page, value: string) {
+  await page.locator(`label[for="scheduled_date-${value}"]`).click();
+  await expect(slotInput(page, value)).toBeChecked();
+}
+
+// The value of the slot tile marked "CURRENT".
 async function currentSlot(page: Page): Promise<string> {
-  const option = page.locator('select[name="scheduled_date"] option', { hasText: "(Current)" });
-  await expect(option).toBeAttached();
-  const value = await option.getAttribute("value");
+  const input = page
+    .locator("label", { hasText: "CURRENT" })
+    .locator('input[name="scheduled_date"]');
+  await expect(input).toBeAttached();
+  const value = await input.getAttribute("value");
   expect(value).toBeTruthy();
   return value!;
 }
 
-// The values of the slot options that can be picked.
+// The values of the slot tiles that can be picked.
 async function slotOptions(page: Page): Promise<string[]> {
   return await page
-    .locator("select[name='scheduled_date'] option:not([value='']):not([disabled])")
+    .locator("input[name='scheduled_date']:not([value='']):not([disabled])")
     .evaluateAll((els) => els.map((el) => el.getAttribute("value") ?? ""));
 }
 
@@ -100,8 +115,6 @@ test.describe("Schedule state transitions", () => {
   test.use({ storageState: ADMIN_AUTH });
 
   test("unscheduled episode moves through the schedule states", async ({ page }) => {
-    const select = page.locator('select[name="scheduled_date"]');
-
     await test.step("list and detail show the episode as unscheduled", async () => {
       await page.goto(LIST_URL);
       await expect(unscheduledRow(page)).toContainText("UNSCHEDULED");
@@ -112,7 +125,9 @@ test.describe("Schedule state transitions", () => {
 
     await test.step("keep unscheduled episode unscheduled on edit", async () => {
       await navigateToEdit(page);
-      await select.selectOption({ label: "Unscheduled (Current)" });
+      // The tile for no slot is selected when the form opens.
+      await expect(slotInput(page, "")).toBeChecked();
+      await selectSlot(page, "");
       await submitAndWaitForList(page);
       await expect(unscheduledRow(page)).toContainText("UNSCHEDULED");
     });
@@ -121,15 +136,17 @@ test.describe("Schedule state transitions", () => {
       await navigateToEdit(page);
       const [firstSlot] = await slotOptions(page);
       expect(firstSlot).toBeTruthy();
-      await select.selectOption(firstSlot);
+      await selectSlot(page, firstSlot);
       await submitAndWaitForList(page);
       await expect(unscheduledRow(page)).not.toContainText("UNSCHEDULED");
     });
 
     await test.step("keep current slot on scheduled episode", async () => {
       await navigateToEdit(page);
-      // The form defaults to the "Select..." placeholder.
-      await select.selectOption(await currentSlot(page));
+      // The tile of the current slot is selected when the form opens.
+      const current = await currentSlot(page);
+      await expect(slotInput(page, current)).toBeChecked();
+      await selectSlot(page, current);
       await submitAndWaitForList(page);
       await expect(unscheduledRow(page)).not.toContainText("UNSCHEDULED");
     });
@@ -139,7 +156,7 @@ test.describe("Schedule state transitions", () => {
       const current = await currentSlot(page);
       const other = (await slotOptions(page)).find((v) => v && v !== current);
       expect(other).toBeTruthy();
-      await select.selectOption(other!);
+      await selectSlot(page, other!);
       await submitAndWaitForList(page);
       await expect(unscheduledRow(page)).not.toContainText("UNSCHEDULED");
     });
