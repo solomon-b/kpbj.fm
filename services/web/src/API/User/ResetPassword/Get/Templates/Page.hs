@@ -58,7 +58,7 @@ resetPasswordFormConfig postUrl =
   defaultFormConfig
     { fcAction = postUrl,
       fcMethod = "post",
-      fcHtmxTarget = Just "body"
+      fcHtmxTarget = Just "#main-content"
     }
 
 --------------------------------------------------------------------------------

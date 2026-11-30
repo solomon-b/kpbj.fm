@@ -59,7 +59,7 @@ template =
           [ Lucid.href_ [i|/#{userForgotPasswordGetUrl}|],
             hxGet_ [i|/#{userForgotPasswordGetUrl}|],
             hxSwap_ "innerHTML",
-            hxTarget_ "body",
+            hxTarget_ "#main-content",
             hxPushUrl_ "true",
             class_ $ base [Tokens.bgInverse, Tokens.fgInverse, Tokens.px6, "py-3", Tokens.fontBold, Tokens.hoverBg, "inline-block"]
           ]
@@ -72,7 +72,7 @@ template =
           [ Lucid.href_ [i|/#{userLoginGetUrl}|],
             hxGet_ [i|/#{userLoginGetUrl}|],
             hxSwap_ "innerHTML",
-            hxTarget_ "body",
+            hxTarget_ "#main-content",
             hxPushUrl_ "true",
             class_ $ base [Tokens.fontBold, Tokens.fgPrimary, "hover:underline"]
           ]

@@ -5,6 +5,7 @@ All notable changes to KPBJ 95.9FM are documented in this file.
 ## [Unreleased]
 
 ### Fixed
+- **A link or a form on an account page no longer removes the header of the site.** The links and forms on the login, register, forgot password, reset password, and invitation pages had the HTMX target `body`. The server answers an HTMX request with the page content only, so the swap removed the logo, the player, and the navigation. An example is the "Forgot password?" link on the login page. The target is now `#main-content`. The "All invitations" link on the invitation preview goes to the dashboard, which has a different frame, so it is now a full page load.
 - **The docs name the correct recipe for the Terraform secrets.** `README.md`, `terraform/README.md`, and `PROVISIONING.md` said `just tf-edit-secrets`, which does not exist. They now say `just sops-edit-terraform`.
 
 ---

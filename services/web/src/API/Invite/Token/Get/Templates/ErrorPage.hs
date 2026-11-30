@@ -33,7 +33,7 @@ template =
         [ Lucid.href_ homeUrl,
           hxGet_ homeUrl,
           hxSwap_ "innerHTML",
-          hxTarget_ "body",
+          hxTarget_ "#main-content",
           hxPushUrl_ "true",
           class_ $ base [Tokens.linkText]
         ]
