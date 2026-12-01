@@ -4,6 +4,12 @@ All notable changes to KPBJ 95.9FM are documented in this file.
 
 ## [Unreleased]
 
+_No changes yet._
+
+---
+
+## [0.16.0] - 2026-11-30
+
 ### Added
 - **Three more public forms have a CAPTCHA.** The forgot password form, the button that sends the verification email again, and the newsletter form on the homepage now have a Cloudflare Turnstile widget. `POST /user/forgot-password`, `POST /user/verify-email/resend`, and `POST /api/newsletter/subscribe` check the token of the widget before they do any other work. A request that does not pass sends no email and adds no subscriber. Before, a bot could use these routes to send email to the addresses of other people, and to fill the newsletter list (#247).
   - The forgot password form shows the widget at the left of the submit button, as the registration form does. A request that does not pass returns to the form with a message.
