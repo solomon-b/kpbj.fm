@@ -64,7 +64,7 @@ import Servant.Links qualified as Links
 --------------------------------------------------------------------------------
 
 handler ::
-  Satisfies 'UserMetadata.Admin RoleAuth ->
+  Satisfies 'UserMetadata.Staff RoleAuth ->
   Maybe AnalyticsRange ->
   Maybe FlashMessage ->
   Maybe HxRequest ->

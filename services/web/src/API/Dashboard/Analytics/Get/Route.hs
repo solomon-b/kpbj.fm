@@ -18,7 +18,7 @@ import Text.HTML (HTML)
 type Route =
   "dashboard"
     :> "analytics"
-    :> RequireRole "cookie-auth" 'Admin
+    :> RequireRole "cookie-auth" 'Staff
     :> Servant.QueryParam "range" AnalyticsRange
     :> ReadFlash
     :> Servant.Header "HX-Request" HxRequest

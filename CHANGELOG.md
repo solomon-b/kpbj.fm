@@ -4,7 +4,8 @@ All notable changes to KPBJ 95.9FM are documented in this file.
 
 ## [Unreleased]
 
-_No changes yet._
+### Changed
+- **Staff can open the analytics page.** The route `GET /dashboard/analytics` now admits Staff and Admin users. Before, it admitted only Admin users. The sidebar already showed the link to Staff users.
 
 ---
 
