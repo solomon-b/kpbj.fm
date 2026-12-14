@@ -137,7 +137,7 @@ getTopShows start end n =
 -- Returns 'Nothing' if there are no play events in the range.
 getTotalPlays :: UTCTime -> UTCTime -> Hasql.Statement () (Maybe Int64)
 getTotalPlays start end =
-  fmap getOneColumn
+  (getOneColumn =<<)
     <$> interp
       False
       [sql|

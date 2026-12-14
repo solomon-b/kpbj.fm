@@ -166,7 +166,7 @@ getSnapshotBuckets = \case
 getPeakInRange :: Span -> Hasql.Statement () (Maybe Int64)
 getPeakInRange = \case
   Window start end ->
-    fmap getOneColumn
+    (getOneColumn =<<)
       <$> interp
         False
         [sql|
@@ -176,7 +176,7 @@ getPeakInRange = \case
         |]
   PacificDays firstDay lastDay ->
     let (start, end) = pacificBounds firstDay lastDay
-     in fmap getOneColumn
+     in (getOneColumn =<<)
           <$> interp
             False
             [sql|
@@ -223,7 +223,7 @@ getHourlyHeatmap = \case
 getAverageInRange :: Span -> Hasql.Statement () (Maybe Double)
 getAverageInRange = \case
   Window start end ->
-    fmap getOneColumn
+    (getOneColumn =<<)
       <$> interp
         False
         [sql|
@@ -233,7 +233,7 @@ getAverageInRange = \case
         |]
   PacificDays firstDay lastDay ->
     let (start, end) = pacificBounds firstDay lastDay
-     in fmap getOneColumn
+     in (getOneColumn =<<)
           <$> interp
             False
             [sql|

@@ -39,6 +39,9 @@ spec =
           it "puts a snapshot near midnight UTC in the Pacific day before DST ends" (daylightTime span')
         it "leaves out snapshots after the end of the window" windowEnd
         it "leaves out snapshots after the last Pacific day" lastDay
+      describe "getPeakInRange and getAverageInRange" $
+        forM_ emptySpans $ \(name, span') ->
+          it ("return Nothing for a " <> name <> " with no snapshots") (emptySpan span')
       describe "getSnapshotBuckets" $ do
         it "starts each day bucket at midnight Pacific" dailyBuckets
         it "averages the snapshots of each hour" hourlyBuckets
@@ -54,6 +57,21 @@ spans =
   [ ("Window", UUT.Window (utc 2026 10 1) (utc 2026 12 1)),
     ("PacificDays", UUT.PacificDays (day 2026 10 1) (day 2026 11 30))
   ]
+
+-- | Spans in December 2026, after every fixture snapshot.
+emptySpans :: [(String, UUT.Span)]
+emptySpans =
+  [ ("Window", UUT.Window (utc 2026 12 1) (utc 2027 1 1)),
+    ("PacificDays", UUT.PacificDays (day 2026 12 1) (day 2026 12 31))
+  ]
+
+-- | The aggregates return one row with a NULL value when the span has no
+-- snapshots.
+emptySpan :: UUT.Span -> TestDBConfig -> IO ()
+emptySpan span' cfg = do
+  peak <- withSnapshots cfg (UUT.getPeakInRange span')
+  avg <- withSnapshots cfg (UUT.getAverageInRange span')
+  (peak, avg) `shouldBe` (Nothing, Nothing)
 
 -- | Two snapshots at 03:30 and 03:45 UTC on Tuesday 2026-11-17 are at 19:30
 -- and 19:45 PST on Monday.
