@@ -1,19 +1,19 @@
 # ──────────────────────────────────────────────────────────────
-# Host email sync job: hourly systemd timer
+# Google Groups sync job: hourly systemd timer
 # ──────────────────────────────────────────────────────────────
 #
-# Runs the sync-host-emails CLI as a oneshot systemd service on a
+# Runs the sync-google-groups CLI as a oneshot systemd service on a
 # timer. Reads Google service account credentials from SOPS
 # secrets. Staging runs in --dry-run mode.
 # ──────────────────────────────────────────────────────────────
-{ config, lib, pkgs, sync-host-emails, ... }:
+{ config, lib, pkgs, sync-google-groups, ... }:
 
 let
-  cfg = config.kpbj.syncHostEmails;
+  cfg = config.kpbj.syncGoogleGroups;
 in
 {
-  options.kpbj.syncHostEmails = {
-    enable = lib.mkEnableOption "KPBJ host email sync job";
+  options.kpbj.syncGoogleGroups = {
+    enable = lib.mkEnableOption "KPBJ Google Groups sync job";
 
     dryRun = lib.mkOption {
       type = lib.types.bool;
@@ -32,24 +32,29 @@ in
     # ── SOPS secrets ────────────────────────────────────────────
     sops.secrets.google_sa_email = {
       sopsFile = ../secrets/google.yaml;
-      restartUnits = [ "kpbj-sync-host-emails.service" ];
+      restartUnits = [ "kpbj-sync-google-groups.service" ];
     };
     sops.secrets.google_sa_private_key = {
       sopsFile = ../secrets/google.yaml;
-      restartUnits = [ "kpbj-sync-host-emails.service" ];
+      restartUnits = [ "kpbj-sync-google-groups.service" ];
     };
     sops.secrets.google_delegated_user = {
       sopsFile = ../secrets/google.yaml;
-      restartUnits = [ "kpbj-sync-host-emails.service" ];
+      restartUnits = [ "kpbj-sync-google-groups.service" ];
     };
+    # The email of the Hosts group. The name is older than the Staff group.
     sops.secrets.google_group_email = {
       sopsFile = ../secrets/google.yaml;
-      restartUnits = [ "kpbj-sync-host-emails.service" ];
+      restartUnits = [ "kpbj-sync-google-groups.service" ];
+    };
+    sops.secrets.google_staff_group_email = {
+      sopsFile = ../secrets/google.yaml;
+      restartUnits = [ "kpbj-sync-google-groups.service" ];
     };
 
     # ── Systemd service ─────────────────────────────────────────
-    systemd.services.kpbj-sync-host-emails = {
-      description = "KPBJ host email sync";
+    systemd.services.kpbj-sync-google-groups = {
+      description = "KPBJ Google Groups sync";
 
       # Wait for postgresql to be available
       after = [ "postgresql.service" ];
@@ -58,7 +63,7 @@ in
       serviceConfig = {
         Type = "oneshot";
         DynamicUser = true;
-        RuntimeDirectory = "kpbj-sync-host-emails";
+        RuntimeDirectory = "kpbj-sync-google-groups";
         RuntimeDirectoryMode = "0700";
 
         # Reuse the existing kpbj-web.env which contains DATABASE_URL
@@ -67,27 +72,29 @@ in
         # The '+' prefix runs ExecStartPre as root so it can read
         # sops secret files, then copies them to RuntimeDirectory
         # where the DynamicUser can read them.
-        ExecStartPre = "+" + pkgs.writeShellScript "kpbj-sync-host-emails-setup" ''
+        ExecStartPre = "+" + pkgs.writeShellScript "kpbj-sync-google-groups-setup" ''
           set -euo pipefail
-          dir=/run/kpbj-sync-host-emails
+          dir=/run/kpbj-sync-google-groups
           cp ${config.sops.secrets.google_sa_email.path} "$dir/sa-email"
           cp ${config.sops.secrets.google_sa_private_key.path} "$dir/sa-private-key"
           cp ${config.sops.secrets.google_delegated_user.path} "$dir/delegated-user"
-          cp ${config.sops.secrets.google_group_email.path} "$dir/group-email"
+          cp ${config.sops.secrets.google_group_email.path} "$dir/hosts-group-email"
+          cp ${config.sops.secrets.google_staff_group_email.path} "$dir/staff-group-email"
 
           # Chown to the DynamicUser so ExecStart can read the secrets.
           # The RuntimeDirectory (0700) already restricts access.
           chown "$(stat -c %u "$dir")" "$dir"/*
         '';
 
-        ExecStart = pkgs.writeShellScript "kpbj-sync-host-emails-run" ''
+        ExecStart = pkgs.writeShellScript "kpbj-sync-google-groups-run" ''
           set -euo pipefail
-          dir=/run/kpbj-sync-host-emails
-          exec ${sync-host-emails}/bin/sync-host-emails \
+          dir=/run/kpbj-sync-google-groups
+          exec ${sync-google-groups}/bin/sync-google-groups \
             --sa-email "$(cat "$dir/sa-email")" \
             --sa-private-key "$(cat "$dir/sa-private-key")" \
             --delegated-user "$(cat "$dir/delegated-user")" \
-            --group-email "$(cat "$dir/group-email")" \
+            --hosts-group-email "$(cat "$dir/hosts-group-email")" \
+            --staff-group-email "$(cat "$dir/staff-group-email")" \
             ${lib.optionalString cfg.dryRun "--dry-run"}
         '';
 
@@ -100,8 +107,8 @@ in
     };
 
     # ── Systemd timer ───────────────────────────────────────────
-    systemd.timers.kpbj-sync-host-emails = {
-      description = "Run KPBJ host email sync on a schedule";
+    systemd.timers.kpbj-sync-google-groups = {
+      description = "Run KPBJ Google Groups sync on a schedule";
       wantedBy = [ "timers.target" ];
 
       timerConfig = {

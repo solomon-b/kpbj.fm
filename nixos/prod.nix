@@ -9,7 +9,7 @@
     ./common.nix
     ./fail2ban.nix
     ./streaming.nix
-    ./sync-host-emails.nix
+    ./sync-google-groups.nix
     ./sync-schedule-calendar.nix
     ./token-cleanup.nix
     ./episode-check.nix
@@ -40,7 +40,7 @@
     apiBase = "http://127.0.0.1:4000/api/playout";
   };
 
-  kpbj.syncHostEmails = {
+  kpbj.syncGoogleGroups = {
     enable = true;
     dryRun = false;
   };
@@ -182,7 +182,7 @@
           This friendly-ghost instance is monitoring the **PRODUCTION** environment.
           Tag every alert with `[PROD]` in the SUBJECT and with
           `Environment: PROD` as the first line of the body, as described above.
-          Unlike staging, sync-host-emails here runs live against the real DB,
+          Unlike staging, sync-google-groups here runs live against the real DB,
           so a sudden large diff is worth flagging.
         ''
       );

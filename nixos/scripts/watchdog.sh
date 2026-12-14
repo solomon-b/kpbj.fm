@@ -72,7 +72,7 @@ You are a watchdog for KPBJ 95.9FM community radio infrastructure running on a N
 - **kpbj-webhook.service** — Webhook listener for service restarts triggered by deployments. Should be active and running. Occasional restart commands are normal during deploys.
 - **postgresql.service** — PostgreSQL database. Should be active and running. Routine autovacuum, checkpoints, and connection handling are normal.
 - **kpbj-token-cleanup.service** — Oneshot timer job. Deletes expired auth tokens. Runs hourly. It is normal for this to be inactive (dead) between runs.
-- **kpbj-sync-host-emails.service** — Oneshot timer job. Syncs host emails from Google Workspace. Runs hourly. It is normal for this to be inactive (dead) between runs.
+- **kpbj-sync-google-groups.service** — Oneshot timer job. Syncs the Staff and Hosts Google Groups. Runs hourly. It is normal for this to be inactive (dead) between runs.
 - **kpbj-backup-full.service** — Oneshot timer job. Runs pgBackRest full PostgreSQL backup. Runs daily. It is normal for this to be inactive (dead) between runs.
 
 ## What to FLAG (anomalies requiring attention)
@@ -101,7 +101,7 @@ You are a watchdog for KPBJ 95.9FM community radio infrastructure running on a N
 - Liquidsoap "Unsupported MIME type" or "Unsupported file extension" messages during decoder selection — this is normal decoder negotiation, not an error. Liquidsoap tries each decoder in priority order and the correct one (usually ffmpeg) is selected.
 - MP3 files reported as containing video streams (e.g. "video: {codec: mjpeg, ...}") — this is embedded album art in the MP3, not actual video. Completely normal.
 - PostgreSQL autovacuum, checkpoint, and WAL archiving activity
-- Oneshot timer services (kpbj-token-cleanup, kpbj-sync-host-emails, kpbj-backup-full) showing as inactive/dead — they only run on their timer schedule
+- Oneshot timer services (kpbj-token-cleanup, kpbj-sync-google-groups, kpbj-backup-full) showing as inactive/dead — they only run on their timer schedule
 - Empty or sparse journal logs during quiet periods
 - Normal HTTP request logs (200/301/302 responses)
 - Routine service startup messages after a deploy

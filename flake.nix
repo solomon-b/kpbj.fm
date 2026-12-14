@@ -124,7 +124,7 @@
                     '';
                   }));
 
-              sync-host-emails = localPackage hfinal "sync-host-emails" ./jobs/sync-host-emails;
+              sync-google-groups = localPackage hfinal "sync-google-groups" ./jobs/sync-google-groups;
 
               sync-schedule-calendar = localPackage hfinal "sync-schedule-calendar" ./jobs/sync-schedule-calendar;
 
@@ -195,7 +195,7 @@
         in
         rec {
           devShell = hsPkgs.shellFor {
-            packages = p: map pkgs.haskell.lib.doCheck [ p.kpbj-types p.kpbj-storage p.kpbj-database p.kpbj-email p.kpbj-job p.kpbj-web p.stripe-http p.easypost-http p.mailchimp-http p.turnstile-http p.google-service-account p.kpbj-ui p.lucid-htmx-alpine p.lucid-tailwind p.sync-host-emails p.sync-schedule-calendar p.token-cleanup p.episode-check p.listener-snapshots p.ga-poller p.mailchimp-reconcile ];
+            packages = p: map pkgs.haskell.lib.doCheck [ p.kpbj-types p.kpbj-storage p.kpbj-database p.kpbj-email p.kpbj-job p.kpbj-web p.stripe-http p.easypost-http p.mailchimp-http p.turnstile-http p.google-service-account p.kpbj-ui p.lucid-htmx-alpine p.lucid-tailwind p.sync-google-groups p.sync-schedule-calendar p.token-cleanup p.episode-check p.listener-snapshots p.ga-poller p.mailchimp-reconcile ];
             withHoogle = false;
             buildInputs = [
               pkgs.cabal-install
@@ -227,7 +227,7 @@
           formatter = pkgs.nixpkgs-fmt;
           packages = flake-utils.lib.flattenTree {
             kpbj-web = hsPkgs.kpbj-web;
-            sync-host-emails = hsPkgs.sync-host-emails;
+            sync-google-groups = hsPkgs.sync-google-groups;
             sync-schedule-calendar = hsPkgs.sync-schedule-calendar;
             token-cleanup = hsPkgs.token-cleanup;
             episode-check = hsPkgs.episode-check;
@@ -254,7 +254,7 @@
               turnstile-http
               google-service-account
               kpbj-ui
-              sync-host-emails
+              sync-google-groups
               sync-schedule-calendar;
           };
 
@@ -293,7 +293,7 @@
     {
       nixosConfigurations =
         let
-          sync-host-emails = self.packages.x86_64-linux.sync-host-emails;
+          sync-google-groups = self.packages.x86_64-linux.sync-google-groups;
           sync-schedule-calendar = self.packages.x86_64-linux.sync-schedule-calendar;
           token-cleanup = self.packages.x86_64-linux.token-cleanup;
           episode-check = self.packages.x86_64-linux.episode-check;
@@ -307,7 +307,7 @@
         {
           kpbj-prod = nixpkgs.lib.nixosSystem {
             system = "x86_64-linux";
-            specialArgs = { inherit sync-host-emails sync-schedule-calendar token-cleanup episode-check listener-snapshots ga-poller mailchimp-reconcile order-cleanup staged-upload-cleanup kpbj-web; };
+            specialArgs = { inherit sync-google-groups sync-schedule-calendar token-cleanup episode-check listener-snapshots ga-poller mailchimp-reconcile order-cleanup staged-upload-cleanup kpbj-web; };
             modules = [
               sops-nix.nixosModules.sops
               friendly-ghost.nixosModules.default
@@ -316,7 +316,7 @@
           };
           kpbj-staging = nixpkgs.lib.nixosSystem {
             system = "x86_64-linux";
-            specialArgs = { inherit sync-host-emails sync-schedule-calendar token-cleanup episode-check listener-snapshots ga-poller mailchimp-reconcile order-cleanup staged-upload-cleanup kpbj-web; };
+            specialArgs = { inherit sync-google-groups sync-schedule-calendar token-cleanup episode-check listener-snapshots ga-poller mailchimp-reconcile order-cleanup staged-upload-cleanup kpbj-web; };
             modules = [
               sops-nix.nixosModules.sops
               friendly-ghost.nixosModules.default

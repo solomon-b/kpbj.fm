@@ -65,7 +65,7 @@ jobs:
           .#checks.x86_64-linux.turnstile-http \
           .#checks.x86_64-linux.google-service-account \
           .#checks.x86_64-linux.kpbj-ui \
-          .#checks.x86_64-linux.sync-host-emails \
+          .#checks.x86_64-linux.sync-google-groups \
           .#checks.x86_64-linux.sync-schedule-calendar
 
     - name: Build NixOS closure for staging 🏗️

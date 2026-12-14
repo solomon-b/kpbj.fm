@@ -79,14 +79,14 @@ Nine small Haskell programs in `jobs/` do the periodic work. Each one is its own
 | `order-cleanup`         | Every 30 minutes   | Cancels pending orders older than 30 minutes and restores their inventory.                     | PostgreSQL                   |
 | `token-cleanup`         | Hourly             | Deletes expired email verification and password reset tokens, and all tokens older than 90 days. | PostgreSQL                 |
 | `staged-upload-cleanup` | Hourly             | Deletes expired staged uploads: the file first, then the row.                                  | PostgreSQL, storage          |
-| `sync-host-emails`      | Hourly             | Makes the members of the hosts Google Group match the hosts in the database.                   | PostgreSQL, Google Groups    |
+| `sync-google-groups`    | Hourly             | Makes the Staff and Hosts Google Groups match the database and the Workspace. See "Google Groups sync" below. | PostgreSQL, Google Groups, Google Workspace |
 | `episode-check`         | Daily              | Emails each host whose show airs in 5, 3, or 1 days and has no episode audio.                  | PostgreSQL, SMTP             |
 | `ga-poller`             | Daily at 01:30     | Copies the top session sources, countries, and cities of the previous day from Google Analytics into `ga_snapshots`. The first run fills the past 90 days. | PostgreSQL, Google Analytics |
 | `mailchimp-reconcile`   | Daily at 02:30     | Compares `newsletter_subscribers` with the Mailchimp audience and repairs the differences.     | PostgreSQL, Mailchimp        |
 
 The schedule of a job is the `timerInterval` option in `nixos/<job>.nix`. The timers use the system time zone of the VPS. `mailchimp-reconcile` also has a `kpbj-mailchimp-reconcile-bootstrap` service with no timer. Start it by hand one time to import the Mailchimp audience into PostgreSQL.
 
-Six jobs have a `--dry-run` flag, which logs what the job would do and changes nothing: `token-cleanup`, `order-cleanup`, `staged-upload-cleanup`, `episode-check`, `sync-host-emails`, and `sync-schedule-calendar`. `nixos/prod.nix` and `nixos/staging.nix` set the flag for each host. Staging runs `sync-host-emails`, `sync-schedule-calendar`, and `episode-check` as dry runs, so it sends no email and changes no Google Group or calendar. `staged-upload-cleanup` is a dry run on both hosts on purpose, so it deletes nothing yet.
+Six jobs have a `--dry-run` flag, which logs what the job would do and changes nothing: `token-cleanup`, `order-cleanup`, `staged-upload-cleanup`, `episode-check`, `sync-google-groups`, and `sync-schedule-calendar`. `nixos/prod.nix` and `nixos/staging.nix` set the flag for each host. Staging runs `sync-google-groups`, `sync-schedule-calendar`, and `episode-check` as dry runs, so it sends no email and changes no Google Group or calendar. `staged-upload-cleanup` is a dry run on both hosts on purpose, so it deletes nothing yet.
 
 ### The job monad
 
@@ -191,7 +191,7 @@ nixos/
   postgresql.nix          # PostgreSQL database
   web.nix                 # Web service (native systemd)
   nginx.nix               # Reverse proxy + ACME (Let's Encrypt)
-  sync-host-emails.nix    # Host email sync job (Google Groups)
+  sync-google-groups.nix  # Staff and Hosts Google Groups sync job
   sync-schedule-calendar.nix  # Schedule sync job (Google Calendar)
   token-cleanup.nix       # Expired token cleanup job
   order-cleanup.nix       # Stale pending order cleanup job
@@ -242,6 +242,30 @@ Setup for a new calendar:
    - `google_calendar_id`: the Calendar ID from the "Integrate calendar" section of the calendar settings.
 
 The log has the counts of each run only. To see one line for each action, run the job with `--verbose`. To see the raw events of the calendar, run it with `--dump`.
+
+### Google Groups sync
+
+The `sync-google-groups` job (`jobs/sync-google-groups/`) keeps two Google Groups equal to the station roster. It runs hourly on production. On staging it runs as a dry run, and it writes nothing.
+
+The staff set is the union of two sets:
+
+- the accounts of the website with the role Staff or Admin
+- every user of the kpbj.fm Workspace that is not suspended and not archived
+
+The Workspace users are in the set because some staff members have a website account with a personal email and a separate `@kpbj.fm` address.
+
+The rules for each group:
+
+- **Staff group.** Each staff email is a MEMBER. The job removes a MEMBER that is not staff. It does not change MANAGERs or OWNERs.
+- **Hosts group.** Each staff email is a MANAGER, and each host is a MEMBER. An email that is staff and host is a MANAGER. A MANAGER who leaves the staff set becomes a MEMBER if they are a host, and the job removes them if they are not. The job does not change OWNERs.
+
+A host is a website user with the role Host or a current `show_hosts` row. The job compares emails in lowercase. It reads all sources before the first write. If a read fails, or if the Workspace user list is empty, it stops and changes nothing.
+
+Setup:
+
+1. Add two secrets to `secrets/google.yaml`: `google_group_email` (the Hosts group) and `google_staff_group_email` (the Staff group).
+2. In the Google Admin console, go to Security, then API controls, then Domain-wide delegation. Give the client ID of the `google_groups` service account two scopes: `https://www.googleapis.com/auth/admin.directory.group.member` and `https://www.googleapis.com/auth/admin.directory.user.readonly`. Without both scopes, the token request fails and the job changes nothing.
+3. The delegated user (`google_delegated_user`) must be an admin that can read users and manage groups. A super admin can.
 
 ## Secrets Management (SOPS)
 

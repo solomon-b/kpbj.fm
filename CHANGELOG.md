@@ -6,6 +6,14 @@ All notable changes to KPBJ 95.9FM are documented in this file.
 
 ### Changed
 - **Staff can open the analytics page.** The route `GET /dashboard/analytics` now admits Staff and Admin users. Before, it admitted only Admin users. The sidebar already showed the link to Staff users.
+- **The Google Group job also syncs the Staff group and the managers of the Hosts group.** The job `sync-host-emails` is now `sync-google-groups`, with the NixOS option `kpbj.syncGoogleGroups` and the units `kpbj-sync-google-groups`. Each hourly run now does these steps:
+  - It makes a staff set from the Staff and Admin accounts of the website and every active user of the kpbj.fm Workspace. The Workspace users are in the set because some staff members have a website account with a personal email and a separate `@kpbj.fm` address.
+  - It adds each staff email to the Staff group as a MEMBER, and it removes each MEMBER that is not staff. It does not change MANAGERs or OWNERs of the Staff group.
+  - It makes each staff email a MANAGER of the Hosts group. Hosts stay MEMBERs. A MANAGER who leaves the staff set becomes a MEMBER if they are a host, and the job removes them if they are not. Before, the job never gave the MANAGER role and never removed a MANAGER.
+  - It reads all sources before the first write. If a read fails, or if the Workspace user list is empty, it stops and changes nothing.
+  - The dry-run output has sections for each group, and a section for role changes.
+
+  Before the deploy, add the secret `google_staff_group_email` (the email of the Staff group) to `secrets/google.yaml`. Also add the scope `https://www.googleapis.com/auth/admin.directory.user.readonly` to the domain-wide delegation of the service account in the Google Admin console. Without the scope, the token request fails and the job changes nothing. The secret `google_group_email` keeps its name and holds the email of the Hosts group.
 
 ---
 

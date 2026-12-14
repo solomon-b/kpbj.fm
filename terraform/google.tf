@@ -1,6 +1,20 @@
 # ──────────────────────────────────────────────────────────────
 # Google Cloud — Admin SDK service account for Google Groups
 # ──────────────────────────────────────────────────────────────
+#
+# Powers the hourly `sync-google-groups` systemd job
+# (jobs/sync-google-groups/), which syncs the Staff and Hosts
+# Google Groups.
+#
+# After apply, a super admin must give the SA domain-wide
+# delegation in the Google Workspace Admin console. The Google
+# provider has no resource for that step. In Security > Access
+# and data control > API controls > Manage Domain Wide
+# Delegation, add the SA's Unique ID with these scopes:
+#
+#   https://www.googleapis.com/auth/admin.directory.group.member
+#   https://www.googleapis.com/auth/admin.directory.user.readonly
+# ──────────────────────────────────────────────────────────────
 
 # Enable the Admin SDK API
 resource "google_project_service" "admin_sdk" {

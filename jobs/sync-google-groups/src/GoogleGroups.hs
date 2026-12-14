@@ -3,6 +3,9 @@ module GoogleGroups
     GoogleGroupsConfig (..),
     GroupMember (..),
     GroupMemberRole (..),
+    Role (..),
+    settableRole,
+    roleText,
     GoogleGroupsError (..),
     displayError,
 
@@ -13,6 +16,7 @@ module GoogleGroups
     -- * API
     listGroupMembers,
     addGroupMember,
+    setMemberRole,
     removeGroupMember,
   )
 where
@@ -44,8 +48,7 @@ import Network.HTTP.Types.Status qualified as HTTP
 data GoogleGroupsConfig = GoogleGroupsConfig
   { ggSaEmail :: Text,
     ggSaKey :: Text,
-    ggDelegatedUser :: Text,
-    ggGroupEmail :: Text
+    ggDelegatedUser :: Text
   }
 
 -- | Role of a member within a Google Group.
@@ -55,6 +58,24 @@ data GroupMemberRole
   | RoleMember
   | RoleUnknown Text
   deriving stock (Show, Eq)
+
+-- | A role that the sync can give to a member. The sync never gives OWNER.
+-- 'Manager' is greater than 'Member', so 'max' picks the stronger role.
+data Role = Member | Manager
+  deriving stock (Show, Eq, Ord, Enum, Bounded)
+
+-- | The settable role of a member, or 'Nothing' for OWNER and unknown roles.
+settableRole :: GroupMemberRole -> Maybe Role
+settableRole = \case
+  RoleMember -> Just Member
+  RoleManager -> Just Manager
+  _ -> Nothing
+
+-- | The name of a role in the Directory API.
+roleText :: Role -> Text
+roleText = \case
+  Member -> "MEMBER"
+  Manager -> "MANAGER"
 
 -- | A member of a Google Group.
 data GroupMember = GroupMember
@@ -73,6 +94,8 @@ data GoogleGroupsError
   | MembersApiParseFailed
   | AddMemberHttpError HTTP.HttpException
   | AddMemberHttpStatus Int Text
+  | SetRoleHttpError HTTP.HttpException
+  | SetRoleHttpStatus Int Text
   | RemoveMemberHttpError HTTP.HttpException
   | RemoveMemberHttpStatus Int Text
   deriving stock (Show)
@@ -86,6 +109,8 @@ displayError = \case
   MembersApiParseFailed -> "Failed to parse members response."
   AddMemberHttpError _err -> "Add member HTTP error."
   AddMemberHttpStatus code email -> [i|Add member #{email}: HTTP #{code}.|]
+  SetRoleHttpError _err -> "Set role HTTP error."
+  SetRoleHttpStatus code email -> [i|Set role #{email}: HTTP #{code}.|]
   RemoveMemberHttpError _err -> "Remove member HTTP error."
   RemoveMemberHttpStatus code email -> [i|Remove member #{email}: HTTP #{code}.|]
 
@@ -100,11 +125,15 @@ tryHttp wrapErr action = ExceptT $ first wrapErr <$> try @HTTP.HttpException act
 -- | Acquire an OAuth2 access token for Google Admin SDK.
 acquireToken :: GoogleGroupsConfig -> IO (Either GoogleGroupsError AccessToken)
 acquireToken GoogleGroupsConfig {..} =
-  first TokenFailed <$> ServiceAccount.acquireToken (ServiceAccount ggSaEmail ggSaKey) directoryScope (Just ggDelegatedUser)
+  first TokenFailed <$> ServiceAccount.acquireToken (ServiceAccount ggSaEmail ggSaKey) directoryScopes (Just ggDelegatedUser)
 
--- | Google Admin SDK scope for group member management.
-directoryScope :: Text
-directoryScope = "https://www.googleapis.com/auth/admin.directory.group.member"
+-- | Google Admin SDK scopes, separated by a space: group member management,
+-- and read access to the users of the Workspace. The domain-wide delegation
+-- of the service account in the Admin console must list both scopes, or the
+-- token request fails.
+directoryScopes :: Text
+directoryScopes =
+  "https://www.googleapis.com/auth/admin.directory.group.member https://www.googleapis.com/auth/admin.directory.user.readonly"
 
 -- | List all members of the configured Google Group.
 listGroupMembers :: AccessToken -> Text -> IO (Either GoogleGroupsError [GroupMember])
@@ -112,14 +141,14 @@ listGroupMembers token groupEmail =
   runExceptT $
     fetchAllMembers token groupEmail
 
--- | Add an email address to a Google Group as a MEMBER.
-addGroupMember :: AccessToken -> Text -> Text -> IO (Either GoogleGroupsError ())
-addGroupMember token groupEmail memberEmail = runExceptT $ do
+-- | Add an email address to a Google Group with the given role.
+addGroupMember :: AccessToken -> Text -> Text -> Role -> IO (Either GoogleGroupsError ())
+addGroupMember token groupEmail memberEmail role = runExceptT $ do
   let url = [i|https://admin.googleapis.com/admin/directory/v1/groups/#{groupEmail}/members|] :: String
       body =
         Aeson.object
           [ "email" .= memberEmail,
-            "role" .= ("MEMBER" :: Text)
+            "role" .= roleText role
           ]
   response <-
     tryHttp AddMemberHttpError $ do
@@ -134,6 +163,23 @@ addGroupMember token groupEmail memberEmail = runExceptT $ do
   let status = HTTP.getResponseStatus response
   unless (HTTP.statusIsSuccessful status) $
     throwE (AddMemberHttpStatus (HTTP.statusCode status) memberEmail)
+
+-- | Change the role of a member of a Google Group.
+setMemberRole :: AccessToken -> Text -> Text -> Role -> IO (Either GoogleGroupsError ())
+setMemberRole token groupEmail memberEmail role = runExceptT $ do
+  let url = [i|https://admin.googleapis.com/admin/directory/v1/groups/#{groupEmail}/members/#{memberEmail}|] :: String
+  response <-
+    tryHttp SetRoleHttpError $ do
+      request <- HTTP.parseRequest url
+      let req =
+            HTTP.setRequestResponseTimeout (HTTPClient.responseTimeoutMicro 10_000_000) $
+              HTTP.setRequestMethod "PATCH" $
+                authorize token $
+                  HTTP.setRequestBodyJSON (Aeson.object ["role" .= roleText role]) request
+      HTTP.httpNoBody req
+  let status = HTTP.getResponseStatus response
+  unless (HTTP.statusIsSuccessful status) $
+    throwE (SetRoleHttpStatus (HTTP.statusCode status) memberEmail)
 
 -- | Remove an email address from a Google Group.
 removeGroupMember :: AccessToken -> Text -> Text -> IO (Either GoogleGroupsError ())

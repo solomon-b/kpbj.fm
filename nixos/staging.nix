@@ -9,7 +9,7 @@
     ./common.nix
     ./fail2ban.nix
     ./streaming.nix
-    ./sync-host-emails.nix
+    ./sync-google-groups.nix
     ./sync-schedule-calendar.nix
     ./token-cleanup.nix
     ./episode-check.nix
@@ -41,7 +41,7 @@
     restartOnDeploy = true;
   };
 
-  kpbj.syncHostEmails = {
+  kpbj.syncGoogleGroups = {
     enable = true;
     dryRun = true;
   };
@@ -167,14 +167,15 @@
         # ── pgBackRest routine ──
         "^P00 +INFO"
         # ── Staging known issues ──
-        # sync-host-emails runs with --dry-run in staging against a DB
+        # sync-google-groups runs with --dry-run in staging against a DB
         # whose User/Host emails have been sanitized to userN@example.com
         # by prod-to-staging.sh. The dry-run diff against the real Google
-        # Group is therefore always large and entirely expected. Drop the
+        # Groups is therefore always large and entirely expected. Drop the
         # structural log lines here; the system prompt explains the rest
         # so bare email addresses don't get misread as an incident.
-        "sync-host-emails.*dry.run"
-        "WOULD (REMOVE FROM|ADD TO) GOOGLE GROUP"
+        "sync-google-groups.*dry.run"
+        "WOULD (REMOVE FROM|ADD TO|CHANGE ROLE IN) (STAFF|HOSTS) GROUP"
+        "SKIPPED IN (STAFF|HOSTS) GROUP"
         "Computed diff"
         "^={10,}$"
         # sync-schedule-calendar runs with --dry-run in staging. It
@@ -212,7 +213,7 @@
           This friendly-ghost instance is monitoring the **STAGING** environment.
           Tag every alert with `[STAGING]` in the SUBJECT and with
           `Environment: STAGING` as the first line of the body, as described
-          above. Remember that sync-host-emails runs in dry-run here against a
+          above. Remember that sync-google-groups runs in dry-run here against a
           sanitized DB, so its large diffs are expected.
         ''
       );
