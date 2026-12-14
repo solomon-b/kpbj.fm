@@ -9,15 +9,15 @@ import API.Dashboard.Shows.Slug.Episodes.Number.Edit.Post.Route (EpisodeEditForm
 import API.Links (dashboardShowEpisodesLinks, rootLink)
 import API.Types
 import App.Auth.Roles (RoleAuth, Satisfies (..))
-import App.Handler.Error (HandlerError, handleRedirectErrors, throwDatabaseError, throwHandlerFailure, throwNotAuthorized, throwNotFound, throwValidationError)
+import App.Handler.Combinators (AuthorizedShow, authorizeShow, getAuthorizedShow)
+import App.Handler.Error (HandlerError, handleRedirectErrors, throwDatabaseError, throwHandlerFailure, throwNotFound, throwValidationError)
 import App.Monad (AppM)
 import Component.Banner (BannerType (..))
 import Component.Flash (FlashMessage (..), flashCookie)
-import Control.Monad (unless, when)
+import Control.Monad (when)
 import Control.Monad.Reader (asks)
 import Control.Monad.Trans (lift)
 import Control.Monad.Trans.Except (ExceptT)
-import Control.Monad.Trans.Maybe
 import Data.Aeson qualified as Aeson
 import Data.Either (partitionEithers)
 import Data.Has (getter)
@@ -36,10 +36,9 @@ import Domain.Types.Slug (Slug)
 import Domain.Types.Timezone (startOfPacificDay)
 import Effects.Clock (currentSystemTime)
 import Effects.ContentSanitization qualified as Sanitize
-import Effects.Database.Execute (execQuery, execTransaction)
+import Effects.Database.Execute (execQuery)
 import Effects.Database.Tables.EpisodeTrack qualified as EpisodeTrack
 import Effects.Database.Tables.Episodes qualified as Episodes
-import Effects.Database.Tables.ShowHost qualified as ShowHost
 import Effects.Database.Tables.ShowSchedule qualified as ShowSchedule
 import Effects.Database.Tables.Shows qualified as Shows
 import Effects.Database.Tables.StagedUploads qualified as StagedUploads
@@ -48,7 +47,6 @@ import Effects.Database.Tables.UserMetadata qualified as UserMetadata
 import Effects.FileUpload (isEmptyUpload)
 import Effects.FileUpload qualified as FileUpload
 import Effects.StagedUploads (ClaimError (..), claimAndRelocateUpload, claimErrorToText)
-import Hasql.Transaction qualified as HT
 import Log qualified
 import Servant qualified
 import Text.Read (readMaybe)
@@ -63,72 +61,57 @@ handler ::
   Satisfies 'UserMetadata.Host RoleAuth ->
   EpisodeEditForm ->
   AppM (Servant.Headers '[Servant.Header "HX-Redirect" Text, Servant.Header "Set-Cookie" Text] Servant.NoContent)
-handler showSlug episodeNumber (Satisfies _ auth) editForm =
+handler showSlug episodeNumber host@(Satisfies _ auth) editForm =
   handleRedirectErrors "Episode update" (dashboardShowEpisodesLinks.editGet showSlug episodeNumber) $ do
-    warnings <- action auth.raUser auth.raMetadata showSlug episodeNumber editForm
+    authorized <- authorizeShow host showSlug
+    warnings <- action auth.raUser auth.raMetadata authorized episodeNumber editForm
     let listUrl = rootLink $ dashboardShowEpisodesLinks.list showSlug Nothing
         flash = makeSuccessFlash warnings
     pure $ Servant.addHeader listUrl $ Servant.addHeader (flashCookie (Just flash)) Servant.NoContent
 
 --------------------------------------------------------------------------------
 
--- | Business logic: fetch, authorize, update.
+-- | Business logic: fetch and update an episode of a show that
+-- 'authorizeShow' checked.
 --
 -- Returns a list of warning messages from optional updates (file uploads,
 -- schedule changes, track updates). An empty list means everything succeeded.
 action ::
   User.Model ->
   UserMetadata.Model ->
-  Slug ->
+  AuthorizedShow ->
   Episodes.EpisodeNumber ->
   EpisodeEditForm ->
   ExceptT HandlerError AppM [Text]
-action user userMetadata showSlug episodeNumber editForm = do
-  -- 1. Fetch episode context (episode, show, isHost) in transaction
-  (episode, showModel, isHost) <- fetchEpisodeContext showSlug episodeNumber user userMetadata
+action user userMetadata authorized episodeNumber editForm = do
+  let showModel = getAuthorizedShow authorized
 
-  -- 2. Check authorization
-  let isAuthorized =
-        episode.createdBy == user.mId
-          || isHost
-          || UserMetadata.isStaffOrHigher userMetadata.mUserRole
-  unless isAuthorized $
-    throwNotAuthorized "You can only edit episodes you created, or episodes for shows you host." (Just userMetadata.mUserRole)
+  -- 1. Fetch the episode of this show
+  episode <- fetchEpisode showModel episodeNumber
 
-  -- 3. Perform the update
-  updateEpisode showSlug episodeNumber user userMetadata episode showModel editForm
+  -- 2. Perform the update
+  updateEpisode showModel.slug episodeNumber user userMetadata episode showModel editForm
 
 --------------------------------------------------------------------------------
 -- Context Fetching
 
--- | Fetch episode, show, and host status in a single transaction
-type EpisodeEditContext = (Episodes.Model, Shows.Model, Bool)
-
-fetchEpisodeContext ::
-  Slug ->
+-- | Fetch an episode of the show. The query filters by the show, so an
+-- episode of another show is not found.
+fetchEpisode ::
+  Shows.Model ->
   Episodes.EpisodeNumber ->
-  User.Model ->
-  UserMetadata.Model ->
-  ExceptT HandlerError AppM EpisodeEditContext
-fetchEpisodeContext showSlug episodeNumber user userMetadata = do
-  mResult <-
+  ExceptT HandlerError AppM Episodes.Model
+fetchEpisode showModel episodeNumber = do
+  mEpisode <-
     fromRightM throwDatabaseError $
-      execTransaction $
-        runMaybeT $ do
-          episode <- MaybeT $ HT.statement () (Episodes.getEpisodeByShowAndNumber showSlug episodeNumber Episodes.IncludeArchived)
-          showResult <- MaybeT $ HT.statement () (Shows.getShowById episode.showId)
-          isHost <-
-            if UserMetadata.isAdmin userMetadata.mUserRole
-              then pure True
-              else lift $ HT.statement () (ShowHost.isUserHostOfShow user.mId episode.showId)
-          MaybeT $ pure $ Just (episode, showResult, isHost)
-  case mResult of
+      execQuery (Episodes.getEpisodeByShowAndNumber showModel.slug episodeNumber Episodes.IncludeArchived)
+  case mEpisode of
     Nothing -> throwNotFound "Episode"
     -- The read includes the archived episodes so that this message can name the
     -- reason. The edit form refuses the same way, so a stale form cannot save.
-    Just ctx@(episode, _, _)
+    Just episode
       | isJust episode.deletedAt -> throwValidationError "This episode is archived. Unarchive it before you edit it."
-      | otherwise -> pure ctx
+      | otherwise -> pure episode
 
 --------------------------------------------------------------------------------
 -- Schedule Parsing

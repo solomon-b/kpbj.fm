@@ -6,6 +6,7 @@ module API.Dashboard.Shows.Slug.Blog.Id.Edit.Post.HandlerSpec where
 
 import API.Dashboard.Shows.Slug.Blog.Id.Edit.Post.Handler (action)
 import API.Dashboard.Shows.Slug.Blog.Id.Edit.Post.Route (ShowBlogEditForm (..))
+import App.Handler.Combinators (unsafeAuthorizedShow)
 import App.Handler.Error (HandlerError (..))
 import Control.Monad.IO.Class (liftIO)
 import Control.Monad.Trans.Except (runExceptT)
@@ -20,7 +21,7 @@ import Effects.Database.Tables.User qualified as User
 import Effects.Database.Tables.UserMetadata qualified as UserMetadata
 import Hasql.Transaction qualified as TRX
 import Hasql.Transaction.Sessions qualified as TRX
-import Test.Database.Helpers (addTestShowHost, insertTestShowBlogPost, insertTestShowWithSchedule)
+import Test.Database.Helpers (insertTestShowBlogPost, insertTestShowWithSchedule)
 import Test.Database.Monad (TestDBConfig, withTestDB)
 import Test.Handler.Fixtures (defaultScheduleInsert, expectSetupRight, mkUserInsert, setupUserModels)
 import Test.Handler.Monad (bracketAppM)
@@ -38,9 +39,15 @@ spec =
         it "sanitizes the title, content, and excerpt before it stores them" test_sanitizesShowBlogPost
 
 --------------------------------------------------------------------------------
+
+-- | Load a show that the setup inserted.
+getShow :: Shows.Id -> TRX.Transaction Shows.Model
+getShow showId = TRX.statement () (Shows.getShowById showId) >>= maybe (error "show not found") pure
+
 --------------------------------------------------------------------------------
 
--- | Nonexistent post yields NotFound "Blog post".
+-- | Nonexistent post yields NotFound "Blog post". The handler checks access
+-- with 'App.Handler.Combinators.authorizeShow' before 'action' runs.
 test_notFoundForMissingPost :: TestDBConfig -> IO ()
 test_notFoundForMissingPost cfg = do
   userInsert <- mkUserInsert "blog-edit-post-nf" UserMetadata.Admin
@@ -49,11 +56,11 @@ test_notFoundForMissingPost cfg = do
     dbResult <-
       runDB $
         TRX.transaction TRX.ReadCommitted TRX.Write $ do
-          (userModel, userMetaModel) <- setupUserModels userInsert
+          _ <- setupUserModels userInsert
           let showInsert = Shows.Insert "Blog Edit Post NF Show" (Slug "blog-edit-post-nf-show") Nothing Nothing Shows.Active
-          _ <- insertTestShowWithSchedule showInsert defaultScheduleInsert
-          pure (userModel, userMetaModel)
-    (userModel, userMetaModel) <- liftIO $ expectSetupRight dbResult
+          (showId, _) <- insertTestShowWithSchedule showInsert defaultScheduleInsert
+          getShow showId
+    showModel <- liftIO $ expectSetupRight dbResult
 
     let editForm =
           ShowBlogEditForm
@@ -64,7 +71,7 @@ test_notFoundForMissingPost cfg = do
               sbefTags = []
             }
 
-    result <- runExceptT $ action userModel userMetaModel (Slug "blog-edit-post-nf-show") (ShowBlogPosts.Id 99999) editForm
+    result <- runExceptT $ action (unsafeAuthorizedShow showModel) (ShowBlogPosts.Id 99999) editForm
 
     liftIO $ case result of
       Left (NotFound resource) -> resource `shouldBe` "Blog post"
@@ -80,10 +87,9 @@ test_updatesShowBlogPost cfg = do
     dbResult <-
       runDB $
         TRX.transaction TRX.ReadCommitted TRX.Write $ do
-          (userModel, userMetaModel) <- setupUserModels userInsert
+          (userModel, _userMetaModel) <- setupUserModels userInsert
           let showInsert = Shows.Insert "Blog Edit Post Show" (Slug "blog-edit-post-show") Nothing Nothing Shows.Active
           (showId, _) <- insertTestShowWithSchedule showInsert defaultScheduleInsert
-          addTestShowHost showId userModel.mId
           let postInsert =
                 ShowBlogPosts.Insert
                   { ShowBlogPosts.sbpiId = showId,
@@ -95,8 +101,9 @@ test_updatesShowBlogPost cfg = do
                     ShowBlogPosts.sbpiStatus = Draft
                   }
           postId <- insertTestShowBlogPost postInsert
-          pure (userModel, userMetaModel, postId)
-    (userModel, userMetaModel, postId) <- liftIO $ expectSetupRight dbResult
+          showModel <- getShow showId
+          pure (showModel, postId)
+    (showModel, postId) <- liftIO $ expectSetupRight dbResult
 
     let editForm =
           ShowBlogEditForm
@@ -107,7 +114,7 @@ test_updatesShowBlogPost cfg = do
               sbefTags = []
             }
 
-    result <- runExceptT $ action userModel userMetaModel (Slug "blog-edit-post-show") postId editForm
+    result <- runExceptT $ action (unsafeAuthorizedShow showModel) postId editForm
 
     liftIO $ case result of
       Left err -> expectationFailure $ "Expected Right but got Left: " <> show err
@@ -125,10 +132,9 @@ test_sanitizesShowBlogPost cfg = do
     dbResult <-
       runDB $
         TRX.transaction TRX.ReadCommitted TRX.Write $ do
-          (userModel, userMetaModel) <- setupUserModels userInsert
+          (userModel, _userMetaModel) <- setupUserModels userInsert
           let showInsert = Shows.Insert "Blog Edit Post XSS Show" (Slug "blog-edit-post-xss-show") Nothing Nothing Shows.Active
           (showId, _) <- insertTestShowWithSchedule showInsert defaultScheduleInsert
-          addTestShowHost showId userModel.mId
           let postInsert =
                 ShowBlogPosts.Insert
                   { ShowBlogPosts.sbpiId = showId,
@@ -140,8 +146,9 @@ test_sanitizesShowBlogPost cfg = do
                     ShowBlogPosts.sbpiStatus = Draft
                   }
           postId <- insertTestShowBlogPost postInsert
-          pure (userModel, userMetaModel, postId)
-    (userModel, userMetaModel, postId) <- liftIO $ expectSetupRight dbResult
+          showModel <- getShow showId
+          pure (showModel, postId)
+    (showModel, postId) <- liftIO $ expectSetupRight dbResult
 
     let editForm =
           ShowBlogEditForm
@@ -152,7 +159,7 @@ test_sanitizesShowBlogPost cfg = do
               sbefTags = []
             }
 
-    result <- runExceptT $ action userModel userMetaModel (Slug "blog-edit-post-xss-show") postId editForm
+    result <- runExceptT $ action (unsafeAuthorizedShow showModel) postId editForm
 
     liftIO $ case result of
       Left err -> expectationFailure $ "Expected Right but got Left: " <> show err

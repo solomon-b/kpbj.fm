@@ -7,13 +7,13 @@ module API.Dashboard.Shows.Slug.Blog.Id.Edit.Post.Handler where
 import API.Dashboard.Shows.Slug.Blog.Id.Edit.Post.Route (ShowBlogEditForm (..))
 import API.Links (dashboardShowBlogLinks, rootLink)
 import API.Types (DashboardShowBlogRoutes (..))
-import App.Auth.Roles (RoleAuth, Satisfies (..))
-import App.Handler.Combinators (requireJust)
-import App.Handler.Error (HandlerError, handleRedirectErrors, throwDatabaseError, throwHandlerFailure, throwNotAuthorized, throwNotFound)
+import App.Auth.Roles (RoleAuth, Satisfies)
+import App.Handler.Combinators (AuthorizedShow, authorizeShow, getAuthorizedShow, requireJust)
+import App.Handler.Error (HandlerError, handleRedirectErrors, throwDatabaseError, throwHandlerFailure, throwNotFound)
 import App.Monad (AppM)
 import Component.Banner (BannerType (..))
 import Component.Flash (FlashMessage (..), flashCookie)
-import Control.Monad (void)
+import Control.Monad (guard, void)
 import Control.Monad.Trans (lift)
 import Control.Monad.Trans.Except (ExceptT)
 import Control.Monad.Trans.Maybe
@@ -26,9 +26,7 @@ import Effects.ContentSanitization qualified as Sanitize
 import Effects.Database.Execute (execTransaction)
 import Effects.Database.Tables.ShowBlogPosts qualified as ShowBlogPosts
 import Effects.Database.Tables.ShowBlogTags qualified as ShowBlogTags
-import Effects.Database.Tables.ShowHost qualified as ShowHost
 import Effects.Database.Tables.Shows qualified as Shows
-import Effects.Database.Tables.User qualified as User
 import Effects.Database.Tables.UserMetadata qualified as UserMetadata
 import Hasql.Transaction qualified as HT
 import Log qualified
@@ -53,86 +51,76 @@ handler ::
   Satisfies 'UserMetadata.Host RoleAuth ->
   ShowBlogEditForm ->
   AppM (Servant.Headers '[Servant.Header "HX-Redirect" Text, Servant.Header "Set-Cookie" Text] Servant.NoContent)
-handler showSlug postId (Satisfies _ auth) editForm =
+handler showSlug postId host editForm =
   handleRedirectErrors "Blog post update" (dashboardShowBlogLinks.editGet showSlug postId) $ do
-    (showModel, updatedPostId) <- action auth.raUser auth.raMetadata showSlug postId editForm
+    authorized <- authorizeShow host showSlug
+    (showModel, updatedPostId) <- action authorized postId editForm
     let detailUrl = rootLink $ dashboardShowBlogLinks.detail (Shows.slug showModel) updatedPostId
         flash = FlashMessage Success "Blog Post Updated" "Your blog post has been updated successfully."
     pure $ Servant.addHeader detailUrl $ Servant.addHeader (flashCookie (Just flash)) Servant.NoContent
 
 --------------------------------------------------------------------------------
 
--- | Business logic: post context fetch, authorization check, update, tag sync.
+-- | Business logic: update a post of a show that 'authorizeShow' checked, and
+-- sync its tags.
 -- Returns the show model and post ID needed to build the redirect URL.
 action ::
-  User.Model ->
-  UserMetadata.Model ->
-  Slug ->
+  AuthorizedShow ->
   ShowBlogPosts.Id ->
   ShowBlogEditForm ->
   ExceptT HandlerError AppM (Shows.Model, ShowBlogPosts.Id)
-action user userMetadata showSlug postId editForm = do
-  -- 1. Fetch blog post, show, tags, and verify host permissions in a transaction
-  (blogPost, showModel, oldTags, isHost) <- fetchBlogPostWithContext user userMetadata showSlug postId
+action authorized postId editForm = do
+  let showModel = getAuthorizedShow authorized
 
-  -- 2. Verify user is authorized to edit this post
-  if not (blogPost.authorId == User.mId user || isHost || UserMetadata.isStaffOrHigher userMetadata.mUserRole)
-    then throwNotAuthorized "You are not authorized to edit this blog post." (Just userMetadata.mUserRole)
-    else do
-      -- 3. Validate status
-      parsedStatus <- requireJust "Invalid blog post status value." (parseStatus (sbefStatus editForm))
+  -- 1. Fetch the blog post of this show and its tags in a transaction
+  (blogPost, oldTags) <- fetchBlogPostWithTags showModel postId
 
-      -- 4. Build update data. Sanitize user input like the create handler does.
-      let newSlug = Slug.mkSlug (sbefTitle editForm)
-          updateData =
-            ShowBlogPosts.Insert
-              { ShowBlogPosts.sbpiId = blogPost.showId,
-                ShowBlogPosts.sbpiTitle = Sanitize.sanitizeTitle (sbefTitle editForm),
-                ShowBlogPosts.sbpiSlug = newSlug,
-                ShowBlogPosts.sbpiContent = Sanitize.sanitizeUserContent (sbefContent editForm),
-                ShowBlogPosts.sbpiExcerpt = Sanitize.sanitizeDescription <$> sbefExcerpt editForm,
-                ShowBlogPosts.sbpiAuthorId = blogPost.authorId,
-                ShowBlogPosts.sbpiStatus = parsedStatus
-              }
+  -- 2. Validate status
+  parsedStatus <- requireJust "Invalid blog post status value." (parseStatus (sbefStatus editForm))
 
-      -- 5. Update blog post in a transaction
-      mUpdateResult <-
-        fromRightM throwDatabaseError $
-          execTransaction $
-            runMaybeT $ do
-              void $ MaybeT $ HT.statement () (ShowBlogPosts.updateShowBlogPost blogPost.id updateData)
-              lift $ traverse_ (HT.statement () . ShowBlogPosts.removeTagFromShowBlogPost blogPost.id . ShowBlogTags.sbtmId) oldTags
-              lift $ updatePostTags blogPost.id editForm
-              pure ()
+  -- 3. Build update data. Sanitize user input like the create handler does.
+  let newSlug = Slug.mkSlug (sbefTitle editForm)
+      updateData =
+        ShowBlogPosts.Insert
+          { ShowBlogPosts.sbpiId = blogPost.showId,
+            ShowBlogPosts.sbpiTitle = Sanitize.sanitizeTitle (sbefTitle editForm),
+            ShowBlogPosts.sbpiSlug = newSlug,
+            ShowBlogPosts.sbpiContent = Sanitize.sanitizeUserContent (sbefContent editForm),
+            ShowBlogPosts.sbpiExcerpt = Sanitize.sanitizeDescription <$> sbefExcerpt editForm,
+            ShowBlogPosts.sbpiAuthorId = blogPost.authorId,
+            ShowBlogPosts.sbpiStatus = parsedStatus
+          }
 
-      case mUpdateResult of
-        Nothing -> throwHandlerFailure "Blog post update returned Nothing"
-        Just _ -> do
-          Log.logInfo "Successfully updated show blog post" blogPost.id
-          pure (showModel, blogPost.id)
+  -- 4. Update blog post in a transaction
+  mUpdateResult <-
+    fromRightM throwDatabaseError $
+      execTransaction $
+        runMaybeT $ do
+          void $ MaybeT $ HT.statement () (ShowBlogPosts.updateShowBlogPost blogPost.id updateData)
+          lift $ traverse_ (HT.statement () . ShowBlogPosts.removeTagFromShowBlogPost blogPost.id . ShowBlogTags.sbtmId) oldTags
+          lift $ updatePostTags blogPost.id editForm
+          pure ()
 
-fetchBlogPostWithContext ::
-  User.Model ->
-  UserMetadata.Model ->
-  Slug ->
+  case mUpdateResult of
+    Nothing -> throwHandlerFailure "Blog post update returned Nothing"
+    Just _ -> do
+      Log.logInfo "Successfully updated show blog post" blogPost.id
+      pure (showModel, blogPost.id)
+
+-- | Fetch a blog post and its tags. A post of another show is not found.
+fetchBlogPostWithTags ::
+  Shows.Model ->
   ShowBlogPosts.Id ->
-  ExceptT HandlerError AppM (ShowBlogPosts.Model, Shows.Model, [ShowBlogTags.Model], Bool)
-fetchBlogPostWithContext user userMetadata showSlug postId = do
+  ExceptT HandlerError AppM (ShowBlogPosts.Model, [ShowBlogTags.Model])
+fetchBlogPostWithTags showModel postId = do
   mResult <-
     fromRightM throwDatabaseError $
       execTransaction $
         runMaybeT $ do
           post <- MaybeT $ HT.statement () (ShowBlogPosts.getShowBlogPostById postId)
-          showModel <- MaybeT $ HT.statement () (Shows.getShowById post.showId)
-          -- Verify the show slug matches
-          MaybeT $ pure $ if showModel.slug == showSlug then Just () else Nothing
+          guard (post.showId == showModel.id)
           tags <- lift $ HT.statement () (ShowBlogPosts.getTagsForShowBlogPost post.id)
-          -- Staff and admins don't need explicit host check since they have access to all shows
-          isHost <-
-            if UserMetadata.isStaffOrHigher userMetadata.mUserRole
-              then pure True
-              else lift $ HT.statement () (ShowHost.isUserHostOfShow (User.mId user) post.showId)
-          pure (post, showModel, tags, isHost)
+          pure (post, tags)
 
   case mResult of
     Nothing -> throwNotFound "Blog post"
