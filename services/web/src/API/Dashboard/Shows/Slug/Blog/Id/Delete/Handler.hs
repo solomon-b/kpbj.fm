@@ -5,7 +5,7 @@ module API.Dashboard.Shows.Slug.Blog.Id.Delete.Handler where
 --------------------------------------------------------------------------------
 
 import App.Auth.Roles (RoleAuth, Satisfies)
-import App.Handler.Combinators (authorizeShow)
+import App.Handler.Combinators (AuthorizedShow, authorizeShow, getAuthorizedShow)
 import App.Handler.Error (HandlerError, handleBannerErrors, throwDatabaseError, throwNotFound)
 import App.Monad (AppM)
 import Component.Banner (BannerType (..), renderBanner)
@@ -31,8 +31,8 @@ handler ::
   AppM (Lucid.Html ())
 handler showSlug postId host =
   handleBannerErrors "Show blog post delete" $ do
-    showModel <- authorizeShow host showSlug
-    action showModel postId
+    authorized <- authorizeShow host showSlug
+    action authorized postId
     pure $ do
       Lucid.toHtmlRaw ("" :: Text)
       renderBanner Success "Blog Post Deleted" "The blog post has been deleted."
@@ -42,10 +42,12 @@ handler showSlug postId host =
 -- | Business logic: post fetch, ownership check, delete, for a show that
 -- 'authorizeShow' checked.
 action ::
-  Shows.Model ->
+  AuthorizedShow ->
   ShowBlogPosts.Id ->
   ExceptT HandlerError AppM ()
-action showModel postId = do
+action authorized postId = do
+  let showModel = getAuthorizedShow authorized
+
   -- 1. Fetch the blog post
   blogPost <- fetchBlogPost postId
 

@@ -11,13 +11,12 @@ import API.Types
 import App.Auth.Roles (RoleAuth, Satisfies (..))
 import App.Dashboard.ShowContext (ShowContext (..))
 import App.Dashboard.Template (renderDashboardNarrowTemplate)
-import App.Handler.Combinators (authorizeShow)
-import App.Handler.Error (HandlerError, handleHtmlErrors, throwDatabaseError, throwNotFound)
+import App.Handler.Combinators (AuthorizedShow, authorizeShow, getAuthorizedShow)
+import App.Handler.Error (HandlerError, handleHtmlErrors, throwDatabaseError)
 import App.Monad (AppM)
 import Component.DashboardFrame (DashboardNav (..))
 import Component.Flash (FlashMessage)
 import Component.ScheduleEditor (schedulesToEditorJson)
-import Control.Monad (void)
 import Control.Monad.Reader (asks)
 import Control.Monad.Trans (lift)
 import Control.Monad.Trans.Except (ExceptT)
@@ -45,7 +44,7 @@ import Hasql.Pool qualified as HSQL.Pool
 import Hasql.Transaction qualified as TRX
 import Lucid qualified
 import Rel8 (Result)
-import Utils (fromMaybeM, fromRightM)
+import Utils (fromRightM)
 
 --------------------------------------------------------------------------------
 
@@ -68,28 +67,28 @@ data ShowEditViewData = ShowEditViewData
     sevPendingScheduleTemplates :: [ShowSchedule.ScheduleTemplate Result]
   }
 
--- | Business logic: fetch show and staff data.
+-- | Business logic: fetch the tags and the staff data of a show that
+-- 'authorizeShow' checked.
 action ::
   UserMetadata.Model ->
-  Slug ->
+  AuthorizedShow ->
   ExceptT HandlerError AppM ShowEditViewData
-action userMetadata slug = do
+action userMetadata authorized = do
+  let showModel = getAuthorizedShow authorized
+
   -- 1. Get storage backend
   backend <- asks getter
 
   -- 2. Check if staff for conditional rendering
   let isStaff = UserMetadata.isStaffOrHigher userMetadata.mUserRole
 
-  -- 3. Fetch the show to edit
-  showModel <- fetchShowOrNotFound slug
-
-  -- 4. Fetch existing tags for this show
+  -- 3. Fetch existing tags for this show
   existingTagsResult <- execQuery (Shows.getTagsForShow showModel.id)
   let existingTags = case existingTagsResult of
         Left _ -> ""
         Right tags -> Text.intercalate ", " $ map ShowTags.stName tags
 
-  -- 5. Fetch staff-only data (schedules, hosts) if user is staff
+  -- 4. Fetch staff-only data (schedules, hosts) if user is staff
   (schedulesJson, eligibleHosts, currentHostIds, scheduleStartDate, scheduleMinDate, currentTemplates, pendingTemplates') <-
     fromRightM throwDatabaseError $
       lift $
@@ -119,19 +118,10 @@ handler ::
   AppM (Lucid.Html ())
 handler slug host@(Satisfies _ auth) mFlash (foldHxReq -> hxRequest) =
   handleHtmlErrors "Show edit" apiLinks.rootGet $ do
-    void $ authorizeShow host slug
-    vd <- action auth.raMetadata slug
+    authorized <- authorizeShow host slug
+    vd <- action auth.raMetadata authorized
     let editTemplate = template vd.sevBackend vd.sevShowModel vd.sevUserMetadata vd.sevIsStaff vd.sevSchedulesJson vd.sevEligibleHosts vd.sevCurrentHostIds vd.sevExistingTags vd.sevScheduleStartDate vd.sevScheduleMinDate vd.sevCurrentScheduleTemplates vd.sevPendingScheduleTemplates
     lift $ renderDashboardNarrowTemplate hxRequest mFlash vd.sevUserMetadata (ForShow vd.sevShowModel) NavSettings editTemplate
-
--- | Fetch show by slug, throwing NotFound if not found
-fetchShowOrNotFound ::
-  Slug ->
-  ExceptT HandlerError AppM Shows.Model
-fetchShowOrNotFound slug =
-  fromMaybeM (throwNotFound "Show") $
-    fromRightM throwDatabaseError $
-      execQuery (Shows.getShowBySlug slug)
 
 -- | Fetch staff-only data for the edit form (schedules and hosts).
 --

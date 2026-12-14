@@ -25,8 +25,8 @@ import API.Dashboard.Shows.Slug.Edit.Post.Route (ScheduleSlotInfo (..), ShowEdit
 import API.Links (dashboardShowsLinks)
 import API.Types
 import App.Auth.Roles (RoleAuth, Satisfies (..))
-import App.Handler.Combinators (authorizeShow)
-import App.Handler.Error (HandlerError, handleRedirectErrors, throwDatabaseError, throwHandlerFailure, throwNotFound, throwValidationError)
+import App.Handler.Combinators (AuthorizedShow, authorizeShow, getAuthorizedShow)
+import App.Handler.Error (HandlerError, handleRedirectErrors, throwDatabaseError, throwHandlerFailure, throwValidationError)
 import App.Monad (AppM)
 import Component.Banner (BannerType (..))
 import Component.Flash (FlashMessage (..), flashCookie)
@@ -70,7 +70,6 @@ import Rel8 (Result)
 import Servant qualified
 import Servant.Links qualified as Links
 import Servant.Multipart (FileData, Mem)
-import Utils (fromMaybeM, fromRightM)
 
 --------------------------------------------------------------------------------
 
@@ -127,26 +126,26 @@ handler ::
   AppM (Servant.Headers '[Servant.Header "HX-Redirect" Text, Servant.Header "Set-Cookie" Text] Servant.NoContent)
 handler slug host@(Satisfies _ auth) editForm =
   handleRedirectErrors "Show edit" (dashboardShowsLinks.editGet slug) $ do
-    void $ authorizeShow host slug
-    (_, newSlug, unscheduledEpisodes) <- action auth.raMetadata slug editForm
+    authorized <- authorizeShow host slug
+    (_, newSlug, unscheduledEpisodes) <- action auth.raMetadata authorized editForm
     let showUrl = [i|/#{dashboardShowDetailUrl newSlug}|] :: Text
         flash = scheduleUpdateFlash unscheduledEpisodes
     pure $ Servant.addHeader showUrl $ Servant.addHeader (flashCookie (Just flash)) Servant.NoContent
 
 --------------------------------------------------------------------------------
 
--- | Business logic: fetch show, validate, update.
+-- | Business logic: validate and update a show that 'authorizeShow' checked.
 --
 -- Returns the show ID, the (potentially updated) slug for the redirect, and any
 -- upcoming episodes the schedule change unscheduled so the caller can report them.
 action ::
   UserMetadata.Model ->
-  Slug ->
+  AuthorizedShow ->
   ShowEditForm ->
   ExceptT HandlerError AppM (Shows.Id, Slug, [Episodes.UpcomingEpisodeRef])
-action userMetadata slug editForm = do
-  -- 1. Fetch the show
-  showModel <- fetchShowOrNotFound slug
+action userMetadata authorized editForm = do
+  -- 1. Read the show
+  let showModel = getAuthorizedShow authorized
 
   let isStaff = UserMetadata.isStaffOrHigher userMetadata.mUserRole
 
@@ -297,15 +296,6 @@ closeSchedulesOnDeactivate showId = do
     Right detached -> do
       Log.logInfo "Closed schedules for deactivated show" (show showId, length detached)
       pure detached
-
--- | Fetch show by slug or throw NotFound
-fetchShowOrNotFound ::
-  Slug ->
-  ExceptT HandlerError AppM Shows.Model
-fetchShowOrNotFound slug =
-  fromMaybeM (throwNotFound "Show") $
-    fromRightM throwDatabaseError $
-      execQuery (Shows.getShowBySlug slug)
 
 --------------------------------------------------------------------------------
 -- Schedule Update Helpers

@@ -4,6 +4,7 @@ module API.Dashboard.Shows.Slug.Promos.New.Post.HandlerSpec where
 
 import API.Dashboard.AirBreaks.BreakItems.Form (BreakItemForm (..))
 import API.Dashboard.Shows.Slug.Promos.New.Post.Handler (action)
+import App.Handler.Combinators (unsafeAuthorizedShow)
 import App.Handler.Error (HandlerError (..))
 import Control.Monad.IO.Class (liftIO)
 import Control.Monad.Trans.Except (runExceptT)
@@ -76,7 +77,7 @@ expectPendingPromo cfg token role = do
   (userModel, showModel) <- setupHostAndUpload cfg token role 8
   let showId = Shows.id showModel
   bracketAppM cfg $ do
-    result <- runExceptT (action userModel showModel (promoForm token))
+    result <- runExceptT (action userModel (unsafeAuthorizedShow showModel) (promoForm token))
     case result of
       Left err -> liftIO $ expectationFailure $ "Expected the promo to save, got " <> show err
       Right promoId -> do
@@ -104,7 +105,7 @@ test_refusesLongPromo cfg = do
   (userModel, showModel) <- setupHostAndUpload cfg "promo-too-long" UserMetadata.Host 31
   let showId = Shows.id showModel
   bracketAppM cfg $ do
-    result <- runExceptT (action userModel showModel (promoForm "promo-too-long"))
+    result <- runExceptT (action userModel (unsafeAuthorizedShow showModel) (promoForm "promo-too-long"))
     liftIO $ case result of
       Left (ValidationError _) -> pure ()
       other -> expectationFailure $ "Expected ValidationError, got " <> show other

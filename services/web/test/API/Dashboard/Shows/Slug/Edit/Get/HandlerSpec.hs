@@ -5,10 +5,9 @@ module API.Dashboard.Shows.Slug.Edit.Get.HandlerSpec where
 --------------------------------------------------------------------------------
 
 import API.Dashboard.Shows.Slug.Edit.Get.Handler (ShowEditViewData (..), action)
-import App.Handler.Error (HandlerError (..))
+import App.Handler.Combinators (unsafeAuthorizedShow)
 import Control.Monad.IO.Class (liftIO)
 import Control.Monad.Trans.Except (runExceptT)
-import Domain.Types.Slug (Slug (..))
 import Effects.Database.Class (MonadDB (..))
 import Effects.Database.Tables.Shows qualified as Shows
 import Effects.Database.Tables.UserMetadata qualified as UserMetadata
@@ -27,31 +26,10 @@ spec =
   withTestDB $
     describe "API.Dashboard.Shows.Slug.Edit.Get.Handler" $ do
       describe "action" $ do
-        it "returns NotFound for nonexistent slug" test_notFoundForMissingSlug
         it "admin user gets edit context for valid slug" test_returnsEditContextForValidSlug
         it "staff user sees schedule data and eligible hosts" test_staffSeesScheduleData
 
 --------------------------------------------------------------------------------
-
---------------------------------------------------------------------------------
-
--- | Admin user with a nonexistent slug gets NotFound.
-test_notFoundForMissingSlug :: TestDBConfig -> IO ()
-test_notFoundForMissingSlug cfg = do
-  adminInsert <- mkUserInsert "slug-edit-notfound" UserMetadata.Admin
-  bracketAppM cfg $ do
-    dbResult <-
-      runDB $
-        TRX.transaction TRX.ReadCommitted TRX.Write $
-          setupUserModels adminInsert
-    (_userModel, userMetaModel) <- expectSetupRight dbResult
-
-    result <- runExceptT $ action userMetaModel (Slug "does-not-exist")
-
-    liftIO $ case result of
-      Left (NotFound _) -> pure ()
-      Left err -> expectationFailure $ "Expected NotFound but got: " <> show err
-      Right _ -> expectationFailure "Expected Left NotFound but got Right"
 
 -- | Admin user gets the edit view data with the correct show model.
 test_returnsEditContextForValidSlug :: TestDBConfig -> IO ()
@@ -66,7 +44,7 @@ test_returnsEditContextForValidSlug cfg = do
       pure (userModel, userMetaModel, showModel)
     (_userModel, userMetaModel, showModel) <- expectSetupRight dbResult
 
-    result <- runExceptT $ action userMetaModel showModel.slug
+    result <- runExceptT $ action userMetaModel (unsafeAuthorizedShow showModel)
 
     liftIO $ case result of
       Left err -> expectationFailure $ "Expected Right but got Left: " <> show err
@@ -86,7 +64,7 @@ test_staffSeesScheduleData cfg = do
       pure (userModel, userMetaModel, showModel)
     (_userModel, userMetaModel, showModel) <- expectSetupRight dbResult
 
-    result <- runExceptT $ action userMetaModel showModel.slug
+    result <- runExceptT $ action userMetaModel (unsafeAuthorizedShow showModel)
 
     liftIO $ case result of
       Left err -> expectationFailure $ "Expected Right but got Left: " <> show err

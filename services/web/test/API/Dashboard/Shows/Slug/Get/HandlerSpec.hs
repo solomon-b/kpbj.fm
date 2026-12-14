@@ -5,6 +5,7 @@ module API.Dashboard.Shows.Slug.Get.HandlerSpec where
 --------------------------------------------------------------------------------
 
 import API.Dashboard.Shows.Slug.Get.Handler (ShowDetailViewData (..), action)
+import App.Handler.Combinators (unsafeAuthorizedShow)
 import Control.Monad.IO.Class (liftIO)
 import Control.Monad.Trans.Except (runExceptT)
 import Effects.Database.Class (MonadDB (..))
@@ -48,7 +49,7 @@ test_returnsShow cfg = do
       pure (userMetaModel, showModel)
     (userMetaModel, showModel) <- expectSetupRight dbResult
 
-    result <- runExceptT $ action userMetaModel showModel (Just 2)
+    result <- runExceptT $ action userMetaModel (unsafeAuthorizedShow showModel) (Just 2)
     liftIO $ case result of
       Left err -> expectationFailure $ "Expected Right but got Left: " <> show err
       Right vd -> do

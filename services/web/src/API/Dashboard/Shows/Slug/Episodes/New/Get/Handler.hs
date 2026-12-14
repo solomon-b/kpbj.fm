@@ -13,12 +13,11 @@ import App.Config (Environment)
 import App.Dashboard.ShowContext (ShowContext (..))
 import App.Dashboard.Template (renderDashboardNarrowTemplate)
 import App.Domains (audioUploadUrl)
-import App.Handler.Combinators (authorizeShow)
-import App.Handler.Error (HandlerError, handleHtmlErrors, throwDatabaseError, throwNotFound)
+import App.Handler.Combinators (AuthorizedShow, authorizeShow, getAuthorizedShow)
+import App.Handler.Error (HandlerError, handleHtmlErrors)
 import App.Monad (AppM)
 import Component.DashboardFrame (DashboardNav (..))
 import Component.Flash (FlashMessage)
-import Control.Monad (void)
 import Control.Monad.Reader (asks)
 import Control.Monad.Trans (lift)
 import Control.Monad.Trans.Except (ExceptT)
@@ -32,7 +31,6 @@ import Effects.Database.Tables.ShowSchedule qualified as ShowSchedule
 import Effects.Database.Tables.Shows qualified as Shows
 import Effects.Database.Tables.UserMetadata qualified as UserMetadata
 import Lucid qualified
-import Utils (fromMaybeM, fromRightM)
 
 --------------------------------------------------------------------------------
 
@@ -44,19 +42,19 @@ data EpisodeNewGetViewData = EpisodeNewGetViewData
     engvUploadUrl :: Text
   }
 
--- | Business logic: fetch show, fetch upcoming dates.
+-- | Business logic: fetch the upcoming dates of a show that 'authorizeShow'
+-- checked.
 action ::
   UserMetadata.Model ->
-  Slug ->
+  AuthorizedShow ->
   ExceptT HandlerError AppM EpisodeNewGetViewData
-action userMetadata showSlug = do
-  -- 1. Fetch the show
-  showModel <- fetchShowOrNotFound showSlug
+action userMetadata authorized = do
+  let showModel = getAuthorizedShow authorized
 
-  -- 2. Fetch upcoming dates for the show
+  -- 1. Fetch upcoming dates for the show
   upcomingDates <- lift $ fetchUpcomingDates showModel.id
 
-  -- 3. Get upload URL (bypasses Cloudflare in production)
+  -- 2. Get upload URL (bypasses Cloudflare in production)
   env <- asks (Has.getter @Environment)
   let uploadUrl = audioUploadUrl env
 
@@ -76,19 +74,10 @@ handler ::
   AppM (Lucid.Html ())
 handler showSlug host@(Satisfies _ auth) mFlash (foldHxReq -> hxRequest) =
   handleHtmlErrors "Episode upload form" apiLinks.rootGet $ do
-    void $ authorizeShow host showSlug
-    vd <- action auth.raMetadata showSlug
+    authorized <- authorizeShow host showSlug
+    vd <- action auth.raMetadata authorized
     let content = episodeUploadForm vd.engvUploadUrl vd.engvShowModel vd.engvUpcomingDates vd.engvUserMetadata
     lift $ renderDashboardNarrowTemplate hxRequest mFlash vd.engvUserMetadata (ForShow vd.engvShowModel) NavEpisodes content
-
--- | Fetch show by slug or throw NotFound
-fetchShowOrNotFound ::
-  Slug ->
-  ExceptT HandlerError AppM Shows.Model
-fetchShowOrNotFound showSlug =
-  fromMaybeM (throwNotFound "Show") $
-    fromRightM throwDatabaseError $
-      execQuery (Shows.getShowBySlug showSlug)
 
 -- | Fetch upcoming unscheduled dates for a show
 fetchUpcomingDates ::

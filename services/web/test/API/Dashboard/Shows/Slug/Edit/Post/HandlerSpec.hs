@@ -6,6 +6,7 @@ module API.Dashboard.Shows.Slug.Edit.Post.HandlerSpec where
 
 import API.Dashboard.Shows.Slug.Edit.Post.Handler (action)
 import API.Dashboard.Shows.Slug.Edit.Post.Route (ShowEditForm (..))
+import App.Handler.Combinators (unsafeAuthorizedShow)
 import App.Handler.Error (HandlerError (..))
 import Control.Monad.IO.Class (liftIO)
 import Control.Monad.Trans.Except (runExceptT)
@@ -35,7 +36,6 @@ spec =
   withTestDB $
     describe "API.Dashboard.Shows.Slug.Edit.Post.Handler" $ do
       describe "action" $ do
-        it "returns NotFound for a nonexistent slug" test_notFoundForMissingSlug
         it "updates show title when valid form submitted" test_updatesShowTitle
         it "updates show description when valid form submitted" test_updatesShowDescription
         it "sanitizes the show description before it stores it" test_sanitizesShowDescription
@@ -70,28 +70,6 @@ editForm title status =
 
 --------------------------------------------------------------------------------
 
--- | Calling action with a slug that does not exist in the DB yields NotFound.
-test_notFoundForMissingSlug :: TestDBConfig -> IO ()
-test_notFoundForMissingSlug cfg = do
-  userInsert <- mkUserInsert "edit-notfound" UserMetadata.Staff
-  let nonexistentSlug = Slug "no-such-show-slug"
-  let form = editForm "Any Title" "active"
-
-  bracketAppM cfg $ do
-    dbResult <- runDB $ TRX.transaction TRX.ReadCommitted TRX.Write $ do
-      userId <- insertTestUser userInsert
-      TRX.statement () (UserMetadata.getUserMetadata userId)
-        >>= maybe (error "metadata not found") pure
-
-    userMetaModel <- liftIO $ expectSetupRight dbResult
-
-    result <- runExceptT $ action userMetaModel nonexistentSlug form
-
-    liftIO $ case result of
-      Left (NotFound _) -> pure ()
-      Left err -> expectationFailure $ "Expected NotFound but got: " <> show err
-      Right _ -> expectationFailure "Expected Left NotFound but got Right"
-
 -- | Submitting a valid edit form updates the show title in the database.
 test_updatesShowTitle :: TestDBConfig -> IO ()
 test_updatesShowTitle cfg = do
@@ -124,7 +102,7 @@ test_updatesShowTitle cfg = do
 
     (userMetaModel, showModel, showId) <- liftIO $ expectSetupRight dbResult
 
-    result <- runExceptT $ action userMetaModel showModel.slug form
+    result <- runExceptT $ action userMetaModel (unsafeAuthorizedShow showModel) form
 
     liftIO $ case result of
       Left err -> expectationFailure $ "Expected Right but got Left: " <> show err
@@ -175,7 +153,7 @@ test_updatesShowDescription cfg = do
 
     (userMetaModel, showModel) <- liftIO $ expectSetupRight dbResult
 
-    result <- runExceptT $ action userMetaModel showModel.slug form
+    result <- runExceptT $ action userMetaModel (unsafeAuthorizedShow showModel) form
 
     liftIO $ case result of
       Left err -> expectationFailure $ "Expected Right but got Left: " <> show err
@@ -225,7 +203,7 @@ test_sanitizesShowDescription cfg = do
 
     (userMetaModel, showModel) <- liftIO $ expectSetupRight dbResult
 
-    result <- runExceptT $ action userMetaModel showModel.slug form
+    result <- runExceptT $ action userMetaModel (unsafeAuthorizedShow showModel) form
 
     liftIO $ case result of
       Left err -> expectationFailure $ "Expected Right but got Left: " <> show err
@@ -280,7 +258,7 @@ test_preservesLogoUrl cfg = do
 
     (userMetaModel, showModel) <- liftIO $ expectSetupRight dbResult
 
-    result <- runExceptT $ action userMetaModel showModel.slug form
+    result <- runExceptT $ action userMetaModel (unsafeAuthorizedShow showModel) form
 
     liftIO $ case result of
       Left err -> expectationFailure $ "Expected Right but got Left: " <> show err
@@ -367,7 +345,7 @@ test_unchangedScheduleSkipsConflictCheck cfg = do
 
     (userMetaModel, showModel, showId) <- liftIO $ expectSetupRight dbResult
 
-    result <- runExceptT $ action userMetaModel showModel.slug form
+    result <- runExceptT $ action userMetaModel (unsafeAuthorizedShow showModel) form
 
     liftIO $ case result of
       Left err -> expectationFailure $ "Expected the edit to succeed but got Left: " <> show err
@@ -457,7 +435,7 @@ test_titleEditPreservesPendingSchedule cfg = do
 
     (userMetaModel, showModel, pendingTemplateId) <- liftIO $ expectSetupRight dbResult
 
-    result <- runExceptT $ action userMetaModel showModel.slug form
+    result <- runExceptT $ action userMetaModel (unsafeAuthorizedShow showModel) form
 
     liftIO $ case result of
       Left err -> expectationFailure $ "Expected the edit to succeed but got Left: " <> show err
@@ -530,7 +508,7 @@ test_deactivateClosesScheduleWindow cfg = do
 
     (userMetaModel, showModel, showId) <- liftIO $ expectSetupRight dbResult
 
-    result <- runExceptT $ action userMetaModel showModel.slug form
+    result <- runExceptT $ action userMetaModel (unsafeAuthorizedShow showModel) form
 
     liftIO $ case result of
       Left err -> expectationFailure $ "Expected the edit to succeed but got Left: " <> show err
@@ -643,7 +621,7 @@ test_failedScheduleInsertRollsBack cfg = do
     (userMetaModel, showModel, templateId, _validityId, episodeId, storedAirsAt) <-
       liftIO $ expectSetupRight dbResult
 
-    result <- runExceptT $ action userMetaModel showModel.slug form
+    result <- runExceptT $ action userMetaModel (unsafeAuthorizedShow showModel) form
 
     liftIO $ case result of
       Left (DatabaseError _) -> pure ()
@@ -747,7 +725,7 @@ test_slotChangeClosesOldAndCreatesNew cfg = do
 
     (userMetaModel, showModel, showId, oldTemplateId, episodeId) <- liftIO $ expectSetupRight dbResult
 
-    result <- runExceptT $ action userMetaModel showModel.slug form
+    result <- runExceptT $ action userMetaModel (unsafeAuthorizedShow showModel) form
 
     liftIO $ case result of
       Left err -> expectationFailure $ "Expected the edit to succeed but got Left: " <> show err
@@ -876,7 +854,7 @@ test_scheduleChangeCancelsPendingSchedule cfg = do
 
     (userMetaModel, showModel, pendingTemplateId, pendingEpisodeId) <- liftIO $ expectSetupRight dbResult
 
-    result <- runExceptT $ action userMetaModel showModel.slug form
+    result <- runExceptT $ action userMetaModel (unsafeAuthorizedShow showModel) form
 
     liftIO $ case result of
       Left err -> expectationFailure $ "Expected the edit to succeed but got Left: " <> show err
@@ -992,7 +970,7 @@ test_replayChangeKeepsTemplate cfg = do
     (userMetaModel, showModel, showId, templateId, episodeId, storedAirsAt) <-
       liftIO $ expectSetupRight dbResult
 
-    result <- runExceptT $ action userMetaModel showModel.slug form
+    result <- runExceptT $ action userMetaModel (unsafeAuthorizedShow showModel) form
 
     liftIO $ case result of
       Left err -> expectationFailure $ "Expected the edit to succeed but got Left: " <> show err
@@ -1085,7 +1063,7 @@ test_deferredReplayChangeMigratesEpisodes cfg = do
     (userMetaModel, showModel, showId, templateId, episodeId, storedAirsAt) <-
       liftIO $ expectSetupRight dbResult
 
-    result <- runExceptT $ action userMetaModel showModel.slug form
+    result <- runExceptT $ action userMetaModel (unsafeAuthorizedShow showModel) form
 
     liftIO $ case result of
       Left err -> expectationFailure $ "Expected the edit to succeed but got Left: " <> show err
@@ -1194,15 +1172,22 @@ test_cancelPendingScheduleReportsDetachedEpisodes cfg = do
     (userMetaModel, showModel, episodeId) <- liftIO $ expectSetupRight dbResult
 
     -- Save 1 defers the replay change, so the episode moves onto a pending slot.
-    -- It also regenerates the slug from the title, so save 2 uses the new one.
-    firstResult <- runExceptT $ action userMetaModel showModel.slug firstForm
-    (slugAfterFirst, firstUnscheduled) <- case firstResult of
+    -- It also changes the show, so save 2 loads the show again, as the next
+    -- request does.
+    firstResult <- runExceptT $ action userMetaModel (unsafeAuthorizedShow showModel) firstForm
+    firstUnscheduled <- case firstResult of
       Left err -> error $ "Expected the first edit to succeed but got Left: " <> show err
-      Right (_, slug, unscheduled) -> pure (slug, unscheduled)
+      Right (_, _, unscheduled) -> pure unscheduled
     liftIO $ firstUnscheduled `shouldBe` []
 
+    showResult <-
+      runDB $
+        TRX.transaction TRX.ReadCommitted TRX.Read $
+          TRX.statement () (Shows.getShowById showModel.id)
+    showAfterFirst <- liftIO (expectSetupRight showResult) >>= maybe (error "show not found") pure
+
     -- Save 2 retimes the replay again, which cancels the pending slot.
-    secondResult <- runExceptT $ action userMetaModel slugAfterFirst secondForm
+    secondResult <- runExceptT $ action userMetaModel (unsafeAuthorizedShow showAfterFirst) secondForm
     liftIO $ case secondResult of
       Left err -> expectationFailure $ "Expected the second edit to succeed but got Left: " <> show err
       Right (_, _, unscheduled) ->
@@ -1298,7 +1283,7 @@ test_weeksNarrowKeepsCoveredEpisodes cfg = do
     (userMetaModel, showModel, showId, templateId, firstWeekId, thirdWeekId) <-
       liftIO $ expectSetupRight dbResult
 
-    result <- runExceptT $ action userMetaModel showModel.slug form
+    result <- runExceptT $ action userMetaModel (unsafeAuthorizedShow showModel) form
 
     liftIO $ case result of
       Left err -> expectationFailure $ "Expected the edit to succeed but got Left: " <> show err

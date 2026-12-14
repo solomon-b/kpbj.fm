@@ -12,7 +12,7 @@ import API.Types
 import App.Auth.Roles (RoleAuth, Satisfies (..))
 import App.Dashboard.ShowContext (ShowContext (..))
 import App.Dashboard.Template (renderDashboardNarrowTemplate)
-import App.Handler.Combinators (authorizeShow)
+import App.Handler.Combinators (AuthorizedShow, authorizeShow, getAuthorizedShow)
 import App.Handler.Error (HandlerError, handleHtmlErrors)
 import App.Monad (AppM)
 import Component.DashboardFrame (DashboardNav (..))
@@ -62,10 +62,11 @@ data ShowDetailViewData = ShowDetailViewData
 -- loaded by the slug in the path.
 action ::
   UserMetadata.Model ->
-  Shows.Model ->
+  AuthorizedShow ->
   Maybe Int ->
   ExceptT HandlerError AppM ShowDetailViewData
-action userMetadata showModel mPage = do
+action userMetadata authorized mPage = do
+  let showModel = getAuthorizedShow authorized
   backend <- asks getter
   pure
     ShowDetailViewData
@@ -84,8 +85,8 @@ handler ::
   AppM (Lucid.Html ())
 handler showSlug mPage host@(Satisfies _ auth) mFlash (foldHxReq -> hxRequest) =
   handleHtmlErrors "Show details" apiLinks.rootGet $ do
-    showModel <- authorizeShow host showSlug
-    vd <- action auth.raMetadata showModel mPage
+    authorized <- authorizeShow host showSlug
+    vd <- action auth.raMetadata authorized mPage
     lift $ renderShowDetails vd.sdvBackend hxRequest mFlash vd.sdvUserMetadata vd.sdvShowModel (Just vd.sdvPage)
 
 -- | Render show details page within dashboard frame
