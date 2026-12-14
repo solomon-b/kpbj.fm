@@ -1,5 +1,5 @@
 cabal-version:      3.0
-name:               sync-host-emails
+name:               sync-google-groups
 version:            0.1.0
 license:            Apache-2.0
 author:             Solomon Bothwell
@@ -25,6 +25,7 @@ library
   exposed-modules:  Database
                   , GoogleGroups
                   , Sync
+                  , Workspace
   build-depends:    base
                   , aeson
                   , bytestring
@@ -42,29 +43,37 @@ library
   hs-source-dirs:   src
   ghc-options:      -Wall -fwrite-ide-info
 
-executable sync-host-emails
+executable sync-google-groups
   import:           extensions
   main-is:          Main.hs
   build-depends:    base
                   , aeson
+                  , hasql
                   , kpbj-job
                   , log-base
                   , optparse-applicative
-                  , sync-host-emails
+                  , string-interpolate
+                  , sync-google-groups
                   , text
                   , web-server-core
   hs-source-dirs:   .
   ghc-options:      -Wall -threaded -fwrite-ide-info
 
-test-suite sync-host-emails-spec
+test-suite sync-google-groups-spec
   import:             extensions
   type:               exitcode-stdio-1.0
   main-is:            Spec.hs
-  other-modules:      SyncSpec
+  other-modules:      PlanSpec
+                    , WorkspaceSpec
   hs-source-dirs:     test
   build-tool-depends: hspec-discover:hspec-discover
   build-depends:      base
+                    , aeson
+                    , bytestring
+                    , containers
+                    , hedgehog
                     , hspec
-                    , sync-host-emails
+                    , hspec-hedgehog
+                    , sync-google-groups
                     , text
   ghc-options:        -Wall -fwrite-ide-info

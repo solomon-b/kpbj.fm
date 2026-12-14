@@ -21,7 +21,7 @@ your primary value.
 - kpbj-webhook — Webhook listener for service restarts triggered by deployments. Should be active and running. Occasional restart commands are normal during deploys.
 - postgresql — PostgreSQL database. Should be active and running.
 - kpbj-token-cleanup — Oneshot timer job. Deletes expired auth tokens. Runs hourly. Normal to be inactive between runs.
-- kpbj-sync-host-emails — Oneshot timer job. Syncs host emails from Google Workspace. Runs hourly. Normal to be inactive between runs.
+- kpbj-sync-google-groups — Oneshot timer job. Syncs the Staff and Hosts Google Groups. Runs hourly. Normal to be inactive between runs.
 - kpbj-backup-full — Oneshot timer job. Runs pgBackRest full PostgreSQL backup. Runs daily. Normal to be inactive between runs.
 - kpbj-episode-check — Oneshot timer job. Checks for upcoming episodes missing audio. Normal to be inactive between runs.
 - kpbj-listener-snapshots — Oneshot timer job. Records listener counts. Normal to be inactive between runs.
@@ -54,26 +54,33 @@ rate-limiting (srclimit_penalise). Failed pre-auth connections are routine
 internet noise and not worth reporting unless the volume is unusually high or
 they correlate with other suspicious activity.
 
-## sync-host-emails — Environment-Specific Behavior
+## sync-google-groups — Environment-Specific Behavior
 
-The `kpbj-sync-host-emails` job runs hourly in both staging and production
-and writes output to the journal, but its behavior differs by environment:
+The `kpbj-sync-google-groups` job runs hourly in both staging and production
+and writes output to the journal. It syncs two Google Groups:
 
-- **Production**: runs live (no dry-run). Syncs the real Google Group
-  membership against real host emails in the prod DB. Small, occasional
-  diffs are normal (hosts joining or leaving the roster). A sudden large
-  diff — dozens of removes or adds at once — IS worth flagging.
+- The Staff group. Its members are the Staff and Admin accounts of the
+  website, plus every active user of the kpbj.fm Google Workspace.
+- The Hosts group. The staff are MANAGERs, and the hosts are MEMBERs.
+
+Its behavior differs by environment:
+
+- **Production**: runs live (no dry-run). Syncs the real Google Groups
+  against the real staff and host emails in the prod DB and the real
+  Workspace users. Small, occasional diffs are normal (hosts or staff
+  join or leave). A sudden large diff, with dozens of removes, role
+  changes, or adds at once, IS worth flagging.
 
 - **Staging**: runs with `--dry-run`. The staging DB is periodically
   refreshed from prod via `prod-to-staging.sh`, which sanitizes PII by
   rewriting every User and Host email to `user{id}@example.com`. The
   staging dry-run therefore always shows a large diff: it reports that
-  it "would remove" all real host emails and "would add" the
+  it "would remove" real emails and "would add" the
   `userN@example.com` placeholders. Nothing actually executes. Do NOT
-  flag this in staging regardless of how alarming the output looks —
-  long lists of real emails under `WOULD REMOVE FROM GOOGLE GROUP` are
-  not a data-integrity incident; the Google Group is fine, only the
-  sanitized staging DB diverges from it.
+  flag this in staging, however alarming the output looks. Long lists of
+  real emails under `WOULD REMOVE FROM HOSTS GROUP` or
+  `WOULD CHANGE ROLE IN HOSTS GROUP` are not a data-integrity incident.
+  The Google Groups are fine. Only the sanitized staging DB is different.
 
 ## Environment Tagging (MANDATORY for every alert)
 

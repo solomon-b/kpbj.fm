@@ -3,12 +3,13 @@
 {-# LANGUAGE StandaloneDeriving #-}
 {-# LANGUAGE TypeFamilies #-}
 
--- | Minimal rel8 schemas for querying host emails.
+-- | Minimal rel8 schemas for querying host and staff emails.
 --
--- These are intentionally slim — only the columns needed for the sync query.
+-- These are intentionally slim — only the columns needed for the sync queries.
 module Database
   ( -- * Query
     fetchHostEmails,
+    fetchStaffEmails,
   )
 where
 
@@ -113,6 +114,21 @@ hasHostRole u = do
   um <- each userMetadataSchema
   where_ $ umUserId um ==. userId u
   where_ $ umUserRole um ==. lit "Host"
+
+-- | Fetch distinct emails of the users that are not deleted and have the
+-- role @Staff@ or @Admin@ in @user_metadata@.
+fetchStaffEmails :: Hasql.Statement () [Text]
+fetchStaffEmails = run $ select staffEmailsQuery
+
+-- | rel8 query: distinct emails of staff and admins.
+staffEmailsQuery :: Query (Expr Text)
+staffEmailsQuery = distinct do
+  u <- each usersSchema
+  where_ $ isNull (userDeletedAt u)
+  um <- each userMetadataSchema
+  where_ $ umUserId um ==. userId u
+  where_ $ umUserRole um `in_` [lit "Staff", lit "Admin"]
+  pure (userEmail u)
 
 -- | Subquery: user is actively assigned to a show.
 hasShowAssignment :: Users Expr -> Query ()

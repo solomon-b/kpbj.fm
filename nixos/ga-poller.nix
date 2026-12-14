@@ -47,7 +47,7 @@ in
 
         # The '+' prefix runs ExecStartPre as root so it can read the
         # sops secret file, then copies it to RuntimeDirectory where
-        # the DynamicUser can read it. Same pattern as sync-host-emails.
+        # the DynamicUser can read it. Same pattern as sync-google-groups.
         ExecStartPre = "+" + pkgs.writeShellScript "kpbj-ga-poller-setup" ''
           set -euo pipefail
           dir=/run/kpbj-ga-poller
