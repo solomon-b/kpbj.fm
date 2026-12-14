@@ -10,7 +10,7 @@ import Data.Time (UTCTime (..), diffUTCTime, fromGregorian)
 import Data.Time.Clock.POSIX (POSIXTime, posixSecondsToUTCTime)
 import Effects.Database.Tables.EpisodePlayEvents qualified as EpisodePlayEvents
 import Effects.Database.Tables.GaSnapshots qualified as GaSnapshots
-import Effects.Database.Tables.ListenerSnapshots (BucketSize (..))
+import Effects.Database.Tables.ListenerSnapshots (Series (..))
 import Effects.Database.Tables.ListenerSnapshots qualified as ListenerSnapshots
 import Hedgehog
 import Hedgehog.Gen qualified as Gen
@@ -34,31 +34,31 @@ utcAt y m d h = UTCTime (fromGregorian y m d) (fromIntegral (h * 3600))
 spec :: Spec
 spec = describe "API.Dashboard.Analytics.Get.Handler" $ do
   describe "rangeToParams" $ do
-    it "24h returns 24 hours ago with FiveMinute buckets" $ do
-      let (start, bucket) = rangeToParams Range24h now
+    it "24h returns 24 hours ago with five-minute buckets up to now" $ do
+      let (start, series) = rangeToParams Range24h now
       realToFrac (diffUTCTime now start) `shouldBe` (24 * 3600 :: Double)
-      bucket `shouldBe` FiveMinute
+      series `shouldBe` FiveMinuteSeries start now
 
     -- now is 14:13 PST on 2023-11-14. DST ended on 2023-11-05.
-    it "7d starts at midnight PST 6 days before today with Hourly buckets" $ do
-      let (start, bucket) = rangeToParams Range7d now
+    it "7d starts at midnight PST 6 days before today with hour buckets" $ do
+      let (start, series) = rangeToParams Range7d now
       start `shouldBe` utcAt 2023 11 8 8
-      bucket `shouldBe` Hourly
+      series `shouldBe` HourlySeries (fromGregorian 2023 11 8) (fromGregorian 2023 11 14)
 
-    it "30d starts at midnight PDT 29 days before today with Hourly buckets" $ do
-      let (start, bucket) = rangeToParams Range30d now
+    it "30d starts at midnight PDT 29 days before today with hour buckets" $ do
+      let (start, series) = rangeToParams Range30d now
       start `shouldBe` utcAt 2023 10 16 7
-      bucket `shouldBe` Hourly
+      series `shouldBe` HourlySeries (fromGregorian 2023 10 16) (fromGregorian 2023 11 14)
 
-    it "90d starts at midnight PDT 89 days before today with Daily buckets" $ do
-      let (start, bucket) = rangeToParams Range90d now
+    it "90d starts at midnight PDT 89 days before today with day buckets" $ do
+      let (start, series) = rangeToParams Range90d now
       start `shouldBe` utcAt 2023 8 17 7
-      bucket `shouldBe` Daily
+      series `shouldBe` DailySeries (fromGregorian 2023 8 17) (fromGregorian 2023 11 14)
 
-    it "all starts before the first analytics data with Daily buckets" $ do
-      let (start, bucket) = rangeToParams RangeAll now
+    it "all starts before the first analytics data with day buckets" $ do
+      let (start, series) = rangeToParams RangeAll now
       start `shouldSatisfy` (< UTCTime (fromGregorian 2026 3 15) 0)
-      bucket `shouldBe` Daily
+      series `shouldBe` DailySeries (fromGregorian 1970 1 1) (fromGregorian 2023 11 14)
 
   describe "roundTo1" $ do
     it "rounds 3.14 to 3.1" $ do

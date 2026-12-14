@@ -74,7 +74,7 @@ Nine small Haskell programs in `jobs/` do the periodic work. Each one is its own
 
 | Job                     | Default schedule   | What it does                                                                                   | Talks to                     |
 |-------------------------|--------------------|------------------------------------------------------------------------------------------------|------------------------------|
-| `listener-snapshots`    | Every minute       | Reads the listener count from Icecast and adds a row to `listener_snapshots`.                  | Icecast, PostgreSQL          |
+| `listener-snapshots`    | Every minute       | Reads the listener count from Icecast, adds a row to `listener_snapshots`, and updates the hour in `listener_snapshot_hours`. | Icecast, PostgreSQL          |
 | `sync-schedule-calendar` | Every 5 minutes   | Makes the station Google Calendar match the broadcast schedule. See "Schedule calendar sync" below. | PostgreSQL, Google Calendar  |
 | `order-cleanup`         | Every 30 minutes   | Cancels pending orders older than 30 minutes and restores their inventory.                     | PostgreSQL                   |
 | `token-cleanup`         | Hourly             | Deletes expired email verification and password reset tokens, and all tokens older than 90 days. | PostgreSQL                 |
