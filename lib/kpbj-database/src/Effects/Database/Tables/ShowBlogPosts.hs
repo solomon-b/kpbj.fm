@@ -220,11 +220,13 @@ getPublishedShowBlogPosts showIdVal (Limit lim) (Offset off) =
             where_ $ (.status) post ==. lit Published
             pure post
 
--- | Get show blog post by ID.
-getShowBlogPostById :: Id -> Hasql.Statement () (Maybe Model)
-getShowBlogPostById postId = fmap listToMaybe $ run $ select do
+-- | Get a blog post of a show by ID.
+--
+-- Returns Nothing when the post belongs to another show.
+getShowBlogPostById :: Shows.Id -> Id -> Hasql.Statement () (Maybe Model)
+getShowBlogPostById showIdVal postId = fmap listToMaybe $ run $ select do
   post <- each showBlogPostSchema
-  where_ $ (.id) post ==. lit postId
+  where_ $ (.id) post ==. lit postId &&. (.showId) post ==. lit showIdVal
   pure post
 
 -- | Insert a new show blog post.
@@ -257,15 +259,18 @@ insertShowBlogPost Insert {..} =
             returning = Returning (.id)
           }
 
--- | Update a show blog post.
+-- | Update a blog post of a show.
 --
 -- The @published_at@ logic mirrors the original SQL CASE:
 --
 -- - Setting status to Published when @published_at@ is NULL → set to NOW()
 -- - Setting status to non-Published → clear @published_at@ to NULL
 -- - Otherwise → keep existing @published_at@
-updateShowBlogPost :: Id -> Insert -> Hasql.Statement () (Maybe Id)
-updateShowBlogPost postId Insert {..} =
+--
+-- Returns Nothing when the post belongs to another show. The update ignores
+-- 'sbpiId', so it cannot move a post to another show.
+updateShowBlogPost :: Shows.Id -> Id -> Insert -> Hasql.Statement () (Maybe Id)
+updateShowBlogPost showIdVal postId Insert {..} =
   fmap listToMaybe $
     run $
       update
@@ -287,20 +292,22 @@ updateShowBlogPost postId Insert {..} =
                       ((.publishedAt) post),
                   updatedAt = now
                 },
-            updateWhere = \_ post -> (.id) post ==. lit postId,
+            updateWhere = \_ post -> (.id) post ==. lit postId &&. (.showId) post ==. lit showIdVal,
             returning = Returning (.id)
           }
 
--- | Delete a show blog post.
-deleteShowBlogPost :: Id -> Hasql.Statement () (Maybe Id)
-deleteShowBlogPost postId =
+-- | Delete a blog post of a show.
+--
+-- Returns Nothing when the post belongs to another show.
+deleteShowBlogPost :: Shows.Id -> Id -> Hasql.Statement () (Maybe Id)
+deleteShowBlogPost showIdVal postId =
   fmap listToMaybe $
     run $
       delete
         Rel8.Delete
           { from = showBlogPostSchema,
             using = pure (),
-            deleteWhere = \_ post -> (.id) post ==. lit postId,
+            deleteWhere = \_ post -> (.id) post ==. lit postId &&. (.showId) post ==. lit showIdVal,
             returning = Returning (.id)
           }
 

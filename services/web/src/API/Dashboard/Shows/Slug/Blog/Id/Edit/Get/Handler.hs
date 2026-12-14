@@ -16,7 +16,6 @@ import App.Handler.Error (HandlerError, handleHtmlErrors, throwDatabaseError, th
 import App.Monad (AppM)
 import Component.DashboardFrame (DashboardNav (..))
 import Component.Flash (FlashMessage)
-import Control.Monad (guard)
 import Control.Monad.Trans (lift)
 import Control.Monad.Trans.Except (ExceptT)
 import Control.Monad.Trans.Maybe
@@ -90,8 +89,7 @@ fetchBlogPostWithTags showModel postId = do
     fromRightM throwDatabaseError $
       execTransaction $
         runMaybeT $ do
-          post <- MaybeT $ HT.statement () (ShowBlogPosts.getShowBlogPostById postId)
-          guard (post.showId == showModel.id)
+          post <- MaybeT $ HT.statement () (ShowBlogPosts.getShowBlogPostById showModel.id postId)
           tags <- lift $ HT.statement () (ShowBlogPosts.getTagsForShowBlogPost post.id)
           pure (post, tags)
 

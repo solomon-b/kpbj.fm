@@ -13,7 +13,7 @@ import App.Handler.Error (HandlerError, handleRedirectErrors, throwDatabaseError
 import App.Monad (AppM)
 import Component.Banner (BannerType (..))
 import Component.Flash (FlashMessage (..), flashCookie)
-import Control.Monad (guard, void)
+import Control.Monad (void)
 import Control.Monad.Trans (lift)
 import Control.Monad.Trans.Except (ExceptT)
 import Control.Monad.Trans.Maybe
@@ -82,7 +82,7 @@ action authorized postId editForm = do
   let newSlug = Slug.mkSlug (sbefTitle editForm)
       updateData =
         ShowBlogPosts.Insert
-          { ShowBlogPosts.sbpiId = blogPost.showId,
+          { ShowBlogPosts.sbpiId = showModel.id,
             ShowBlogPosts.sbpiTitle = Sanitize.sanitizeTitle (sbefTitle editForm),
             ShowBlogPosts.sbpiSlug = newSlug,
             ShowBlogPosts.sbpiContent = Sanitize.sanitizeUserContent (sbefContent editForm),
@@ -96,7 +96,7 @@ action authorized postId editForm = do
     fromRightM throwDatabaseError $
       execTransaction $
         runMaybeT $ do
-          void $ MaybeT $ HT.statement () (ShowBlogPosts.updateShowBlogPost blogPost.id updateData)
+          void $ MaybeT $ HT.statement () (ShowBlogPosts.updateShowBlogPost showModel.id blogPost.id updateData)
           lift $ traverse_ (HT.statement () . ShowBlogPosts.removeTagFromShowBlogPost blogPost.id . ShowBlogTags.sbtmId) oldTags
           lift $ updatePostTags blogPost.id editForm
           pure ()
@@ -117,8 +117,7 @@ fetchBlogPostWithTags showModel postId = do
     fromRightM throwDatabaseError $
       execTransaction $
         runMaybeT $ do
-          post <- MaybeT $ HT.statement () (ShowBlogPosts.getShowBlogPostById postId)
-          guard (post.showId == showModel.id)
+          post <- MaybeT $ HT.statement () (ShowBlogPosts.getShowBlogPostById showModel.id postId)
           tags <- lift $ HT.statement () (ShowBlogPosts.getTagsForShowBlogPost post.id)
           pure (post, tags)
 

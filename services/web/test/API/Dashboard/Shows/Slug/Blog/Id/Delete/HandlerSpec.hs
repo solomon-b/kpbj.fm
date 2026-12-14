@@ -6,6 +6,7 @@ module API.Dashboard.Shows.Slug.Blog.Id.Delete.HandlerSpec where
 
 import API.Dashboard.Shows.Slug.Blog.Id.Delete.Handler (action)
 import App.Handler.Combinators (unsafeAuthorizedShow)
+import App.Handler.Error (HandlerError (..))
 import Control.Monad.IO.Class (liftIO)
 import Control.Monad.Trans.Except (runExceptT)
 import Domain.Types.PostStatus (BlogPostStatus (..))
@@ -34,6 +35,7 @@ spec =
     describe "API.Dashboard.Shows.Slug.Blog.Id.Delete.Handler" $ do
       describe "action" $ do
         it "deletes a show blog post" test_deletesShowBlogPost
+        it "refuses a post of another show" test_refusesPostOfOtherShow
 
 --------------------------------------------------------------------------------
 
@@ -76,8 +78,53 @@ test_deletesShowBlogPost cfg = do
     fetchResult <-
       runDB $
         TRX.transaction TRX.ReadCommitted TRX.Read $
-          TRX.statement () (ShowBlogPosts.getShowBlogPostById postId)
+          TRX.statement () (ShowBlogPosts.getShowBlogPostById showModel.id postId)
 
     liftIO $ case fetchResult of
       Left err -> expectationFailure $ "DB fetch after delete failed: " <> show err
       Right mPost -> mPost `shouldBe` Nothing
+
+-- | A post of another show is not found, and the delete leaves it in place.
+test_refusesPostOfOtherShow :: TestDBConfig -> IO ()
+test_refusesPostOfOtherShow cfg = do
+  userInsert <- mkUserInsert "blog-delete-other-show" UserMetadata.Host
+
+  bracketAppM cfg $ do
+    dbResult <-
+      runDB $
+        TRX.transaction TRX.ReadCommitted TRX.Write $ do
+          (userModel, _userMetaModel) <- setupUserModels userInsert
+          let morningGloryInsert = Shows.Insert "Morning Glory" (Slug "blog-delete-morning-glory") Nothing Nothing Shows.Active
+              nightShiftInsert = Shows.Insert "Night Shift" (Slug "blog-delete-night-shift") Nothing Nothing Shows.Active
+          (morningGloryId, _) <- insertTestShowWithSchedule morningGloryInsert defaultScheduleInsert
+          (nightShiftId, _) <- insertTestShowWithSchedule nightShiftInsert defaultScheduleInsert
+          let postInsert =
+                ShowBlogPosts.Insert
+                  { ShowBlogPosts.sbpiId = nightShiftId,
+                    ShowBlogPosts.sbpiTitle = "Night Shift Post",
+                    ShowBlogPosts.sbpiSlug = Slug.mkSlug "Night Shift Post",
+                    ShowBlogPosts.sbpiContent = "This post stays.",
+                    ShowBlogPosts.sbpiExcerpt = Nothing,
+                    ShowBlogPosts.sbpiAuthorId = userModel.mId,
+                    ShowBlogPosts.sbpiStatus = Published
+                  }
+          postId <- insertTestShowBlogPost postInsert
+          morningGlory <- TRX.statement () (Shows.getShowById morningGloryId) >>= maybe (error "show not found") pure
+          pure (morningGlory, nightShiftId, postId)
+    (morningGlory, nightShiftId, postId) <- liftIO $ expectSetupRight dbResult
+
+    deleteResult <- runExceptT $ action (unsafeAuthorizedShow morningGlory) postId
+
+    liftIO $ case deleteResult of
+      Left (NotFound resource) -> resource `shouldBe` "Blog post"
+      Left err -> expectationFailure $ "Expected NotFound \"Blog post\" but got: " <> show err
+      Right () -> expectationFailure "Expected Left NotFound but got Right"
+
+    fetchResult <-
+      runDB $
+        TRX.transaction TRX.ReadCommitted TRX.Read $
+          TRX.statement () (ShowBlogPosts.getShowBlogPostById nightShiftId postId)
+
+    liftIO $ case fetchResult of
+      Left err -> expectationFailure $ "DB fetch after delete failed: " <> show err
+      Right mPost -> fmap (.id) mPost `shouldBe` Just postId

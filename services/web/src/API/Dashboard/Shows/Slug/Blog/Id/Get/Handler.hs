@@ -66,8 +66,11 @@ action ::
 action userMetadata authorized postId = do
   let showModel = getAuthorizedShow authorized
 
-  -- 1. Fetch the blog post and verify it belongs to this show
-  blogPost <- fetchBlogPostOrNotFound postId showModel
+  -- 1. Fetch the blog post. A post of another show is not found.
+  blogPost <-
+    fromMaybeM (throwNotFound "Blog post") $
+      fromRightM throwDatabaseError $
+        execQuery (ShowBlogPosts.getShowBlogPostById showModel.id postId)
 
   -- 2. Fetch tags for the blog post
   tags <- fromRight [] <$> execQuery (ShowBlogPosts.getTagsForShowBlogPost blogPost.id)
@@ -79,17 +82,3 @@ action userMetadata authorized postId = do
         bdvBlogPost = blogPost,
         bdvTags = tags
       }
-
--- | Fetch blog post by ID and verify it belongs to the show
-fetchBlogPostOrNotFound ::
-  ShowBlogPosts.Id ->
-  Shows.Model ->
-  ExceptT HandlerError AppM ShowBlogPosts.Model
-fetchBlogPostOrNotFound postId showModel = do
-  blogPost <-
-    fromMaybeM (throwNotFound "Blog post") $
-      fromRightM throwDatabaseError $
-        execQuery (ShowBlogPosts.getShowBlogPostById postId)
-  if blogPost.showId /= showModel.id
-    then throwNotFound "Blog post"
-    else pure blogPost

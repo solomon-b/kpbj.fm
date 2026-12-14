@@ -70,6 +70,11 @@ spec =
         it "getPendingPromos lists live pending promos, oldest first" pendingPromos
         it "getReviewedPromos lists reviewed promos newest first" reviewedPromos
 
+      describe "softDeleteShowPromo" $ do
+        it "deletes a live promo of the show" softDeletesShowPromo
+        it "does not delete a promo of another show" softDeleteOtherShowPromoDoesNothing
+        it "does not delete a PSA" softDeletePsaDoesNothing
+
 --------------------------------------------------------------------------------
 -- Fixtures
 
@@ -461,3 +466,40 @@ reviewedPromos cfg = do
     listed <- TRX.statement () (UUT.getReviewedPromos 20 0)
     pure ([newerApprovedId, rejectedId, olderApprovedId], map UUT.bimId listed)
   listed `shouldBe` expected
+
+--------------------------------------------------------------------------------
+-- Show Promo Delete
+
+softDeletesShowPromo :: TestDBConfig -> IO ()
+softDeletesShowPromo cfg = do
+  (promoId, mDeleted, mStored) <- runOrFail cfg $ do
+    fixture <- setup
+    promoId <- insertItem (promoInsert (fxCreator fixture) (fxShow fixture) UUT.Pending)
+    mDeleted <- TRX.statement () (UUT.softDeleteShowPromo (fxShow fixture) promoId)
+    mStored <- TRX.statement () (UUT.getById promoId)
+    pure (promoId, mDeleted, mStored)
+  mDeleted `shouldBe` Just promoId
+  fmap UUT.bimId mStored `shouldBe` Nothing
+
+softDeleteOtherShowPromoDoesNothing :: TestDBConfig -> IO ()
+softDeleteOtherShowPromoDoesNothing cfg = do
+  (promoId, mDeleted, mStored) <- runOrFail cfg $ do
+    fixture <- setup
+    otherShowId <- insertShow "morning-glory" Shows.Active
+    promoId <- insertItem (promoInsert (fxCreator fixture) otherShowId UUT.Pending)
+    mDeleted <- TRX.statement () (UUT.softDeleteShowPromo (fxShow fixture) promoId)
+    mStored <- TRX.statement () (UUT.getById promoId)
+    pure (promoId, mDeleted, mStored)
+  mDeleted `shouldBe` Nothing
+  fmap UUT.bimId mStored `shouldBe` Just promoId
+
+softDeletePsaDoesNothing :: TestDBConfig -> IO ()
+softDeletePsaDoesNothing cfg = do
+  (psaId, mDeleted, mStored) <- runOrFail cfg $ do
+    fixture <- setup
+    psaId <- insertItem (psaInsert (fxCreator fixture))
+    mDeleted <- TRX.statement () (UUT.softDeleteShowPromo (fxShow fixture) psaId)
+    mStored <- TRX.statement () (UUT.getById psaId)
+    pure (psaId, mDeleted, mStored)
+  mDeleted `shouldBe` Nothing
+  fmap UUT.bimId mStored `shouldBe` Just psaId
