@@ -6,15 +6,14 @@ import API.Dashboard.Shows.Slug.Blog.New.Post.Route (NewShowBlogPostForm (..))
 import API.Links (dashboardShowBlogLinks, rootLink)
 import API.Types (DashboardShowBlogRoutes (..))
 import App.Auth.Roles (RoleAuth, Satisfies (..))
-import App.Handler.Combinators (requireRight)
-import App.Handler.Error (HandlerError, handleRedirectErrors, throwDatabaseError, throwHandlerFailure, throwNotAuthorized)
+import App.Handler.Combinators (AuthorizedShow, authorizeShow, getAuthorizedShow, requireRight)
+import App.Handler.Error (HandlerError, handleRedirectErrors, throwDatabaseError, throwHandlerFailure)
 import App.Monad (AppM)
 import Component.Banner (BannerType (..))
 import Component.Flash (FlashMessage (..), flashCookie)
-import Control.Monad (guard, unless, void)
+import Control.Monad (unless, void)
 import Control.Monad.Trans (lift)
 import Control.Monad.Trans.Except (ExceptT)
-import Control.Monad.Trans.Maybe
 import Data.Foldable (traverse_)
 import Data.Maybe (fromMaybe)
 import Data.Text (Text)
@@ -23,14 +22,12 @@ import Domain.Types.PostStatus (BlogPostStatus (..), decodeBlogPost)
 import Domain.Types.Slug (Slug)
 import Domain.Types.Slug qualified as Slug
 import Effects.ContentSanitization qualified as Sanitize
-import Effects.Database.Execute (execQuery, execTransaction)
+import Effects.Database.Execute (execQuery)
 import Effects.Database.Tables.ShowBlogPosts qualified as ShowBlogPosts
 import Effects.Database.Tables.ShowBlogTags qualified as ShowBlogTags
-import Effects.Database.Tables.ShowHost qualified as ShowHost
 import Effects.Database.Tables.Shows qualified as Shows
 import Effects.Database.Tables.User qualified as User
 import Effects.Database.Tables.UserMetadata qualified as UserMetadata
-import Hasql.Transaction qualified as HT
 import Log qualified
 import Servant qualified
 import Utils (fromRightM)
@@ -43,26 +40,27 @@ handler ::
   Satisfies 'UserMetadata.Host RoleAuth ->
   NewShowBlogPostForm ->
   AppM (Servant.Headers '[Servant.Header "HX-Redirect" Text, Servant.Header "Set-Cookie" Text] Servant.NoContent)
-handler showSlug (Satisfies _ auth) form =
+handler showSlug host@(Satisfies _ auth) form =
   handleRedirectErrors "Show blog post creation" (dashboardShowBlogLinks.newGet showSlug) $ do
-    (postId, showModel) <- action auth.raUser auth.raMetadata showSlug form
+    authorized <- authorizeShow host showSlug
+    (postId, showModel) <- action auth.raMetadata authorized form
     let detailUrl = rootLink $ dashboardShowBlogLinks.detail (Shows.slug showModel) postId
         flash = FlashMessage Success "Blog Post Created" "Your blog post has been created successfully."
     pure $ Servant.addHeader detailUrl $ Servant.addHeader (flashCookie (Just flash)) Servant.NoContent
 
 --------------------------------------------------------------------------------
 
--- | Business logic: show fetch, validation, post creation, tag creation.
+-- | Business logic: validation, post creation, and tag creation, for a show
+-- that 'authorizeShow' checked.
 -- Returns the new post ID and show model needed to build the redirect URL.
 action ::
-  User.Model ->
   UserMetadata.Model ->
-  Slug ->
+  AuthorizedShow ->
   NewShowBlogPostForm ->
   ExceptT HandlerError AppM (ShowBlogPosts.Id, Shows.Model)
-action user userMetadata showSlug form = do
-  -- 1. Fetch show and verify host permissions in a transaction
-  showModel <- fetchShowBySlug user userMetadata showSlug
+action userMetadata authorized form = do
+  -- 1. Read the show
+  let showModel = getAuthorizedShow authorized
 
   -- 2. Validate and create blog post
   blogPostData <-
@@ -107,27 +105,6 @@ validateNewShowBlogPost form showId authorId = do
         ShowBlogPosts.sbpiAuthorId = authorId,
         ShowBlogPosts.sbpiStatus = status
       }
-
-fetchShowBySlug ::
-  User.Model ->
-  UserMetadata.Model ->
-  Slug ->
-  ExceptT HandlerError AppM Shows.Model
-fetchShowBySlug user userMetadata showSlug = do
-  mResult <-
-    fromRightM throwDatabaseError $
-      execTransaction $
-        runMaybeT $ do
-          showModel <- MaybeT $ HT.statement () (Shows.getShowBySlug showSlug)
-          -- Admins can create blog posts for any show, hosts need explicit assignment
-          unless (UserMetadata.isAdmin userMetadata.mUserRole) $ do
-            isHost <- lift $ HT.statement () (ShowHost.isUserHostOfShow (User.mId user) (Shows.id showModel))
-            guard isHost
-          pure showModel
-
-  case mResult of
-    Nothing -> throwNotAuthorized "You must be a host of this show to create blog posts." (Just userMetadata.mUserRole)
-    Just sm -> pure sm
 
 -- | Create tags for a show blog post
 createPostTags ::

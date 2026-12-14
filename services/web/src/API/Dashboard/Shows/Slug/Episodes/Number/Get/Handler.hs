@@ -11,7 +11,8 @@ import API.Types
 import App.Auth.Roles (RoleAuth, Satisfies (..))
 import App.Dashboard.ShowContext (ShowContext (..))
 import App.Dashboard.Template (renderDashboardNarrowTemplate)
-import App.Handler.Error (HandlerError, handleHtmlErrors, throwDatabaseError, throwNotAuthorized, throwNotFound)
+import App.Handler.Combinators (AuthorizedShow, authorizeShow, getAuthorizedShow)
+import App.Handler.Error (HandlerError, handleHtmlErrors, throwDatabaseError, throwNotFound)
 import App.Monad (AppM)
 import Component.DashboardFrame (DashboardNav (..))
 import Component.Flash (FlashMessage)
@@ -28,7 +29,6 @@ import Effects.Database.Tables.EpisodeTags qualified as EpisodeTags
 import Effects.Database.Tables.EpisodeTrack qualified as EpisodeTrack
 import Effects.Database.Tables.Episodes qualified as Episodes
 import Effects.Database.Tables.Shows qualified as Shows
-import Effects.Database.Tables.User qualified as User
 import Effects.Database.Tables.UserMetadata qualified as UserMetadata
 import Lucid qualified
 import Utils (fromMaybeM, fromRightM)
@@ -45,28 +45,24 @@ data EpisodeDetailViewData = EpisodeDetailViewData
     edvBackend :: StorageBackend
   }
 
--- | Business logic: fetch episode + show, authorization, fetch tracks/tags.
+-- | Business logic: fetch the episode, its tracks, and its tags, for a show
+-- that 'authorizeShow' checked.
 action ::
-  User.Model ->
   UserMetadata.Model ->
-  Slug ->
+  AuthorizedShow ->
   Episodes.EpisodeNumber ->
   ExceptT HandlerError AppM EpisodeDetailViewData
-action user userMetadata showSlug episodeNumber = do
+action userMetadata authorized episodeNumber = do
+  let showModel = getAuthorizedShow authorized
+
   -- 1. Get storage backend
   backend <- asks getter
 
-  -- 2. Fetch the episode. Staff and admins moderate, so they can open an
-  -- archived one. For a host it is not found, as on the public page.
-  episode <- fetchEpisodeOrNotFound showSlug episodeNumber (archivedFilterFor userMetadata)
+  -- 2. Fetch the episode of this show. Staff and admins moderate, so they can
+  -- open an archived one. For a host it is not found, as on the public page.
+  episode <- fetchEpisodeOrNotFound showModel.slug episodeNumber (archivedFilterFor userMetadata)
 
-  -- 3. Fetch the show
-  showModel <- fetchShowOrNotFound episode.showId
-
-  -- 4. Verify user has access to this show
-  requireShowAccess user userMetadata showModel
-
-  -- 5. Fetch tracks and tags for the episode
+  -- 3. Fetch tracks and tags for the episode
   tracks <- fromRight [] <$> execQuery (EpisodeTrack.getTracksForEpisode episode.id)
   tags <- fromRight [] <$> execQuery (Episodes.getTagsForEpisode episode.id)
 
@@ -88,9 +84,10 @@ handler ::
   Maybe FlashMessage ->
   Maybe HxRequest ->
   AppM (Lucid.Html ())
-handler showSlug episodeNumber (Satisfies _ auth) mFlash (foldHxReq -> hxRequest) =
+handler showSlug episodeNumber host@(Satisfies _ auth) mFlash (foldHxReq -> hxRequest) =
   handleHtmlErrors "Episode detail" apiLinks.rootGet $ do
-    vd <- action auth.raUser auth.raMetadata showSlug episodeNumber
+    authorized <- authorizeShow host showSlug
+    vd <- action auth.raMetadata authorized episodeNumber
     let content = template vd.edvBackend vd.edvUserMetadata vd.edvShowModel vd.edvEpisode vd.edvTracks vd.edvTags
     lift $
       renderDashboardNarrowTemplate
@@ -120,27 +117,3 @@ fetchEpisodeOrNotFound showSlug episodeNumber archived =
   fromMaybeM (throwNotFound "Episode") $
     fromRightM throwDatabaseError $
       execQuery (Episodes.getEpisodeByShowAndNumber showSlug episodeNumber archived)
-
--- | Fetch show by ID
-fetchShowOrNotFound ::
-  Shows.Id ->
-  ExceptT HandlerError AppM Shows.Model
-fetchShowOrNotFound showId =
-  fromMaybeM (throwNotFound "Show") $
-    fromRightM throwDatabaseError $
-      execQuery (Shows.getShowById showId)
-
--- | Verify user has access to the show (admin or assigned host)
-requireShowAccess ::
-  User.Model ->
-  UserMetadata.Model ->
-  Shows.Model ->
-  ExceptT HandlerError AppM ()
-requireShowAccess user userMetadata showModel =
-  if UserMetadata.isAdmin userMetadata.mUserRole
-    then pure ()
-    else do
-      userShows <- fromRight [] <$> execQuery (Shows.getShowsForUser (User.mId user))
-      if any (\s -> s.id == showModel.id) userShows
-        then pure ()
-        else throwNotAuthorized "You don't have access to this show." (Just userMetadata.mUserRole)
