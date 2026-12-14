@@ -86,6 +86,7 @@ spec =
       it "refuses a host of another show in authorizeShow" test_authorizeShowOtherHost
       it "lets a Staff user who hosts no show through authorizeShow" test_authorizeShowStaff
       it "answers an unknown slug in authorizeShow with a 404" test_authorizeShowUnknownSlug
+      it "refuses a suspended host of the show before authorizeShow" test_authorizeShowSuspendedHost
 
 --------------------------------------------------------------------------------
 -- Tests
@@ -270,6 +271,16 @@ test_authorizeShowUnknownSlug cfg = withPool cfg $ \pool -> do
   cookie <- userWithSession pool "gate-show-missing" UserMetadata.Host NotSuspended 3600
   response <- showProbe cfg pool "gate-show-missing" [cookie]
   shouldBeStatus response 404
+
+-- | A suspended host has the effective role User, so the @'Host@ gate refuses
+-- them, also for a show that they host.
+test_authorizeShowSuspendedHost :: TestDBConfig -> IO ()
+test_authorizeShowSuspendedHost cfg = withPool cfg $ \pool -> do
+  (userId, cookie) <- userWithSessionId pool "gate-show-suspended-host" UserMetadata.Host Suspended 3600
+  showId <- insertShow pool "gate-show-suspended-host"
+  addHost pool showId userId
+  response <- showProbe cfg pool "gate-show-suspended-host" [cookie]
+  shouldBeRedirect response (rootLink dashboardLinks.home) (deniedFlash "Your account is suspended.")
 
 --------------------------------------------------------------------------------
 -- The probe API

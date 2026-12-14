@@ -5,6 +5,7 @@ module API.Dashboard.Shows.Slug.Episodes.Number.Get.HandlerSpec where
 --------------------------------------------------------------------------------
 
 import API.Dashboard.Shows.Slug.Episodes.Number.Get.Handler (EpisodeDetailViewData (..), action)
+import App.Handler.Combinators (unsafeAuthorizedShow)
 import App.Handler.Error (HandlerError (..))
 import Control.Monad.IO.Class (liftIO)
 import Control.Monad.Trans.Except (runExceptT)
@@ -17,7 +18,7 @@ import Effects.Database.Tables.User qualified as User
 import Effects.Database.Tables.UserMetadata qualified as UserMetadata
 import Hasql.Transaction qualified as TRX
 import Hasql.Transaction.Sessions qualified as TRX
-import Test.Database.Helpers (addTestShowHost, insertTestEpisode, insertTestShowWithSchedule)
+import Test.Database.Helpers (insertTestEpisode, insertTestShowWithSchedule)
 import Test.Database.Monad (TestDBConfig, withTestDB)
 import Test.Handler.Fixtures (expectSetupRight, mkUserInsert, setupUserModels)
 import Test.Handler.Monad (bracketAppM)
@@ -30,10 +31,8 @@ spec =
   withTestDB $
     describe "API.Dashboard.Shows.Slug.Episodes.Number.Get.Handler" $ do
       describe "action" $ do
-        it "returns NotFound for nonexistent show slug and episode number" test_notFoundForMissingEpisode
+        it "returns NotFound for an episode number that the show does not have" test_notFoundForMissingEpisode
         it "returns episode detail for admin with valid episode" test_returnsEpisodeDetailForAdmin
-        it "returns NotAuthorized for unassigned regular user" test_notAuthorizedForUnassignedUser
-        it "returns episode detail for a host of the show" test_returnsEpisodeDetailForHost
 
 --------------------------------------------------------------------------------
 
@@ -77,19 +76,19 @@ setupFixture showInsert userInsert = do
 
 --------------------------------------------------------------------------------
 
--- | Admin user requesting a nonexistent slug/number gets NotFound.
+-- | An episode number that the show does not have is not found. The handler
+-- checks access with 'App.Handler.Combinators.authorizeShow' before 'action'
+-- runs.
 test_notFoundForMissingEpisode :: TestDBConfig -> IO ()
 test_notFoundForMissingEpisode cfg = do
   userInsert <- mkUserInsert "ep-detail-missing" UserMetadata.Admin
+  let showInsert = Shows.Insert "Missing Episode Show" "missing-episode-show" Nothing Nothing Shows.Active
 
   bracketAppM cfg $ do
-    dbResult <- runDB $
-      TRX.transaction TRX.ReadCommitted TRX.Write $ do
-        (userModel, userMetaModel) <- setupUserModels userInsert
-        pure (userModel, userMetaModel)
-    (userModel, userMetaModel) <- expectSetupRight dbResult
+    dbResult <- runDB (TRX.transaction TRX.ReadCommitted TRX.Write (setupFixture showInsert userInsert))
+    (showModel, _episodeModel, _userModel, userMetaModel) <- expectSetupRight dbResult
 
-    result <- runExceptT $ action userModel userMetaModel "no-such-show" (Episodes.EpisodeNumber 999)
+    result <- runExceptT $ action userMetaModel (unsafeAuthorizedShow showModel) (Episodes.EpisodeNumber 999)
 
     liftIO $ case result of
       Left (NotFound _) -> pure ()
@@ -104,56 +103,12 @@ test_returnsEpisodeDetailForAdmin cfg = do
 
   bracketAppM cfg $ do
     dbResult <- runDB (TRX.transaction TRX.ReadCommitted TRX.Write (setupFixture showInsert userInsert))
-    (showModel, episodeModel, userModel, userMetaModel) <- expectSetupRight dbResult
+    (showModel, episodeModel, _userModel, userMetaModel) <- expectSetupRight dbResult
 
-    result <- runExceptT $ action userModel userMetaModel showModel.slug episodeModel.episodeNumber
+    result <- runExceptT $ action userMetaModel (unsafeAuthorizedShow showModel) episodeModel.episodeNumber
 
     liftIO $ case result of
       Left err -> expectationFailure $ "Expected Right but got Left: " <> show err
       Right vd -> do
         Episodes.id vd.edvEpisode `shouldBe` Episodes.id episodeModel
         Shows.id vd.edvShowModel `shouldBe` Shows.id showModel
-
--- | Regular user not assigned to the show cannot view the episode detail.
-test_notAuthorizedForUnassignedUser :: TestDBConfig -> IO ()
-test_notAuthorizedForUnassignedUser cfg = do
-  -- Create the show owner separately (admin) so the episode exists
-  ownerInsert <- mkUserInsert "ep-detail-owner" UserMetadata.Admin
-  -- The regular user is not assigned to any show
-  visitorInsert <- mkUserInsert "ep-detail-visitor" UserMetadata.User
-  let showInsert = Shows.Insert "Unassigned Detail Show" "unassigned-detail-show" Nothing Nothing Shows.Active
-
-  bracketAppM cfg $ do
-    dbResult <- runDB $
-      TRX.transaction TRX.ReadCommitted TRX.Write $ do
-        (showModel, episodeModel, _ownerModel, _ownerMeta) <- setupFixture showInsert ownerInsert
-        (visitorModel, visitorMetaModel) <- setupUserModels visitorInsert
-        pure (showModel, episodeModel, visitorModel, visitorMetaModel)
-    (showModel, episodeModel, visitorModel, visitorMetaModel) <- expectSetupRight dbResult
-
-    result <- runExceptT $ action visitorModel visitorMetaModel showModel.slug episodeModel.episodeNumber
-
-    liftIO $ case result of
-      Left (NotAuthorized _ _) -> pure ()
-      Left err -> expectationFailure $ "Expected NotAuthorized but got: " <> show err
-      Right _ -> expectationFailure "Expected Left NotAuthorized but got Right"
-
--- | A host of the show gets the episode detail.
-test_returnsEpisodeDetailForHost :: TestDBConfig -> IO ()
-test_returnsEpisodeDetailForHost cfg = do
-  userInsert <- mkUserInsert "ep-detail-host" UserMetadata.Host
-  let showInsert = Shows.Insert "Host Detail Show" "host-detail-show" Nothing Nothing Shows.Active
-
-  bracketAppM cfg $ do
-    dbResult <- runDB $
-      TRX.transaction TRX.ReadCommitted TRX.Write $ do
-        (showModel, episodeModel, userModel, userMetaModel) <- setupFixture showInsert userInsert
-        addTestShowHost (Shows.id showModel) userModel.mId
-        pure (showModel, episodeModel, userModel, userMetaModel)
-    (showModel, episodeModel, userModel, userMetaModel) <- expectSetupRight dbResult
-
-    result <- runExceptT $ action userModel userMetaModel showModel.slug episodeModel.episodeNumber
-
-    liftIO $ case result of
-      Left err -> expectationFailure $ "Expected Right but got Left: " <> show err
-      Right vd -> Shows.id vd.edvShowModel `shouldBe` Shows.id showModel

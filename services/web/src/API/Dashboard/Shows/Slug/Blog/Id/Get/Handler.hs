@@ -11,7 +11,8 @@ import API.Types
 import App.Auth.Roles (RoleAuth, Satisfies (..))
 import App.Dashboard.ShowContext (ShowContext (..))
 import App.Dashboard.Template (renderDashboardPage)
-import App.Handler.Error (HandlerError, handleHtmlErrors, throwDatabaseError, throwNotAuthorized, throwNotFound)
+import App.Handler.Combinators (AuthorizedShow, authorizeShow, getAuthorizedShow)
+import App.Handler.Error (HandlerError, handleHtmlErrors, throwDatabaseError, throwNotFound)
 import App.Monad (AppM)
 import Component.DashboardFrame (DashboardNav (..))
 import Component.Flash (FlashMessage)
@@ -24,7 +25,6 @@ import Effects.Database.Execute (execQuery)
 import Effects.Database.Tables.ShowBlogPosts qualified as ShowBlogPosts
 import Effects.Database.Tables.ShowBlogTags qualified as ShowBlogTags
 import Effects.Database.Tables.Shows qualified as Shows
-import Effects.Database.Tables.User qualified as User
 import Effects.Database.Tables.UserMetadata qualified as UserMetadata
 import Lucid qualified
 import Utils (fromMaybeM, fromRightM)
@@ -39,9 +39,10 @@ handler ::
   Maybe FlashMessage ->
   Maybe HxRequest ->
   AppM (Lucid.Html ())
-handler showSlug postId (Satisfies _ auth) mFlash (foldHxReq -> hxRequest) =
+handler showSlug postId host@(Satisfies _ auth) mFlash (foldHxReq -> hxRequest) =
   handleHtmlErrors "Show blog post detail" apiLinks.rootGet $ do
-    vd <- action auth.raUser auth.raMetadata showSlug postId
+    authorized <- authorizeShow host showSlug
+    vd <- action auth.raMetadata authorized postId
     let content = template vd.bdvUserMetadata vd.bdvShowModel vd.bdvBlogPost vd.bdvTags
     lift $ renderDashboardPage hxRequest mFlash vd.bdvUserMetadata (ForShow vd.bdvShowModel) NavBlog content
 
@@ -55,24 +56,20 @@ data BlogDetailViewData = BlogDetailViewData
     bdvTags :: [ShowBlogTags.Model]
   }
 
--- | Business logic: show fetch, access check, blog post fetch, tags fetch.
+-- | Business logic: blog post fetch and tags fetch, for a show that
+-- 'authorizeShow' checked.
 action ::
-  User.Model ->
   UserMetadata.Model ->
-  Slug ->
+  AuthorizedShow ->
   ShowBlogPosts.Id ->
   ExceptT HandlerError AppM BlogDetailViewData
-action user userMetadata showSlug postId = do
-  -- 1. Fetch the show
-  showModel <- fetchShowOrNotFound showSlug
+action userMetadata authorized postId = do
+  let showModel = getAuthorizedShow authorized
 
-  -- 2. Verify user has access to this show
-  requireShowAccess user userMetadata showModel
-
-  -- 3. Fetch the blog post and verify it belongs to this show
+  -- 1. Fetch the blog post and verify it belongs to this show
   blogPost <- fetchBlogPostOrNotFound postId showModel
 
-  -- 4. Fetch tags for the blog post
+  -- 2. Fetch tags for the blog post
   tags <- fromRight [] <$> execQuery (ShowBlogPosts.getTagsForShowBlogPost blogPost.id)
 
   pure
@@ -82,30 +79,6 @@ action user userMetadata showSlug postId = do
         bdvBlogPost = blogPost,
         bdvTags = tags
       }
-
--- | Fetch show by slug, throwing NotFound if not found
-fetchShowOrNotFound ::
-  Slug ->
-  ExceptT HandlerError AppM Shows.Model
-fetchShowOrNotFound slug =
-  fromMaybeM (throwNotFound "Show") $
-    fromRightM throwDatabaseError $
-      execQuery (Shows.getShowBySlug slug)
-
--- | Verify user has access to the show (admin or assigned host)
-requireShowAccess ::
-  User.Model ->
-  UserMetadata.Model ->
-  Shows.Model ->
-  ExceptT HandlerError AppM ()
-requireShowAccess user userMetadata showModel =
-  if UserMetadata.isAdmin userMetadata.mUserRole
-    then pure ()
-    else do
-      userShows <- fromRight [] <$> execQuery (Shows.getShowsForUser (User.mId user))
-      if any (\s -> s.id == showModel.id) userShows
-        then pure ()
-        else throwNotAuthorized "You don't have access to this show." (Just userMetadata.mUserRole)
 
 -- | Fetch blog post by ID and verify it belongs to the show
 fetchBlogPostOrNotFound ::
