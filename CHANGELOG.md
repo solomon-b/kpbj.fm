@@ -19,6 +19,9 @@ All notable changes to KPBJ 95.9FM are documented in this file.
 
   Before the deploy, add the secret `google_staff_group_email` (the email of the Staff group) to `secrets/google.yaml`. Also add the scope `https://www.googleapis.com/auth/admin.directory.user.readonly` to the domain-wide delegation of the service account in the Google Admin console. Without the scope, the token request fails and the job changes nothing. The secret `google_group_email` keeps its name and holds the email of the Hosts group.
 
+### Fixed
+- **The analytics page writes no error for a range with no data.** For a range with no listener snapshots or no archive plays, the peak, the average, and the total plays failed with `UnexpectedNull`, and each page load wrote an error to the log. The aggregate returns one row with a NULL value, and the decoder did not accept the NULL. The queries now return `Nothing`, and the page shows 0 as before.
+
 ---
 
 ## [0.16.0] - 2026-11-30
