@@ -15,7 +15,6 @@ import App.Handler.Combinators (AuthorizedShow, authorizeShow, getAuthorizedShow
 import App.Handler.Error (HandlerError, handleBannerErrors, throwDatabaseError, throwNotFound)
 import App.Monad (AppM)
 import Component.Banner (BannerType (..), renderBanner)
-import Control.Monad (unless)
 import Control.Monad.Trans.Except (ExceptT)
 import Domain.Types.Slug (Slug)
 import Effects.Database.Execute (execQuery)
@@ -50,16 +49,8 @@ action ::
   ExceptT HandlerError AppM ()
 action authorized promoId = do
   let showModel = getAuthorizedShow authorized
-  promo <-
+  deletedId <-
     fromMaybeM (throwNotFound "Show promo") $
       fromRightM throwDatabaseError $
-        execQuery (BreakItems.getById promoId)
-
-  unless (promo.bimCategory == BreakItems.ShowPromo && promo.bimShowId == Just (Shows.id showModel)) $
-    throwNotFound "Show promo"
-
-  _ <-
-    fromMaybeM (throwNotFound "Show promo") $
-      fromRightM throwDatabaseError $
-        execQuery (BreakItems.softDeleteBreakItem promo.bimId)
-  Log.logInfo "Show promo withdrawn" promo.bimId
+        execQuery (BreakItems.softDeleteShowPromo (Shows.id showModel) promoId)
+  Log.logInfo "Show promo withdrawn" deletedId

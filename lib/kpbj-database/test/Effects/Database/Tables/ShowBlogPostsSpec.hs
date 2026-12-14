@@ -56,6 +56,8 @@ spec =
       describe "Mutations" $ do
         runs 10 . it "deleteShowBlogPost: removes post and is idempotent" $
           hedgehog . prop_deleteShowBlogPost
+        runs 10 . it "get, update, and delete leave a post of another show alone" $
+          hedgehog . prop_scopedToShow
         runs 10 . it "updateShowBlogPost: manages published_at transitions" $
           hedgehog . prop_updateBlogPost_publishedAt
 
@@ -110,7 +112,7 @@ prop_insertSelect cfg = do
         let postInsert = postTemplate {UUT.sbpiId = showId, UUT.sbpiAuthorId = userId}
 
         postId <- unwrapInsert (UUT.insertShowBlogPost postInsert)
-        selected <- TRX.statement () (UUT.getShowBlogPostById postId)
+        selected <- TRX.statement () (UUT.getShowBlogPostById showId postId)
         TRX.condemn
         pure (postId, postInsert, selected)
 
@@ -143,9 +145,9 @@ prop_updateSelect cfg = do
         postId <- unwrapInsert (UUT.insertShowBlogPost original)
 
         let updated = updateTemplate {UUT.sbpiId = showId, UUT.sbpiAuthorId = userId, UUT.sbpiStatus = Draft}
-        updateResult <- TRX.statement () (UUT.updateShowBlogPost postId updated)
+        updateResult <- TRX.statement () (UUT.updateShowBlogPost showId postId updated)
 
-        selected <- TRX.statement () (UUT.getShowBlogPostById postId)
+        selected <- TRX.statement () (UUT.getShowBlogPostById showId postId)
         TRX.condemn
         pure (postId, updated, updateResult, selected)
 
@@ -179,12 +181,12 @@ prop_updateUpdate cfg = do
         postId <- unwrapInsert (UUT.insertShowBlogPost original)
 
         let updateA = updateATemplate {UUT.sbpiId = showId, UUT.sbpiAuthorId = userId, UUT.sbpiStatus = Draft}
-        _ <- TRX.statement () (UUT.updateShowBlogPost postId updateA)
+        _ <- TRX.statement () (UUT.updateShowBlogPost showId postId updateA)
 
         let updateB = updateBTemplate {UUT.sbpiId = showId, UUT.sbpiAuthorId = userId, UUT.sbpiStatus = Draft}
-        _ <- TRX.statement () (UUT.updateShowBlogPost postId updateB)
+        _ <- TRX.statement () (UUT.updateShowBlogPost showId postId updateB)
 
-        selected <- TRX.statement () (UUT.getShowBlogPostById postId)
+        selected <- TRX.statement () (UUT.getShowBlogPostById showId postId)
         TRX.condemn
         pure (postId, updateB, selected)
 
@@ -353,9 +355,9 @@ prop_deleteShowBlogPost cfg = do
         let post = template {UUT.sbpiId = showId, UUT.sbpiAuthorId = userId}
         postId <- unwrapInsert (UUT.insertShowBlogPost post)
 
-        deleteResult <- TRX.statement () (UUT.deleteShowBlogPost postId)
-        afterDelete <- TRX.statement () (UUT.getShowBlogPostById postId)
-        deleteAgain <- TRX.statement () (UUT.deleteShowBlogPost postId)
+        deleteResult <- TRX.statement () (UUT.deleteShowBlogPost showId postId)
+        afterDelete <- TRX.statement () (UUT.getShowBlogPostById showId postId)
+        deleteAgain <- TRX.statement () (UUT.deleteShowBlogPost showId postId)
 
         TRX.condemn
         pure (postId, deleteResult, afterDelete, deleteAgain)
@@ -366,6 +368,45 @@ prop_deleteShowBlogPost cfg = do
         deletedId === postId
         assertNothing afterDelete
         assertNothing deleteAgain
+        pure ()
+
+-- | getShowBlogPostById, updateShowBlogPost, and deleteShowBlogPost return
+-- Nothing for a post of another show, and leave the post as it was.
+prop_scopedToShow :: TestDBConfig -> PropertyT IO ()
+prop_scopedToShow cfg = do
+  arrange (bracketConn cfg) $ do
+    userWithMetadata <- forAllT userWithMetadataInsertGen
+    showInsert <- forAllT showInsertGen
+    otherShowTemplate <- forAllT showInsertGen
+    template <- forAllT $ showBlogPostInsertGen (Shows.Id 1) (User.Id 1)
+    updateTemplate <- forAllT $ showBlogPostInsertGen (Shows.Id 1) (User.Id 1)
+
+    act $ do
+      result <- runDB $ TRX.transaction TRX.ReadCommitted TRX.Write $ do
+        userId <- insertTestUser userWithMetadata
+        showId <- insertTestShow showInsert
+        let Slug showSlug = Shows.siSlug showInsert
+        otherShowId <- insertTestShow otherShowTemplate {Shows.siSlug = Slug (showSlug <> "-other")}
+
+        let post = template {UUT.sbpiId = showId, UUT.sbpiAuthorId = userId}
+        postId <- unwrapInsert (UUT.insertShowBlogPost post)
+
+        let updated = updateTemplate {UUT.sbpiId = otherShowId, UUT.sbpiAuthorId = userId}
+        selected <- TRX.statement () (UUT.getShowBlogPostById otherShowId postId)
+        updateResult <- TRX.statement () (UUT.updateShowBlogPost otherShowId postId updated)
+        deleteResult <- TRX.statement () (UUT.deleteShowBlogPost otherShowId postId)
+        stored <- TRX.statement () (UUT.getShowBlogPostById showId postId)
+
+        TRX.condemn
+        pure (post, selected, updateResult, deleteResult, stored)
+
+      assert $ do
+        (post, selected, updateResult, deleteResult, mStored) <- assertRight result
+        assertNothing selected
+        assertNothing updateResult
+        assertNothing deleteResult
+        stored <- assertJust mStored
+        assertInsertFieldsMatch post stored
         pure ()
 
 -- | updateShowBlogPost: manages published_at transitions.
@@ -388,18 +429,18 @@ prop_updateBlogPost_publishedAt cfg = do
 
         -- Transition Draft -> Published: published_at should be set
         let publishUpdate = updateTemplate {UUT.sbpiId = showId, UUT.sbpiAuthorId = userId, UUT.sbpiStatus = Published}
-        _ <- TRX.statement () (UUT.updateShowBlogPost postId publishUpdate)
-        afterPublish <- TRX.statement () (UUT.getShowBlogPostById postId)
+        _ <- TRX.statement () (UUT.updateShowBlogPost showId postId publishUpdate)
+        afterPublish <- TRX.statement () (UUT.getShowBlogPostById showId postId)
 
         -- Update Published -> Published: published_at should remain the same
         let stayPublished = updateTemplate {UUT.sbpiId = showId, UUT.sbpiAuthorId = userId, UUT.sbpiStatus = Published}
-        _ <- TRX.statement () (UUT.updateShowBlogPost postId stayPublished)
-        afterStayPublished <- TRX.statement () (UUT.getShowBlogPostById postId)
+        _ <- TRX.statement () (UUT.updateShowBlogPost showId postId stayPublished)
+        afterStayPublished <- TRX.statement () (UUT.getShowBlogPostById showId postId)
 
         -- Transition Published -> Draft: published_at should be cleared
         let backToDraft = updateTemplate {UUT.sbpiId = showId, UUT.sbpiAuthorId = userId, UUT.sbpiStatus = Draft}
-        _ <- TRX.statement () (UUT.updateShowBlogPost postId backToDraft)
-        afterBackToDraft <- TRX.statement () (UUT.getShowBlogPostById postId)
+        _ <- TRX.statement () (UUT.updateShowBlogPost showId postId backToDraft)
+        afterBackToDraft <- TRX.statement () (UUT.getShowBlogPostById showId postId)
 
         TRX.condemn
         pure (afterPublish, afterStayPublished, afterBackToDraft)
@@ -549,7 +590,7 @@ prop_deleteBlogPost_cascade cfg = do
         tagsBefore <- TRX.statement () (UUT.getTagsForShowBlogPost postId)
 
         -- Delete the post
-        _ <- TRX.statement () (UUT.deleteShowBlogPost postId)
+        _ <- TRX.statement () (UUT.deleteShowBlogPost showId postId)
 
         -- Junction rows should be gone (CASCADE)
         tagsAfter <- TRX.statement () (UUT.getTagsForShowBlogPost postId)

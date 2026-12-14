@@ -52,6 +52,7 @@ module Effects.Database.Tables.BreakItems
     approvePromo,
     rejectPromo,
     softDeleteBreakItem,
+    softDeleteShowPromo,
   )
 where
 
@@ -581,5 +582,25 @@ softDeleteBreakItem breakItemId =
             from = pure (),
             set = \_ item -> item {bimDeletedAt = nullify now, bimUpdatedAt = now},
             updateWhere = \_ item -> bimId item ==. lit breakItemId &&. isNull (bimDeletedAt item),
+            returning = Returning bimId
+          }
+
+-- | Soft delete a live promo of a show, as 'softDeleteBreakItem' does.
+--
+-- Returns Nothing when the row is not a live promo of that show.
+softDeleteShowPromo :: Shows.Id -> Id -> Hasql.Statement () (Maybe Id)
+softDeleteShowPromo showId breakItemId =
+  fmap listToMaybe $
+    run $
+      update
+        Rel8.Update
+          { target = breakItemSchema,
+            from = pure (),
+            set = \_ item -> item {bimDeletedAt = nullify now, bimUpdatedAt = now},
+            updateWhere = \_ item ->
+              bimId item ==. lit breakItemId
+                &&. bimCategory item ==. lit ShowPromo
+                &&. bimShowId item ==. lit (Just showId)
+                &&. isNull (bimDeletedAt item),
             returning = Returning bimId
           }

@@ -121,20 +121,17 @@ action showId postId mUrlSlug = do
   post <-
     fromMaybeM (throwNotFound "Blog post") $
       fromRightM throwDatabaseError $
-        execQuery (ShowBlogPosts.getShowBlogPostById postId)
+        execQuery (ShowBlogPosts.getShowBlogPostById showId postId)
 
-  if post.showId /= showId
-    then throwNotFound "Blog post"
-    else do
-      let canonicalSlug = ShowBlogPosts.slug post
-          showIdText = display showId
-          postIdText = display postId
-          slugText = display canonicalSlug
-          canonicalUrl = [i|/shows/#{showIdText}/blog/#{postIdText}/#{slugText}|]
+  let canonicalSlug = ShowBlogPosts.slug post
+      showIdText = display showId
+      postIdText = display postId
+      slugText = display canonicalSlug
+      canonicalUrl = [i|/shows/#{showIdText}/blog/#{postIdText}/#{slugText}|]
 
-      if matchSlug canonicalSlug mUrlSlug
-        then RenderPost <$> fetchPostViewData post
-        else pure $ RedirectTo canonicalUrl
+  if matchSlug canonicalSlug mUrlSlug
+    then RenderPost <$> fetchPostViewData post
+    else pure $ RedirectTo canonicalUrl
 
 -- | Fetch all data needed to render a show blog post detail page.
 fetchPostViewData ::

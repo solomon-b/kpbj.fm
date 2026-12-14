@@ -36,6 +36,7 @@ spec =
       describe "action" $ do
         it "returns NotFound for a nonexistent post" test_notFoundForMissingPost
         it "admin updates a show blog post successfully" test_updatesShowBlogPost
+        it "refuses a post of another show" test_refusesPostOfOtherShow
         it "sanitizes the title, content, and excerpt before it stores them" test_sanitizesShowBlogPost
 
 --------------------------------------------------------------------------------
@@ -122,6 +123,60 @@ test_updatesShowBlogPost cfg = do
         -- The returned post ID matches the original post
         returnedPostId `shouldBe` postId
 
+-- | A post of another show is not found, and the update leaves it as it was.
+test_refusesPostOfOtherShow :: TestDBConfig -> IO ()
+test_refusesPostOfOtherShow cfg = do
+  userInsert <- mkUserInsert "blog-edit-post-other-show" UserMetadata.Host
+
+  bracketAppM cfg $ do
+    dbResult <-
+      runDB $
+        TRX.transaction TRX.ReadCommitted TRX.Write $ do
+          (userModel, _userMetaModel) <- setupUserModels userInsert
+          let morningGloryInsert = Shows.Insert "Morning Glory" (Slug "blog-edit-post-morning-glory") Nothing Nothing Shows.Active
+              nightShiftInsert = Shows.Insert "Night Shift" (Slug "blog-edit-post-night-shift") Nothing Nothing Shows.Active
+          (morningGloryId, _) <- insertTestShowWithSchedule morningGloryInsert defaultScheduleInsert
+          (nightShiftId, _) <- insertTestShowWithSchedule nightShiftInsert defaultScheduleInsert
+          let postInsert =
+                ShowBlogPosts.Insert
+                  { ShowBlogPosts.sbpiId = nightShiftId,
+                    ShowBlogPosts.sbpiTitle = "Night Shift Post",
+                    ShowBlogPosts.sbpiSlug = Slug.mkSlug "Night Shift Post",
+                    ShowBlogPosts.sbpiContent = "Original content.",
+                    ShowBlogPosts.sbpiExcerpt = Nothing,
+                    ShowBlogPosts.sbpiAuthorId = userModel.mId,
+                    ShowBlogPosts.sbpiStatus = Draft
+                  }
+          postId <- insertTestShowBlogPost postInsert
+          morningGlory <- getShow morningGloryId
+          pure (morningGlory, nightShiftId, postId)
+    (morningGlory, nightShiftId, postId) <- liftIO $ expectSetupRight dbResult
+
+    let editForm =
+          ShowBlogEditForm
+            { sbefTitle = "Updated Title",
+              sbefContent = "Updated content.",
+              sbefExcerpt = Nothing,
+              sbefStatus = "published",
+              sbefTags = []
+            }
+
+    result <- runExceptT $ action (unsafeAuthorizedShow morningGlory) postId editForm
+
+    liftIO $ case result of
+      Left (NotFound resource) -> resource `shouldBe` "Blog post"
+      Left err -> expectationFailure $ "Expected NotFound \"Blog post\" but got: " <> show err
+      Right _ -> expectationFailure "Expected Left NotFound but got Right"
+
+    storedResult <-
+      runDB $
+        TRX.transaction TRX.ReadCommitted TRX.Read $
+          TRX.statement () (ShowBlogPosts.getShowBlogPostById nightShiftId postId)
+
+    liftIO $ do
+      mStoredPost <- expectSetupRight storedResult
+      fmap (.title) mStoredPost `shouldBe` Just "Night Shift Post"
+
 -- | The edit handler sanitizes the title, content, and excerpt before it
 -- stores them.
 test_sanitizesShowBlogPost :: TestDBConfig -> IO ()
@@ -168,7 +223,7 @@ test_sanitizesShowBlogPost cfg = do
     storedResult <-
       runDB $
         TRX.transaction TRX.ReadCommitted TRX.Read $
-          TRX.statement () (ShowBlogPosts.getShowBlogPostById postId)
+          TRX.statement () (ShowBlogPosts.getShowBlogPostById showModel.id postId)
 
     liftIO $ do
       mStoredPost <- expectSetupRight storedResult

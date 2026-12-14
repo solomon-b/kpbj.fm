@@ -9,7 +9,6 @@ import App.Handler.Combinators (AuthorizedShow, authorizeShow, getAuthorizedShow
 import App.Handler.Error (HandlerError, handleBannerErrors, throwDatabaseError, throwNotFound)
 import App.Monad (AppM)
 import Component.Banner (BannerType (..), renderBanner)
-import Control.Monad (unless)
 import Control.Monad.Trans.Except (ExceptT)
 import Data.Text (Text)
 import Domain.Types.Slug (Slug)
@@ -39,36 +38,16 @@ handler showSlug postId host =
 
 --------------------------------------------------------------------------------
 
--- | Business logic: post fetch, ownership check, delete, for a show that
--- 'authorizeShow' checked.
+-- | Business logic: delete a blog post of a show that 'authorizeShow' checked.
+-- A post of another show is not found.
 action ::
   AuthorizedShow ->
   ShowBlogPosts.Id ->
   ExceptT HandlerError AppM ()
 action authorized postId = do
   let showModel = getAuthorizedShow authorized
-
-  -- 1. Fetch the blog post
-  blogPost <- fetchBlogPost postId
-
-  -- 2. Verify blog post belongs to show
-  unless (blogPost.showId == showModel.id) $
-    throwNotFound "Blog post"
-
-  -- 3. Delete the blog post
-  _ <-
+  deletedId <-
     fromMaybeM (throwNotFound "Blog post") $
       fromRightM throwDatabaseError $
-        execQuery (ShowBlogPosts.deleteShowBlogPost blogPost.id)
-  Log.logInfo "Blog post deleted successfully" blogPost.id
-
---------------------------------------------------------------------------------
--- Helpers
-
-fetchBlogPost ::
-  ShowBlogPosts.Id ->
-  ExceptT HandlerError AppM ShowBlogPosts.Model
-fetchBlogPost postId =
-  fromMaybeM (throwNotFound "Blog post") $
-    fromRightM throwDatabaseError $
-      execQuery (ShowBlogPosts.getShowBlogPostById postId)
+        execQuery (ShowBlogPosts.deleteShowBlogPost showModel.id postId)
+  Log.logInfo "Blog post deleted successfully" deletedId
