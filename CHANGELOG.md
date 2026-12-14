@@ -5,6 +5,10 @@ All notable changes to KPBJ 95.9FM are documented in this file.
 ## [Unreleased]
 
 ### Changed
+- **The analytics page loads faster for ranges of days.** The new table `listener_snapshot_hours` holds the sum, the count, and the maximum of the listener snapshots for each hour. For `7d`, `30d`, `90d`, and `all`, the listener chart, the heatmap, the peak, and the average now come from this table. The results are the same as before. On a copy of the prod data, these four queries for `all` take 9 ms in place of 388 ms. On prod, the `all` range took about 2 s (#218).
+  - The `listener-snapshots` job writes the snapshot and updates its hour in one statement (`ListenerSnapshots.insertSnapshot`).
+  - The migration fills the table from the snapshots that exist.
+  - The `24h` range still reads the raw snapshots, because it starts within an hour and has 5-minute buckets.
 - **Staff can open the analytics page.** The route `GET /dashboard/analytics` now admits Staff and Admin users. Before, it admitted only Admin users. The sidebar already showed the link to Staff users.
 - **The Google Group job also syncs the Staff group and the managers of the Hosts group.** The job `sync-host-emails` is now `sync-google-groups`, with the NixOS option `kpbj.syncGoogleGroups` and the units `kpbj-sync-google-groups`. Each hourly run now does these steps:
   - It makes a staff set from the Staff and Admin accounts of the website and every active user of the kpbj.fm Workspace. The Workspace users are in the set because some staff members have a website account with a personal email and a separate `@kpbj.fm` address.

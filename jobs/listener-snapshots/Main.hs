@@ -1,5 +1,3 @@
-{-# LANGUAGE QuasiQuotes #-}
-
 module Main (main) where
 
 --------------------------------------------------------------------------------
@@ -8,10 +6,10 @@ import Control.Exception (try)
 import Control.Monad.IO.Class (liftIO)
 import Data.Aeson qualified as Aeson
 import Data.Int (Int32)
+import Data.Time (getCurrentTime)
 import Domain.Icecast.Status (parseListenerCount)
 import Effects.Database.Execute (execQuery)
-import Hasql.Interpolate (interp, sql)
-import Hasql.Statement qualified as Hasql
+import Effects.Database.Tables.ListenerSnapshots (insertSnapshot)
 import Job (JobM, requireEnv, runJob)
 import Log qualified
 import Network.HTTP.Client qualified as HTTPClient
@@ -33,8 +31,9 @@ pollAndRecord icecastUrl = do
   case mListenerCount of
     Nothing ->
       Log.logAttention_ "Icecast unreachable or unparseable, skipping snapshot"
-    Just count ->
-      execQuery (insertSnapshot count) >>= \case
+    Just count -> do
+      now <- liftIO getCurrentTime
+      execQuery (insertSnapshot count now) >>= \case
         Left err ->
           Log.logAttention "Insert error" (show err)
         Right () ->
@@ -58,15 +57,3 @@ fetchListenerCount url = do
   case result of
     Left _err -> pure Nothing
     Right body -> pure (parseListenerCount body)
-
---------------------------------------------------------------------------------
--- Database
-
--- | Insert a listener snapshot row.
-insertSnapshot :: Int32 -> Hasql.Statement () ()
-insertSnapshot count =
-  interp
-    True
-    [sql|
-    INSERT INTO listener_snapshots (listener_count) VALUES (#{count} :: int4)
-  |]

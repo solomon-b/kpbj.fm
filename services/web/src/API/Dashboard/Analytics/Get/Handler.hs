@@ -43,7 +43,7 @@ import Data.Maybe (fromMaybe)
 import Data.String.Interpolate (i)
 import Data.Text (Text)
 import Data.Text qualified as Text
-import Data.Time (Day, UTCTime (..), addDays, addUTCTime, defaultTimeLocale, formatTime, fromGregorian, getCurrentTime, showGregorian)
+import Data.Time (Day, UTCTime, addDays, addUTCTime, defaultTimeLocale, formatTime, fromGregorian, getCurrentTime, showGregorian)
 import Domain.Icecast.Status (parseListenerCount)
 import Domain.Types.HxRequest (HxRequest (..), foldHxReq)
 import Domain.Types.Slug (Slug (..))
@@ -128,20 +128,21 @@ fetchCurrentListeners = do
 loadAnalyticsData :: AnalyticsRange -> AppM AnalyticsData
 loadAnalyticsData range = do
   now <- liftIO getCurrentTime
-  let (start, bucket) = rangeToParams range now
+  let (start, series) = rangeToParams range now
+      listenerSpan = ListenerSnapshots.seriesSpan series
 
   -- Listener data
   snapshots <-
     queryOr [] "getSnapshotBuckets" $
-      execQuery (ListenerSnapshots.getSnapshotBuckets bucket start now)
+      execQuery (ListenerSnapshots.getSnapshotBuckets series)
 
   peak <-
     queryOr Nothing "getPeakInRange" $
-      execQuery (ListenerSnapshots.getPeakInRange start now)
+      execQuery (ListenerSnapshots.getPeakInRange listenerSpan)
 
   avg <-
     queryOr Nothing "getAverageInRange" $
-      execQuery (ListenerSnapshots.getAverageInRange start now)
+      execQuery (ListenerSnapshots.getAverageInRange listenerSpan)
 
   -- Archive play data
   plays <-
@@ -172,7 +173,7 @@ loadAnalyticsData range = do
   -- Listening by weekday and hour, top shows, and newsletter growth
   heatmapRows <-
     queryOr [] "getHourlyHeatmap" $
-      execQuery (ListenerSnapshots.getHourlyHeatmap start now)
+      execQuery (ListenerSnapshots.getHourlyHeatmap listenerSpan)
 
   showRows <-
     queryOr [] "getTopShows" $
@@ -249,25 +250,29 @@ topDimensionLimit = 10
 topShowsLimit :: Int32
 topShowsLimit = 10
 
--- | Map a range to (start time, bucket size).
+-- | Map a range to its start time and its listener series.
 --
 -- The 24h range starts 24 hours before now. A range of days starts at
 -- midnight Pacific, and today is its last day, so the first day is a full
--- day.
-rangeToParams :: AnalyticsRange -> UTCTime -> (UTCTime, ListenerSnapshots.BucketSize)
+-- day. The listener queries for a range of days read the hourly rollup.
+rangeToParams :: AnalyticsRange -> UTCTime -> (UTCTime, ListenerSnapshots.Series)
 rangeToParams range now = case range of
-  Range24h -> (addUTCTime (-(24 * 3_600)) now, ListenerSnapshots.FiveMinute)
-  Range7d -> (daysBack 7, ListenerSnapshots.Hourly)
-  Range30d -> (daysBack 30, ListenerSnapshots.Hourly)
-  Range90d -> (daysBack 90, ListenerSnapshots.Daily)
-  RangeAll -> (allTimeStart, ListenerSnapshots.Daily)
+  Range24h ->
+    let start = addUTCTime (-(24 * 3_600)) now
+     in (start, ListenerSnapshots.FiveMinuteSeries start now)
+  Range7d -> days ListenerSnapshots.HourlySeries (daysBack 7)
+  Range30d -> days ListenerSnapshots.HourlySeries (daysBack 30)
+  Range90d -> days ListenerSnapshots.DailySeries (daysBack 90)
+  RangeAll -> days ListenerSnapshots.DailySeries allTimeFirstDay
   where
-    daysBack n = startOfPacificDay (addDays (1 - n) (pacificDay now))
+    today = pacificDay now
+    daysBack n = addDays (1 - n) today
+    days mkSeries firstDay = (startOfPacificDay firstDay, mkSeries firstDay today)
 
--- | The lower bound of the all-time range. It is before every row, so the
+-- | The first day of the all-time range. It is before every row, so the
 -- queries get all the data.
-allTimeStart :: UTCTime
-allTimeStart = UTCTime (fromGregorian 1970 1 1) 0
+allTimeFirstDay :: Day
+allTimeFirstDay = fromGregorian 1970 1 1
 
 -- | Format a UTCTime in station time for chart labels.
 formatPacific :: UTCTime -> Text
