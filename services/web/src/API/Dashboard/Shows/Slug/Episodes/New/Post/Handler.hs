@@ -39,7 +39,6 @@ import Effects.ContentSanitization qualified as Sanitize
 import Effects.Database.Execute (execQuery)
 import Effects.Database.Tables.EpisodeTrack qualified as EpisodeTracks
 import Effects.Database.Tables.Episodes qualified as Episodes
-import Effects.Database.Tables.ShowHost qualified as ShowHost
 import Effects.Database.Tables.ShowSchedule qualified as ShowSchedule
 import Effects.Database.Tables.Shows qualified as Shows
 import Effects.Database.Tables.StagedUploads qualified as StagedUploads
@@ -66,7 +65,7 @@ handler ::
 handler showSlug host@(Satisfies _ auth) form =
   handleRedirectErrors "Episode upload" (dashboardShowEpisodesLinks.newGet showSlug) $ do
     authorized <- authorizeShow host showSlug
-    episodeId <- action auth.raUser auth.raMetadata authorized form
+    episodeId <- action auth.raUser authorized form
     buildUploadRedirect showSlug episodeId
 
 --------------------------------------------------------------------------------
@@ -77,12 +76,11 @@ handler showSlug host@(Satisfies _ auth) form =
 -- Returns the created episode ID on success.
 action ::
   User.Model ->
-  UserMetadata.Model ->
   AuthorizedShow ->
   EpisodeUploadForm ->
   ExceptT HandlerError AppM Episodes.Id
-action user userMetadata authorized form = do
-  uploadResult <- lift $ processEpisodeUpload userMetadata user (getAuthorizedShow authorized) form
+action user authorized form = do
+  uploadResult <- lift $ processEpisodeUpload user (getAuthorizedShow authorized) form
   case uploadResult of
     Left err -> do
       Log.logInfo "Episode upload failed" err
@@ -111,14 +109,13 @@ buildUploadRedirect showSlug episodeId = do
           flash = FlashMessage Warning "Episode Created" "Episode was created but there was an error loading details."
       pure $ Servant.addHeader showListUrl $ Servant.addHeader (flashCookie (Just flash)) Servant.NoContent
 
--- | Process episode upload form
+-- | Process episode upload form for a show that 'authorizeShow' checked.
 processEpisodeUpload ::
-  UserMetadata.Model ->
   User.Model ->
   Shows.Model ->
   EpisodeUploadForm ->
   AppM (Either Text Episodes.Id)
-processEpisodeUpload _userMetadata user showModel form = do
+processEpisodeUpload user showModel form = do
   -- Get storage configuration from context
   backend <- asks (Has.getter @StorageBackend)
   mAwsEnv <- asks (Has.getter @(Maybe AWS.Env))
@@ -127,12 +124,6 @@ processEpisodeUpload _userMetadata user showModel form = do
   case parseFormDataWithShow ((.id) showModel) showModel.slug form of
     Left validationError -> pure $ Left $ Sanitize.displayContentValidationError validationError
     Right episodeData -> do
-      -- Verify user is host of the show (staff/admins can upload to any show)
-      isAuthorized <-
-        if UserMetadata.isStaffOrHigher _userMetadata.mUserRole
-          then pure (Right True) -- Staff and Admins always authorized
-          else execQuery (ShowHost.isUserHostOfShow (User.mId user) (Shows.Id episodeData.showId))
-
       -- The scheduled_date field holds a raw template_id and a raw date. Confirm
       -- that the show owns the slot and that the slot airs on the date. The air
       -- date is what the episode stores, so the answer is a yes or a no. This
@@ -142,12 +133,10 @@ processEpisodeUpload _userMetadata user showModel form = do
       -- The slot's start and end times give the longest episode it can hold.
       templateResult <- execQuery (ShowSchedule.getScheduleTemplateById episodeData.scheduleTemplateId)
 
-      case (isAuthorized, airsOnDate, templateResult) of
-        (Left _err, _, _) -> pure $ Left "Database error checking host permissions"
-        (_, Left _err, _) -> pure $ Left "Database error checking time slot"
-        (_, _, Left _err) -> pure $ Left "Database error checking time slot"
-        (Right isHost, Right airs, Right mTemplate)
-          | not isHost -> pure $ Left "You are not authorized to create episodes for this show"
+      case (airsOnDate, templateResult) of
+        (Left _err, _) -> pure $ Left "Database error checking time slot"
+        (_, Left _err) -> pure $ Left "Database error checking time slot"
+        (Right airs, Right mTemplate)
           | not airs -> rejectSlot episodeData
           | otherwise -> case mTemplate of
               -- 'templateAirsOn' found the template, so this branch needs a
