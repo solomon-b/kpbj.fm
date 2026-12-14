@@ -101,16 +101,16 @@ test_validationErrorForMissingSchedule cfg = do
 
   bracketAppM cfg $ do
     dbResult <- runDB $ TRX.transaction TRX.ReadCommitted TRX.Write $ do
-      (userModel, userMeta) <- setupUserModels userInsert
+      (userModel, _userMeta) <- setupUserModels userInsert
       (showId, _templateId) <- insertTestShowWithSchedule showInsert defaultScheduleInsert
       addTestShowHost showId userModel.mId
       showModel <- getShow showId
-      pure (userModel, userMeta, showModel)
-    (userModel, userMeta, showModel) <- liftIO $ expectSetupRight dbResult
+      pure (userModel, showModel)
+    (userModel, showModel) <- liftIO $ expectSetupRight dbResult
 
     -- Form with no scheduled date
     let form = minimalForm "0" Nothing (Just "some-token")
-    result <- runExceptT $ action userModel userMeta (unsafeAuthorizedShow showModel) form
+    result <- runExceptT $ action userModel (unsafeAuthorizedShow showModel) form
 
     liftIO $ case result of
       Left (ValidationError _) -> pure ()
@@ -133,17 +133,17 @@ test_validationErrorForMissingAudio cfg = do
 
   bracketAppM cfg $ do
     dbResult <- runDB $ TRX.transaction TRX.ReadCommitted TRX.Write $ do
-      (userModel, userMeta) <- setupUserModels userInsert
+      (userModel, _userMeta) <- setupUserModels userInsert
       (showId, templateId) <- setupShowWithOpenSchedule showInsert
       addTestShowHost showId userModel.mId
       showModel <- getShow showId
-      pure (userModel, userMeta, showModel, templateId)
-    (userModel, userMeta, showModel, templateId) <- liftIO $ expectSetupRight dbResult
+      pure (userModel, showModel, templateId)
+    (userModel, showModel, templateId) <- liftIO $ expectSetupRight dbResult
 
     -- Form with a valid schedule but no audio token
     let scheduleVal = Text.pack (show (ShowSchedule.unTemplateId templateId)) <> "|" <> testAirDate
         form = minimalForm "0" (Just scheduleVal) Nothing
-    result <- runExceptT $ action userModel userMeta (unsafeAuthorizedShow showModel) form
+    result <- runExceptT $ action userModel (unsafeAuthorizedShow showModel) form
 
     liftIO $ case result of
       Left (ValidationError _) -> pure ()
@@ -169,7 +169,7 @@ test_staffCreatesEpisode cfg = do
   bracketAppM cfg $ do
     -- Set up user, show, schedule template, and staged upload
     dbResult <- runDB $ TRX.transaction TRX.ReadCommitted TRX.Write $ do
-      (userModel, userMeta) <- setupUserModels userInsert
+      (userModel, _userMeta) <- setupUserModels userInsert
       (showId, templateId) <- setupShowWithOpenSchedule showInsert
       addTestShowHost showId userModel.mId
 
@@ -188,8 +188,8 @@ test_staffCreatesEpisode cfg = do
               }
       _uploadId <- TRX.statement () (StagedUploads.insert stagedInsert)
       showModel <- getShow showId
-      pure (userModel, userMeta, showModel, templateId)
-    (userModel, userMeta, showModel, templateId) <- liftIO $ expectSetupRight dbResult
+      pure (userModel, showModel, templateId)
+    (userModel, showModel, templateId) <- liftIO $ expectSetupRight dbResult
 
     -- Create the staging file on disk so the file move succeeds
     let stagingFilePath = "/tmp/kpbj/temp/staging/test-audio-ep-create.mp3"
@@ -200,7 +200,7 @@ test_staffCreatesEpisode cfg = do
     -- Build form with valid schedule and audio token
     let scheduleVal = Text.pack (show (ShowSchedule.unTemplateId templateId)) <> "|" <> testAirDate
         form = minimalForm "0" (Just scheduleVal) (Just "test-audio-token-ep-create")
-    result <- runExceptT $ action userModel userMeta (unsafeAuthorizedShow showModel) form
+    result <- runExceptT $ action userModel (unsafeAuthorizedShow showModel) form
 
     liftIO $ case result of
       Left err -> expectationFailure $ "Expected Right but got Left: " <> show err
@@ -241,7 +241,7 @@ test_rejectsOverLengthAudio cfg = do
 
   bracketAppM cfg $ do
     dbResult <- runDB $ TRX.transaction TRX.ReadCommitted TRX.Write $ do
-      (userModel, userMeta) <- setupUserModels userInsert
+      (userModel, _userMeta) <- setupUserModels userInsert
       (showId, templateId) <- setupShowWithOpenSchedule showInsert
       addTestShowHost showId userModel.mId
       let stagedInsert =
@@ -257,12 +257,12 @@ test_rejectsOverLengthAudio cfg = do
               }
       _uploadId <- TRX.statement () (StagedUploads.insert stagedInsert)
       showModel <- getShow showId
-      pure (userModel, userMeta, showModel, templateId)
-    (userModel, userMeta, showModel, templateId) <- liftIO $ expectSetupRight dbResult
+      pure (userModel, showModel, templateId)
+    (userModel, showModel, templateId) <- liftIO $ expectSetupRight dbResult
 
     let scheduleVal = Text.pack (show (ShowSchedule.unTemplateId templateId)) <> "|" <> testAirDate
         form = minimalForm "0" (Just scheduleVal) (Just "test-audio-token-ep-too-long")
-    result <- runExceptT $ action userModel userMeta (unsafeAuthorizedShow showModel) form
+    result <- runExceptT $ action userModel (unsafeAuthorizedShow showModel) form
 
     liftIO $ case result of
       Left (ValidationError message) ->
@@ -298,7 +298,7 @@ test_rejectsUnderLengthAudio cfg = do
 
   bracketAppM cfg $ do
     dbResult <- runDB $ TRX.transaction TRX.ReadCommitted TRX.Write $ do
-      (userModel, userMeta) <- setupUserModels userInsert
+      (userModel, _userMeta) <- setupUserModels userInsert
       (showId, templateId) <- setupShowWithOpenSchedule showInsert
       addTestShowHost showId userModel.mId
       let stagedInsert =
@@ -314,12 +314,12 @@ test_rejectsUnderLengthAudio cfg = do
               }
       _uploadId <- TRX.statement () (StagedUploads.insert stagedInsert)
       showModel <- getShow showId
-      pure (userModel, userMeta, showModel, templateId)
-    (userModel, userMeta, showModel, templateId) <- liftIO $ expectSetupRight dbResult
+      pure (userModel, showModel, templateId)
+    (userModel, showModel, templateId) <- liftIO $ expectSetupRight dbResult
 
     let scheduleVal = Text.pack (show (ShowSchedule.unTemplateId templateId)) <> "|" <> testAirDate
         form = minimalForm "0" (Just scheduleVal) (Just "test-audio-token-ep-too-short")
-    result <- runExceptT $ action userModel userMeta (unsafeAuthorizedShow showModel) form
+    result <- runExceptT $ action userModel (unsafeAuthorizedShow showModel) form
 
     liftIO $ case result of
       Left (ValidationError message) ->
