@@ -9,12 +9,11 @@ import API.Links (dashboardShowEpisodesLinks)
 import API.Types
 import Amazonka qualified as AWS
 import App.Auth.Roles (RoleAuth, Satisfies (..))
-import App.Handler.Combinators (authorizeShow)
-import App.Handler.Error (HandlerError, handleRedirectErrors, throwDatabaseError, throwNotFound, throwValidationError)
+import App.Handler.Combinators (AuthorizedShow, authorizeShow, getAuthorizedShow)
+import App.Handler.Error (HandlerError, handleRedirectErrors, throwValidationError)
 import App.Monad (AppM)
 import Component.Banner (BannerType (..))
 import Component.Flash (FlashMessage (..), flashCookie)
-import Control.Monad (void)
 import Control.Monad.Reader (asks)
 import Control.Monad.Trans (lift)
 import Control.Monad.Trans.Except (ExceptT)
@@ -55,7 +54,7 @@ import Servant qualified
 import Servant.Links qualified as Links
 import Servant.Multipart (FileData, Mem)
 import Text.Read (readMaybe)
-import Utils (fromMaybeM, fromRightM, partitionEithers)
+import Utils (partitionEithers)
 
 --------------------------------------------------------------------------------
 
@@ -66,27 +65,24 @@ handler ::
   AppM (Servant.Headers '[Servant.Header "HX-Redirect" Text, Servant.Header "Set-Cookie" Text] Servant.NoContent)
 handler showSlug host@(Satisfies _ auth) form =
   handleRedirectErrors "Episode upload" (dashboardShowEpisodesLinks.newGet showSlug) $ do
-    void $ authorizeShow host showSlug
-    episodeId <- action auth.raUser auth.raMetadata showSlug form
+    authorized <- authorizeShow host showSlug
+    episodeId <- action auth.raUser auth.raMetadata authorized form
     buildUploadRedirect showSlug episodeId
 
 --------------------------------------------------------------------------------
 
--- | Business logic: fetch show, process upload.
+-- | Business logic: process the upload for a show that 'authorizeShow'
+-- checked.
 --
 -- Returns the created episode ID on success.
 action ::
   User.Model ->
   UserMetadata.Model ->
-  Slug ->
+  AuthorizedShow ->
   EpisodeUploadForm ->
   ExceptT HandlerError AppM Episodes.Id
-action user userMetadata showSlug form = do
-  -- 1. Verify the show exists
-  showModel <- fetchShowOrNotFound showSlug
-
-  -- 2. Process the upload
-  uploadResult <- lift $ processEpisodeUpload userMetadata user showModel form
+action user userMetadata authorized form = do
+  uploadResult <- lift $ processEpisodeUpload userMetadata user (getAuthorizedShow authorized) form
   case uploadResult of
     Left err -> do
       Log.logInfo "Episode upload failed" err
@@ -114,15 +110,6 @@ buildUploadRedirect showSlug episodeId = do
           showListUrl = [i|/#{showListUri}|] :: Text
           flash = FlashMessage Warning "Episode Created" "Episode was created but there was an error loading details."
       pure $ Servant.addHeader showListUrl $ Servant.addHeader (flashCookie (Just flash)) Servant.NoContent
-
--- | Fetch show by slug or throw NotFound
-fetchShowOrNotFound ::
-  Slug ->
-  ExceptT HandlerError AppM Shows.Model
-fetchShowOrNotFound showSlug =
-  fromMaybeM (throwNotFound "Show") $
-    fromRightM throwDatabaseError $
-      execQuery (Shows.getShowBySlug showSlug)
 
 -- | Process episode upload form
 processEpisodeUpload ::

@@ -10,6 +10,11 @@ module App.Handler.Combinators
 
     -- * Authorization
     authorizeShow,
+    AuthorizedShow,
+    getAuthorizedShow,
+
+    -- * Tests only
+    unsafeAuthorizedShow,
 
     -- * Validation Helpers
     requireJust,
@@ -75,6 +80,27 @@ requirePlayoutSecret mSecret = do
 
 --------------------------------------------------------------------------------
 
+-- | A show that the user of the request may manage.
+--
+-- Only 'authorizeShow' makes one, because the constructor is not exported.
+-- An action that takes an 'AuthorizedShow' in place of a 'Shows.Model' thus
+-- does not compile in a handler that did not call 'authorizeShow'.
+--
+-- The newtype has no record field, because a record update makes a new value
+-- without the constructor.
+newtype AuthorizedShow = AuthorizedShow Shows.Model
+
+-- | The show that 'authorizeShow' checked.
+getAuthorizedShow :: AuthorizedShow -> Shows.Model
+getAuthorizedShow (AuthorizedShow showModel) = showModel
+
+-- | Make an 'AuthorizedShow' with no check.
+--
+-- Only tests may call this. A test calls an action with a show from its
+-- fixtures, and it has no 'RoleAuth' to give to 'authorizeShow'.
+unsafeAuthorizedShow :: Shows.Model -> AuthorizedShow
+unsafeAuthorizedShow = AuthorizedShow
+
 -- | Load the show in the path, and check that the user may manage it.
 --
 -- Staff and Admin may manage every show. A Host must have a row in
@@ -86,14 +112,14 @@ requirePlayoutSecret mSecret = do
 -- @
 -- handler showSlug host =
 --   handleHtmlErrors "Show edit" apiLinks.rootGet $ do
---     showModel <- authorizeShow host showSlug
+--     authorized <- authorizeShow host showSlug
 --     -- ... rest of handler
 -- @
 authorizeShow ::
   Satisfies 'UserMetadata.Host RoleAuth ->
   -- | The slug in the path
   Slug ->
-  ExceptT HandlerError AppM Shows.Model
+  ExceptT HandlerError AppM AuthorizedShow
 authorizeShow (Satisfies _ auth) showSlug = do
   showModel <-
     fromMaybeM (throwNotFound "Show") $
@@ -105,7 +131,7 @@ authorizeShow (Satisfies _ auth) showSlug = do
         execQuery (ShowHost.isUserHostOfShowSlug auth.raUser.mId showSlug)
     unless isHost $
       throwNotAuthorized "You don't have permission to access this show." (Just auth.raMetadata.mUserRole)
-  pure showModel
+  pure (AuthorizedShow showModel)
 
 --------------------------------------------------------------------------------
 

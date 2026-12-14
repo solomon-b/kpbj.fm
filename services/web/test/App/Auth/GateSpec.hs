@@ -17,7 +17,7 @@ import API.Types (DashboardRoutes (..), Routes (..), UserRoutes (..))
 import App.Auth (sessionCookieName)
 import App.Auth.Roles (RequireRole, RoleAuth, Satisfies (..), roleAuthHandler, roleRejectionHandler)
 import App.Config (Environment (..))
-import App.Handler.Combinators (authorizeShow)
+import App.Handler.Combinators (authorizeShow, getAuthorizedShow)
 import App.Handler.Error (HandlerError (..))
 import Component.Banner (BannerType (..))
 import Component.Flash (FlashMessage (..), flashCookie)
@@ -343,7 +343,7 @@ type ShowProbeAPI =
 showProbeServer :: TestDBConfig -> Servant.Server ShowProbeAPI
 showProbeServer cfg host slug =
   liftIO (bracketAppM cfg (runExceptT (authorizeShow host slug))) >>= \case
-    Right showModel -> pure (display showModel.slug)
+    Right authorized -> pure (display (getAuthorizedShow authorized).slug)
     Left (NotAuthorized _ _) -> throwError Servant.err403
     Left (NotFound _) -> throwError Servant.err404
     Left err -> throwError Servant.err500 {Servant.errBody = fromString (show err)}

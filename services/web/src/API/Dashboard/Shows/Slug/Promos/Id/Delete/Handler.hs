@@ -11,7 +11,7 @@ where
 --------------------------------------------------------------------------------
 
 import App.Auth.Roles (RoleAuth, Satisfies)
-import App.Handler.Combinators (authorizeShow)
+import App.Handler.Combinators (AuthorizedShow, authorizeShow, getAuthorizedShow)
 import App.Handler.Error (HandlerError, handleBannerErrors, throwDatabaseError, throwNotFound)
 import App.Monad (AppM)
 import Component.Banner (BannerType (..), renderBanner)
@@ -32,8 +32,8 @@ import Utils (fromMaybeM, fromRightM)
 handler :: Slug -> BreakItems.Id -> Satisfies 'UserMetadata.Host RoleAuth -> AppM (Lucid.Html ())
 handler showSlug promoId host =
   handleBannerErrors "Show promo withdraw" $ do
-    showModel <- authorizeShow host showSlug
-    action showModel promoId
+    authorized <- authorizeShow host showSlug
+    action authorized promoId
     pure $ do
       mempty
       renderBanner Success "Promo Withdrawn" "It will not air."
@@ -45,10 +45,11 @@ handler showSlug promoId host =
 -- another show when they put their own show in the URL, and each page acts
 -- only on its own rows.
 action ::
-  Shows.Model ->
+  AuthorizedShow ->
   BreakItems.Id ->
   ExceptT HandlerError AppM ()
-action showModel promoId = do
+action authorized promoId = do
+  let showModel = getAuthorizedShow authorized
   promo <-
     fromMaybeM (throwNotFound "Show promo") $
       fromRightM throwDatabaseError $

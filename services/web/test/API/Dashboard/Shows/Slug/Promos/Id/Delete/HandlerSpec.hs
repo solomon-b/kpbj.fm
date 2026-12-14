@@ -3,6 +3,7 @@ module API.Dashboard.Shows.Slug.Promos.Id.Delete.HandlerSpec where
 --------------------------------------------------------------------------------
 
 import API.Dashboard.Shows.Slug.Promos.Id.Delete.Handler (action)
+import App.Handler.Combinators (unsafeAuthorizedShow)
 import App.Handler.Error (HandlerError (..))
 import Control.Monad.IO.Class (liftIO)
 import Control.Monad.Trans.Except (runExceptT)
@@ -70,7 +71,7 @@ test_withdrawsPromo :: TestDBConfig -> IO ()
 test_withdrawsPromo cfg = do
   fixture <- setup cfg "withdraw-own"
   bracketAppM cfg $ do
-    result <- runExceptT (action (fxNightShift fixture) (fxPromoId fixture))
+    result <- runExceptT (action (unsafeAuthorizedShow (fxNightShift fixture)) (fxPromoId fixture))
     liftIO $ case result of
       Right () -> pure ()
       Left err -> expectationFailure $ "Expected the withdraw to succeed, got " <> show err
@@ -86,7 +87,7 @@ test_refusesPromoOfOtherShow :: TestDBConfig -> IO ()
 test_refusesPromoOfOtherShow cfg = do
   fixture <- setup cfg "withdraw-other-show"
   bracketAppM cfg $ do
-    result <- runExceptT (action (fxMorningGlory fixture) (fxPromoId fixture))
+    result <- runExceptT (action (unsafeAuthorizedShow (fxMorningGlory fixture)) (fxPromoId fixture))
     liftIO $ case result of
       Left (NotFound _) -> pure ()
       other -> expectationFailure $ "Expected NotFound, got " <> show other

@@ -5,6 +5,7 @@ module API.Dashboard.Shows.Slug.Blog.Id.Delete.HandlerSpec where
 --------------------------------------------------------------------------------
 
 import API.Dashboard.Shows.Slug.Blog.Id.Delete.Handler (action)
+import App.Handler.Combinators (unsafeAuthorizedShow)
 import Control.Monad.IO.Class (liftIO)
 import Control.Monad.Trans.Except (runExceptT)
 import Domain.Types.PostStatus (BlogPostStatus (..))
@@ -65,7 +66,7 @@ test_deletesShowBlogPost cfg = do
     (showModel, postId) <- liftIO $ expectSetupRight dbResult
 
     -- Delete the post
-    deleteResult <- runExceptT $ action showModel postId
+    deleteResult <- runExceptT $ action (unsafeAuthorizedShow showModel) postId
 
     liftIO $ case deleteResult of
       Left err -> expectationFailure $ "Expected delete to succeed but got: " <> show err

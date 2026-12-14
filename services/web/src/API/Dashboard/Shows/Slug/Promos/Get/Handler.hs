@@ -17,7 +17,7 @@ import App.Config (Environment)
 import App.Dashboard.ShowContext (ShowContext (..))
 import App.Dashboard.Template (renderDashboardNarrowTemplate)
 import App.Domains (breakItemUploadUrl)
-import App.Handler.Combinators (authorizeShow)
+import App.Handler.Combinators (AuthorizedShow, authorizeShow, getAuthorizedShow)
 import App.Handler.Error (HandlerError, handleHtmlErrors, throwDatabaseError)
 import App.Monad (AppM)
 import Component.DashboardFrame (DashboardNav (..))
@@ -47,8 +47,9 @@ import Utils (fromRightM)
 handler :: Slug -> Satisfies 'UserMetadata.Host RoleAuth -> Maybe FlashMessage -> Maybe HxRequest -> AppM (Lucid.Html ())
 handler showSlug host@(Satisfies _ auth) mFlash (foldHxReq -> hxRequest) =
   handleHtmlErrors "Show promos" apiLinks.rootGet $ do
-    showModel <- authorizeShow host showSlug
-    promos <- action showModel
+    authorized <- authorizeShow host showSlug
+    promos <- action authorized
+    let showModel = getAuthorizedShow authorized
 
     env <- asks (Has.getter @Environment)
     backend <- asks (Has.getter @StorageBackend)
@@ -65,8 +66,8 @@ handler showSlug host@(Satisfies _ auth) mFlash (foldHxReq -> hxRequest) =
 
 -- | Business logic: load the promos of a show that 'authorizeShow' checked.
 action ::
-  Shows.Model ->
+  AuthorizedShow ->
   ExceptT HandlerError AppM [BreakItems.Model]
-action showModel =
+action authorized =
   fromRightM throwDatabaseError $
-    execQuery (BreakItems.getPromosForShow (Shows.id showModel))
+    execQuery (BreakItems.getPromosForShow (Shows.id (getAuthorizedShow authorized)))

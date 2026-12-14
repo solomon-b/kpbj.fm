@@ -16,7 +16,7 @@ import API.Dashboard.AirBreaks.BreakItems.Shared (ClaimedAudio (..), ParsedBreak
 import API.Links (dashboardShowPromosLinks, rootLink)
 import API.Types
 import App.Auth.Roles (RoleAuth, Satisfies (..))
-import App.Handler.Combinators (authorizeShow)
+import App.Handler.Combinators (AuthorizedShow, authorizeShow, getAuthorizedShow)
 import App.Handler.Error (HandlerError, handleRedirectErrors, throwDatabaseError, throwHandlerFailure)
 import App.Monad (AppM)
 import Component.Banner (BannerType (..))
@@ -44,8 +44,8 @@ handler ::
   AppM (Servant.Headers '[Servant.Header "HX-Redirect" Text, Servant.Header "Set-Cookie" Text] Servant.NoContent)
 handler showSlug host@(Satisfies _ auth) form =
   handleRedirectErrors "Show promo submit" promosLink $ do
-    showModel <- authorizeShow host showSlug
-    _ <- action auth.raUser showModel form
+    authorized <- authorizeShow host showSlug
+    _ <- action auth.raUser authorized form
     pure $
       redirectTo
         (rootLink promosLink)
@@ -60,10 +60,11 @@ handler showSlug host@(Satisfies _ auth) form =
 action ::
   -- | The user who submits the promo
   User.Model ->
-  Shows.Model ->
+  AuthorizedShow ->
   BreakItemForm ->
   ExceptT HandlerError AppM BreakItems.Id
-action user showModel form = do
+action user authorized form = do
+  let showModel = getAuthorizedShow authorized
   parsed <- parseBreakItemForm BreakItems.ShowPromo form
   audio <- claimBreakItemAudio user BreakItems.ShowPromo form.bifAudioToken
 
