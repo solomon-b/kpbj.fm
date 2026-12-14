@@ -1,4 +1,5 @@
 {-# LANGUAGE OverloadedRecordDot #-}
+{-# LANGUAGE PackageImports #-}
 
 module API.Dashboard.Shows.Slug.Episodes.Number.Edit.Post.HandlerSpec where
 
@@ -6,6 +7,7 @@ module API.Dashboard.Shows.Slug.Episodes.Number.Edit.Post.HandlerSpec where
 
 import API.Dashboard.Shows.Slug.Episodes.Number.Edit.Post.Handler (action)
 import API.Dashboard.Shows.Slug.Episodes.Number.Edit.Post.Route (EpisodeEditForm (..))
+import App.Handler.Combinators (AuthorizedShow, unsafeAuthorizedShow)
 import App.Handler.Error (HandlerError (..))
 import Control.Monad.IO.Class (liftIO)
 import Control.Monad.Trans.Except (runExceptT)
@@ -23,11 +25,12 @@ import Effects.Database.Tables.UserMetadata qualified as UserMetadata
 import Hasql.Transaction qualified as TRX
 import Hasql.Transaction.Sessions qualified as TRX
 import Servant.Multipart (Input (..), Mem, MultipartData (..), fromMultipart)
-import Test.Database.Helpers (addTestShowHost, insertTestEpisode, insertTestShowWithSchedule, insertTestUser)
+import Test.Database.Helpers (addTestShowHost, insertTestEpisode, insertTestShowWithSchedule)
 import Test.Database.Monad (TestDBConfig, withTestDB)
 import Test.Handler.Fixtures (defaultScheduleInsert, expectSetupRight, mkUserInsert, setupUserModels)
 import Test.Handler.Monad (bracketAppM)
 import Test.Hspec (Spec, describe, expectationFailure, it, shouldBe)
+import "kpbj-web" App.Monad (AppM)
 
 --------------------------------------------------------------------------------
 
@@ -38,7 +41,6 @@ spec =
       describe "action" $ do
         it "returns NotFound for a nonexistent episode" test_notFoundForMissingEpisode
         it "updates episode description when staff submits valid form" test_updatesDescription
-        it "returns NotAuthorized for unrelated regular user" test_notAuthorizedForUnrelatedUser
         it "rejects new audio too long for the slot and leaves the upload pending" test_rejectsOverLengthNewAudio
         it "rejects new audio too short for the slot and leaves the upload pending" test_rejectsUnderLengthNewAudio
         it "rejects a move into a slot too short for the stored audio" test_rejectsMoveIntoShorterSlot
@@ -64,24 +66,41 @@ descriptionEditForm desc =
 
 --------------------------------------------------------------------------------
 
--- | Calling action with a slug and episode number that don't exist yields NotFound.
+-- | The show of the slug, wrapped with no access check. The handler gets it
+-- from 'App.Handler.Combinators.authorizeShow' before 'action' runs.
+authorizedShowFor :: Slug -> AppM AuthorizedShow
+authorizedShowFor showSlug = do
+  result <-
+    runDB $
+      TRX.transaction TRX.ReadCommitted TRX.Read $
+        TRX.statement () (Shows.getShowBySlug showSlug)
+  liftIO (expectSetupRight result) >>= maybe (error "show not found") (pure . unsafeAuthorizedShow)
+
+--------------------------------------------------------------------------------
+
+-- | An episode number that the show does not have yields NotFound.
 test_notFoundForMissingEpisode :: TestDBConfig -> IO ()
 test_notFoundForMissingEpisode cfg = do
   userInsert <- mkUserInsert "ep-edit-post-notfound" UserMetadata.Staff
 
+  let showSlug = Slug "ep-edit-post-notfound-show"
+      showInsert = Shows.Insert "Edit Post Not Found Show" showSlug Nothing Nothing Shows.Active
+
   bracketAppM cfg $ do
     dbResult <- runDB $ TRX.transaction TRX.ReadCommitted TRX.Write $ do
       (userModel, userMetaModel) <- setupUserModels userInsert
+      _ <- insertTestShowWithSchedule showInsert defaultScheduleInsert
       pure (userModel, userMetaModel)
 
     (userModel, userMetaModel) <- liftIO $ expectSetupRight dbResult
 
+    authorized <- authorizedShowFor showSlug
     result <-
       runExceptT $
         action
           userModel
           userMetaModel
-          (Slug "no-such-show-slug")
+          authorized
           (Episodes.EpisodeNumber 999)
           (descriptionEditForm "Updated description")
 
@@ -131,12 +150,13 @@ test_updatesDescription cfg = do
     (userModel, userMetaModel, episodeModel) <- liftIO $ expectSetupRight dbResult
 
     let newDescription = "Updated description for the episode"
+    authorized <- authorizedShowFor showSlug
     result <-
       runExceptT $
         action
           userModel
           userMetaModel
-          showSlug
+          authorized
           episodeModel.episodeNumber
           (descriptionEditForm newDescription)
 
@@ -155,66 +175,6 @@ test_updatesDescription cfg = do
       case updatedEpisodeResult' of
         Nothing -> expectationFailure "Expected updated episode to exist in DB but got Nothing"
         Just ep -> ep.description `shouldBe` Just newDescription
-
--- | A User-role account that is not a show host and did not create the episode
--- receives NotAuthorized when attempting to edit.
-test_notAuthorizedForUnrelatedUser :: TestDBConfig -> IO ()
-test_notAuthorizedForUnrelatedUser cfg = do
-  creatorInsert <- mkUserInsert "ep-edit-post-creator" UserMetadata.Host
-  editorInsert <- mkUserInsert "ep-edit-post-editor" UserMetadata.User
-
-  let showSlug = Slug "ep-edit-post-authz-show"
-  let showInsert =
-        Shows.Insert
-          { Shows.siTitle = "Edit Post Authz Show",
-            Shows.siSlug = showSlug,
-            Shows.siDescription = Nothing,
-            Shows.siLogoUrl = Nothing,
-            Shows.siStatus = Shows.Active
-          }
-
-  bracketAppM cfg $ do
-    dbResult <- runDB $ TRX.transaction TRX.ReadCommitted TRX.Write $ do
-      -- Creator: the host who owns the show and created the episode
-      creatorId <- insertTestUser creatorInsert
-      (showId, templateId) <- insertTestShowWithSchedule showInsert defaultScheduleInsert
-      addTestShowHost showId creatorId
-      let episodeInsert =
-            Episodes.Insert
-              { Episodes.eiId = showId,
-                Episodes.eiDescription = Just "Original description",
-                Episodes.eiAudioFilePath = Nothing,
-                Episodes.eiAudioFileSize = Nothing,
-                Episodes.eiAudioMimeType = Nothing,
-                Episodes.eiDurationSeconds = Nothing,
-                Episodes.eiArtworkUrl = Nothing,
-                Episodes.eiScheduleTemplateId = Just templateId,
-                Episodes.eiAirDate = Just (read "2026-03-01"),
-                Episodes.eiCreatedBy = creatorId
-              }
-      episodeId <- insertTestEpisode episodeInsert
-      episodeModel <-
-        TRX.statement () (Episodes.getEpisodeById episodeId)
-          >>= maybe (error "episode not found after insert") pure
-      -- Editor: an unrelated User with no hosting assignment
-      (editorModel, editorMetaModel) <- setupUserModels editorInsert
-      pure (editorModel, editorMetaModel, episodeModel)
-
-    (editorModel, editorMetaModel, episodeModel) <- liftIO $ expectSetupRight dbResult
-
-    result <-
-      runExceptT $
-        action
-          editorModel
-          editorMetaModel
-          showSlug
-          episodeModel.episodeNumber
-          (descriptionEditForm "Unauthorized edit attempt")
-
-    liftIO $ case result of
-      Left (NotAuthorized _ _) -> pure ()
-      Left err -> expectationFailure $ "Expected NotAuthorized but got: " <> show err
-      Right _ -> expectationFailure "Expected Left NotAuthorized but got Right"
 
 -- | An episode in the default 1 hour slot, with 57:30 of audio already stored.
 --
@@ -288,7 +248,8 @@ test_rejectsOverLengthNewAudio cfg = do
           (descriptionEditForm "Edited description")
             { eefAudioToken = Just "test-audio-token-ep-edit-too-long"
             }
-    result <- runExceptT $ action userModel userMetaModel showSlug episodeModel.episodeNumber form
+    authorized <- authorizedShowFor showSlug
+    result <- runExceptT $ action userModel userMetaModel authorized episodeModel.episodeNumber form
 
     liftIO $ case result of
       Left (ValidationError message) ->
@@ -350,7 +311,8 @@ test_rejectsUnderLengthNewAudio cfg = do
           (descriptionEditForm "Edited description")
             { eefAudioToken = Just "test-audio-token-ep-edit-too-short"
             }
-    result <- runExceptT $ action userModel userMetaModel showSlug episodeModel.episodeNumber form
+    authorized <- authorizedShowFor showSlug
+    result <- runExceptT $ action userModel userMetaModel authorized episodeModel.episodeNumber form
 
     liftIO $ case result of
       Left (ValidationError message) ->
@@ -406,7 +368,8 @@ test_rejectsMoveIntoShorterSlot cfg = do
     -- 2026-03-03 is a Tuesday.
     let scheduleValue = Text.pack (show (ShowSchedule.unTemplateId shortTemplateId)) <> "|2026-03-03"
         form = (descriptionEditForm "Original description") {eefScheduledDate = Just scheduleValue}
-    result <- runExceptT $ action userModel userMetaModel showSlug episodeModel.episodeNumber form
+    authorized <- authorizedShowFor showSlug
+    result <- runExceptT $ action userModel userMetaModel authorized episodeModel.episodeNumber form
 
     liftIO $ case result of
       Left (ValidationError message) ->
@@ -457,7 +420,8 @@ test_unscheduleThroughMultipart cfg = do
     (userModel, userMetaModel, episodeModel) <- liftIO $ expectSetupRight dbResult
 
     form <- liftIO $ either (\err -> error ("multipart parse failed: " <> err)) pure (fromMultipart multipartData)
-    result <- runExceptT $ action userModel userMetaModel showSlug episodeModel.episodeNumber form
+    authorized <- authorizedShowFor showSlug
+    result <- runExceptT $ action userModel userMetaModel authorized episodeModel.episodeNumber form
 
     liftIO $ case result of
       Left err -> expectationFailure $ "Expected Right but got Left: " <> show err
@@ -516,7 +480,8 @@ test_hostClearsArtworkOfAiredEpisode cfg = do
     (userModel, userMetaModel, episodeModel) <- liftIO $ expectSetupRight dbResult
 
     let form = (descriptionEditForm "Original description") {eefArtworkClear = True}
-    result <- runExceptT $ action userModel userMetaModel showSlug episodeModel.episodeNumber form
+    authorized <- authorizedShowFor showSlug
+    result <- runExceptT $ action userModel userMetaModel authorized episodeModel.episodeNumber form
 
     liftIO $ case result of
       Left err -> expectationFailure $ "Expected Right but got Left: " <> show err
@@ -573,7 +538,8 @@ test_hostCannotReplaceAudioOfAiredEpisode cfg = do
           (descriptionEditForm "Original description")
             { eefAudioToken = Just "test-audio-token-ep-edit-host-aired"
             }
-    result <- runExceptT $ action userModel userMetaModel showSlug episodeModel.episodeNumber form
+    authorized <- authorizedShowFor showSlug
+    result <- runExceptT $ action userModel userMetaModel authorized episodeModel.episodeNumber form
 
     liftIO $ case result of
       Left err -> expectationFailure $ "Expected Right but got Left: " <> show err

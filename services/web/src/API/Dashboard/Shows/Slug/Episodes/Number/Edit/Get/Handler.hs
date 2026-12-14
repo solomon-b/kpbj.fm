@@ -13,11 +13,11 @@ import App.Config (Environment)
 import App.Dashboard.ShowContext (ShowContext (..))
 import App.Dashboard.Template (renderDashboardPage)
 import App.Domains (audioUploadUrl)
-import App.Handler.Error (HandlerError, handleRedirectErrors, throwDatabaseError, throwNotAuthorized, throwNotFound, throwValidationError)
+import App.Handler.Combinators (AuthorizedShow, authorizeShow, getAuthorizedShow)
+import App.Handler.Error (HandlerError, handleRedirectErrors, throwDatabaseError, throwNotFound, throwValidationError)
 import App.Monad (AppM)
 import Component.DashboardFrame (DashboardNav (..))
 import Component.Flash (FlashMessage)
-import Control.Monad (unless)
 import Control.Monad.IO.Class (liftIO)
 import Control.Monad.Reader (asks)
 import Control.Monad.Trans (lift)
@@ -34,10 +34,8 @@ import Effects.Database.Execute (execQuery, execTransaction)
 import Effects.Database.Tables.EpisodeTags qualified as EpisodeTags
 import Effects.Database.Tables.EpisodeTrack qualified as EpisodeTrack
 import Effects.Database.Tables.Episodes qualified as Episodes
-import Effects.Database.Tables.ShowHost qualified as ShowHost
 import Effects.Database.Tables.ShowSchedule qualified as ShowSchedule
 import Effects.Database.Tables.Shows qualified as Shows
-import Effects.Database.Tables.User qualified as User
 import Effects.Database.Tables.UserMetadata qualified as UserMetadata
 import Hasql.Transaction qualified as HT
 import Log qualified
@@ -56,9 +54,10 @@ handler ::
   Maybe FlashMessage ->
   Maybe HxRequest ->
   AppM (Servant.Headers '[Servant.Header "HX-Redirect" Text] (Lucid.Html ()))
-handler showSlug episodeNumber (Satisfies _ auth) mFlash (foldHxReq -> hxRequest) =
+handler showSlug episodeNumber host@(Satisfies _ auth) mFlash (foldHxReq -> hxRequest) =
   handleRedirectErrors "Episode edit" (dashboardShowEpisodesLinks.list showSlug Nothing) $ do
-    vd <- action auth.raUser auth.raMetadata showSlug episodeNumber
+    authorized <- authorizeShow host showSlug
+    vd <- action auth.raMetadata authorized episodeNumber
     html <-
       lift $
         renderDashboardPage
@@ -79,26 +78,23 @@ data EpisodeEditViewData = EpisodeEditViewData
     eevShowModel :: Shows.Model
   }
 
--- | Business logic: fetch episode context, authorization, build edit context.
+-- | Business logic: fetch an episode of a show that 'authorizeShow' checked,
+-- and build the edit context.
 action ::
-  User.Model ->
   UserMetadata.Model ->
-  Slug ->
+  AuthorizedShow ->
   Episodes.EpisodeNumber ->
   ExceptT HandlerError AppM EpisodeEditViewData
-action user userMetadata showSlug episodeNumber = do
+action userMetadata authorized episodeNumber = do
+  let showModel = getAuthorizedShow authorized
+
   -- 1. Get storage backend
   backend <- asks getter
 
-  -- 2. Fetch episode context (episode, show, tracks, isHost) in transaction
-  (episode, showModel, tracks, isHost) <- fetchEpisodeContext showSlug episodeNumber user userMetadata
+  -- 2. Fetch the episode of this show and its tracks in a transaction
+  (episode, tracks) <- fetchEpisodeContext showModel episodeNumber
 
-  -- 3. Check authorization
-  let isAuthorized = episode.createdBy == user.mId || isHost || UserMetadata.isStaffOrHigher userMetadata.mUserRole
-  unless isAuthorized $
-    throwNotAuthorized "You can only edit your own episodes." (Just userMetadata.mUserRole)
-
-  -- 4. Fetch additional data for the edit form
+  -- 3. Fetch additional data for the edit form
   Log.logInfo "Authorized user accessing episode edit form" episode.id
   currentTime <- liftIO getCurrentTime
 
@@ -106,11 +102,11 @@ action user userMetadata showSlug episodeNumber = do
   (mTemplate, mCurrentSlot) <- lift $ fetchCurrentSlot episode
   upcomingDates <- lift $ fetchUpcomingDates showModel.id
 
-  -- 5. Get upload URL (bypasses Cloudflare in production)
+  -- 4. Get upload URL (bypasses Cloudflare in production)
   env <- asks (Has.getter @Environment)
   let uploadUrl = audioUploadUrl env
 
-  -- 6. Build view data
+  -- 5. Build view data
   let editContext =
         EpisodeEditContext
           { eecUploadUrl = uploadUrl,
@@ -137,33 +133,28 @@ action user userMetadata showSlug episodeNumber = do
 -- Inline Helpers
 
 -- | Context returned from the initial episode fetch
-type EpisodeContext = (Episodes.Model, Shows.Model, [EpisodeTrack.Model], Bool)
+type EpisodeContext = (Episodes.Model, [EpisodeTrack.Model])
 
+-- | Fetch an episode of the show and its tracks. The query filters by the
+-- show, so an episode of another show is not found.
 fetchEpisodeContext ::
-  Slug ->
+  Shows.Model ->
   Episodes.EpisodeNumber ->
-  User.Model ->
-  UserMetadata.Model ->
   ExceptT HandlerError AppM EpisodeContext
-fetchEpisodeContext showSlug episodeNumber user userMetadata = do
+fetchEpisodeContext showModel episodeNumber = do
   mResult <-
     fromRightM throwDatabaseError $
       execTransaction $
         runMaybeT $ do
-          episode <- MaybeT $ HT.statement () (Episodes.getEpisodeByShowAndNumber showSlug episodeNumber Episodes.IncludeArchived)
-          showResult <- MaybeT $ HT.statement () (Shows.getShowById episode.showId)
+          episode <- MaybeT $ HT.statement () (Episodes.getEpisodeByShowAndNumber showModel.slug episodeNumber Episodes.IncludeArchived)
           tracks <- lift $ HT.statement () (EpisodeTrack.getTracksForEpisode episode.id)
-          isHost <-
-            if UserMetadata.isAdmin userMetadata.mUserRole
-              then pure True
-              else lift $ HT.statement () (ShowHost.isUserHostOfShow user.mId episode.showId)
-          MaybeT $ pure $ Just (episode, showResult, tracks, isHost)
+          pure (episode, tracks)
   case mResult of
     Nothing -> throwNotFound "Episode"
     -- The read includes the archived episodes so that this message can name the
     -- reason. Filtering them in the query would report "not found" instead, and
     -- staff can see the episode in the list they came from.
-    Just ctx@(episode, _, _, _)
+    Just ctx@(episode, _)
       | isJust episode.deletedAt -> throwValidationError "This episode is archived. Unarchive it before you edit it."
       | otherwise -> pure ctx
 

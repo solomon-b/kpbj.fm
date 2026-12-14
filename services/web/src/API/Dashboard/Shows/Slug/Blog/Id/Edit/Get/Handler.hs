@@ -11,10 +11,12 @@ import API.Types (Routes (..))
 import App.Auth.Roles (RoleAuth, Satisfies (..))
 import App.Dashboard.ShowContext (ShowContext (..))
 import App.Dashboard.Template (renderDashboardNarrowTemplate)
-import App.Handler.Error (HandlerError, handleHtmlErrors, throwDatabaseError, throwNotAuthorized, throwNotFound)
+import App.Handler.Combinators (AuthorizedShow, authorizeShow, getAuthorizedShow)
+import App.Handler.Error (HandlerError, handleHtmlErrors, throwDatabaseError, throwNotFound)
 import App.Monad (AppM)
 import Component.DashboardFrame (DashboardNav (..))
 import Component.Flash (FlashMessage)
+import Control.Monad (guard)
 import Control.Monad.Trans (lift)
 import Control.Monad.Trans.Except (ExceptT)
 import Control.Monad.Trans.Maybe
@@ -23,9 +25,7 @@ import Domain.Types.Slug (Slug)
 import Effects.Database.Execute (execTransaction)
 import Effects.Database.Tables.ShowBlogPosts qualified as ShowBlogPosts
 import Effects.Database.Tables.ShowBlogTags qualified as ShowBlogTags
-import Effects.Database.Tables.ShowHost qualified as ShowHost
 import Effects.Database.Tables.Shows qualified as Shows
-import Effects.Database.Tables.User qualified as User
 import Effects.Database.Tables.UserMetadata qualified as UserMetadata
 import Hasql.Transaction qualified as HT
 import Log qualified
@@ -42,9 +42,10 @@ handler ::
   Maybe FlashMessage ->
   Maybe HxRequest ->
   AppM (Lucid.Html ())
-handler showSlug postId (Satisfies _ auth) mFlash (foldHxReq -> hxRequest) =
+handler showSlug postId host@(Satisfies _ auth) mFlash (foldHxReq -> hxRequest) =
   handleHtmlErrors "Blog post edit form" apiLinks.rootGet $ do
-    vd <- action auth.raUser auth.raMetadata showSlug postId
+    authorized <- authorizeShow host showSlug
+    vd <- action auth.raMetadata authorized postId
     lift $ renderDashboardNarrowTemplate hxRequest mFlash vd.bevUserMetadata (ForShow vd.bevShowModel) NavBlog $ editBlogPostForm vd.bevShowModel vd.bevBlogPost vd.bevTags
 
 --------------------------------------------------------------------------------
@@ -57,53 +58,42 @@ data BlogEditViewData = BlogEditViewData
     bevTags :: [ShowBlogTags.Model]
   }
 
--- | Business logic: post context fetch, authorization check.
+-- | Business logic: fetch a post of a show that 'authorizeShow' checked,
+-- with its tags.
 action ::
-  User.Model ->
   UserMetadata.Model ->
-  Slug ->
+  AuthorizedShow ->
   ShowBlogPosts.Id ->
   ExceptT HandlerError AppM BlogEditViewData
-action user userMetadata showSlug postId = do
-  -- 1. Fetch blog post, show, tags, and verify host permissions in a transaction
-  (post, showModel, tags, isHost) <- fetchBlogPostWithContext user userMetadata showSlug postId
+action userMetadata authorized postId = do
+  let showModel = getAuthorizedShow authorized
 
-  -- 2. Verify user is authorized to edit this post
-  if not (isHost || User.mId user == post.authorId || UserMetadata.isStaffOrHigher userMetadata.mUserRole)
-    then throwNotAuthorized "You are not authorized to edit this blog post." (Just userMetadata.mUserRole)
-    else do
-      Log.logInfo "Authorized user accessing blog post edit form" post.id
+  -- 1. Fetch the blog post of this show and its tags in a transaction
+  (post, tags) <- fetchBlogPostWithTags showModel postId
+  Log.logInfo "Authorized user accessing blog post edit form" post.id
 
-      pure
-        BlogEditViewData
-          { bevUserMetadata = userMetadata,
-            bevShowModel = showModel,
-            bevBlogPost = post,
-            bevTags = tags
-          }
+  pure
+    BlogEditViewData
+      { bevUserMetadata = userMetadata,
+        bevShowModel = showModel,
+        bevBlogPost = post,
+        bevTags = tags
+      }
 
-fetchBlogPostWithContext ::
-  User.Model ->
-  UserMetadata.Model ->
-  Slug ->
+-- | Fetch a blog post and its tags. A post of another show is not found.
+fetchBlogPostWithTags ::
+  Shows.Model ->
   ShowBlogPosts.Id ->
-  ExceptT HandlerError AppM (ShowBlogPosts.Model, Shows.Model, [ShowBlogTags.Model], Bool)
-fetchBlogPostWithContext user userMetadata showSlug postId = do
+  ExceptT HandlerError AppM (ShowBlogPosts.Model, [ShowBlogTags.Model])
+fetchBlogPostWithTags showModel postId = do
   mResult <-
     fromRightM throwDatabaseError $
       execTransaction $
         runMaybeT $ do
           post <- MaybeT $ HT.statement () (ShowBlogPosts.getShowBlogPostById postId)
-          showModel <- MaybeT $ HT.statement () (Shows.getShowById post.showId)
-          -- Verify the show slug matches
-          MaybeT $ pure $ if showModel.slug == showSlug then Just () else Nothing
+          guard (post.showId == showModel.id)
           tags <- lift $ HT.statement () (ShowBlogPosts.getTagsForShowBlogPost post.id)
-          -- Staff and admins don't need explicit host check since they have access to all shows
-          isHost <-
-            if UserMetadata.isStaffOrHigher userMetadata.mUserRole
-              then pure True
-              else lift $ HT.statement () (ShowHost.isUserHostOfShow (User.mId user) post.showId)
-          pure (post, showModel, tags, isHost)
+          pure (post, tags)
 
   case mResult of
     Nothing -> throwNotFound "Blog post"
