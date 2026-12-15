@@ -170,26 +170,26 @@ library
     API.Get.Handler
     API.Get.Route
     API.Get.Templates
-    API.Dashboard.Blogs.Get.Handler
-    API.Dashboard.Blogs.Get.Route
-    API.Dashboard.Blogs.Get.Templates.BlogPostRow
-    API.Dashboard.Blogs.Get.Templates.ItemsFragment
-    API.Dashboard.Blogs.Get.Templates.Page
-    API.Dashboard.Blogs.Slug.Get.Handler
-    API.Dashboard.Blogs.Slug.Get.Route
-    API.Dashboard.Blogs.Slug.Get.Templates.Page
-    API.Dashboard.Blogs.New.Get.Handler
-    API.Dashboard.Blogs.New.Get.Route
-    API.Dashboard.Blogs.New.Get.Templates.Page
-    API.Dashboard.Blogs.New.Post.Handler
-    API.Dashboard.Blogs.New.Post.Route
-    API.Dashboard.Blogs.Slug.Delete.Handler
-    API.Dashboard.Blogs.Slug.Delete.Route
-    API.Dashboard.Blogs.Slug.Edit.Get.Handler
-    API.Dashboard.Blogs.Slug.Edit.Get.Route
-    API.Dashboard.Blogs.Slug.Edit.Get.Templates.Page
-    API.Dashboard.Blogs.Slug.Edit.Post.Handler
-    API.Dashboard.Blogs.Slug.Edit.Post.Route
+    API.Dashboard.Shows.Slug.Blog.Get.Handler
+    API.Dashboard.Shows.Slug.Blog.Get.Route
+    API.Dashboard.Shows.Slug.Blog.Get.Templates.BlogPostRow
+    API.Dashboard.Shows.Slug.Blog.Get.Templates.ItemsFragment
+    API.Dashboard.Shows.Slug.Blog.Get.Templates.Page
+    API.Dashboard.Shows.Slug.Blog.Id.Get.Handler
+    API.Dashboard.Shows.Slug.Blog.Id.Get.Route
+    API.Dashboard.Shows.Slug.Blog.Id.Get.Templates.Page
+    API.Dashboard.Shows.Slug.Blog.New.Get.Handler
+    API.Dashboard.Shows.Slug.Blog.New.Get.Route
+    API.Dashboard.Shows.Slug.Blog.New.Get.Templates.Page
+    API.Dashboard.Shows.Slug.Blog.New.Post.Handler
+    API.Dashboard.Shows.Slug.Blog.New.Post.Route
+    API.Dashboard.Shows.Slug.Blog.Id.Delete.Handler
+    API.Dashboard.Shows.Slug.Blog.Id.Delete.Route
+    API.Dashboard.Shows.Slug.Blog.Id.Edit.Get.Handler
+    API.Dashboard.Shows.Slug.Blog.Id.Edit.Get.Route
+    API.Dashboard.Shows.Slug.Blog.Id.Edit.Get.Templates.Page
+    API.Dashboard.Shows.Slug.Blog.Id.Edit.Post.Handler
+    API.Dashboard.Shows.Slug.Blog.Id.Edit.Post.Route
     API.Dashboard.Invitations.Get.Route
     API.Dashboard.Invitations.Get.Handler
     API.Dashboard.Invitations.Get.Templates.Page
@@ -384,23 +384,23 @@ library
     API.Dashboard.EphemeralUploads.New.Get.Templates.Form
     API.Dashboard.EphemeralUploads.New.Post.Handler
     API.Dashboard.EphemeralUploads.New.Post.Route
-    API.Dashboard.Episodes.Slug.Delete.Handler
-    API.Dashboard.Episodes.Slug.Delete.Route
-    API.Dashboard.Episodes.Slug.Unarchive.Post.Handler
-    API.Dashboard.Episodes.Slug.Unarchive.Post.Route
-    API.Dashboard.Episodes.Slug.Edit.Get.Handler
-    API.Dashboard.Episodes.Slug.Edit.Get.Route
-    API.Dashboard.Episodes.Slug.Edit.Get.Templates.Form
-    API.Dashboard.Episodes.Slug.Edit.Post.Handler
-    API.Dashboard.Episodes.Slug.Edit.Post.Route
-    API.Dashboard.Episodes.Slug.Get.Handler
-    API.Dashboard.Episodes.Slug.Get.Route
-    API.Dashboard.Episodes.Slug.Get.Templates.Page
-    API.Dashboard.Episodes.Get.Handler
-    API.Dashboard.Episodes.Get.Route
-    API.Dashboard.Episodes.Get.Templates.EpisodeRow
-    API.Dashboard.Episodes.Get.Templates.ItemsFragment
-    API.Dashboard.Episodes.Get.Templates.Page
+    API.Dashboard.Shows.Slug.Episodes.Number.Delete.Handler
+    API.Dashboard.Shows.Slug.Episodes.Number.Delete.Route
+    API.Dashboard.Shows.Slug.Episodes.Number.Unarchive.Post.Handler
+    API.Dashboard.Shows.Slug.Episodes.Number.Unarchive.Post.Route
+    API.Dashboard.Shows.Slug.Episodes.Number.Edit.Get.Handler
+    API.Dashboard.Shows.Slug.Episodes.Number.Edit.Get.Route
+    API.Dashboard.Shows.Slug.Episodes.Number.Edit.Get.Templates.Form
+    API.Dashboard.Shows.Slug.Episodes.Number.Edit.Post.Handler
+    API.Dashboard.Shows.Slug.Episodes.Number.Edit.Post.Route
+    API.Dashboard.Shows.Slug.Episodes.Number.Get.Handler
+    API.Dashboard.Shows.Slug.Episodes.Number.Get.Route
+    API.Dashboard.Shows.Slug.Episodes.Number.Get.Templates.Page
+    API.Dashboard.Shows.Slug.Episodes.Get.Handler
+    API.Dashboard.Shows.Slug.Episodes.Get.Route
+    API.Dashboard.Shows.Slug.Episodes.Get.Templates.EpisodeRow
+    API.Dashboard.Shows.Slug.Episodes.Get.Templates.ItemsFragment
+    API.Dashboard.Shows.Slug.Episodes.Get.Templates.Page
     API.Dashboard.Episodes.Redirect.Handler
     API.Dashboard.Episodes.Redirect.Route
     API.Dashboard.Get.Handler
@@ -467,11 +467,11 @@ library
     API.Dashboard.Shows.Slug.Delete.Route
     API.Dashboard.Shows.Slug.Restore.Post.Handler
     API.Dashboard.Shows.Slug.Restore.Post.Route
-    API.Dashboard.Shows.Slug.Episode.New.Get.Handler
-    API.Dashboard.Shows.Slug.Episode.New.Get.Route
-    API.Dashboard.Shows.Slug.Episode.New.Get.Templates.Form
-    API.Dashboard.Shows.Slug.Episode.New.Post.Handler
-    API.Dashboard.Shows.Slug.Episode.New.Post.Route
+    API.Dashboard.Shows.Slug.Episodes.New.Get.Handler
+    API.Dashboard.Shows.Slug.Episodes.New.Get.Route
+    API.Dashboard.Shows.Slug.Episodes.New.Get.Templates.Form
+    API.Dashboard.Shows.Slug.Episodes.New.Post.Handler
+    API.Dashboard.Shows.Slug.Episodes.New.Post.Route
     API.Dashboard.Shows.Slug.Get.Handler
     API.Dashboard.Shows.Slug.Get.Route
     API.Dashboard.Shows.Slug.Get.Templates.Episode
@@ -784,7 +784,7 @@ test-suite kpbj-web-test
        API.Dashboard.Analytics.Get.TypesSpec
        Domain.Icecast.StatusSpec
        API.Blog.Post.Get.HandlerSpec
-       API.Dashboard.Blogs.Get.HandlerSpec
+       API.Dashboard.Shows.Slug.Blog.Get.HandlerSpec
        API.Dashboard.AirBreaks.BreakItems.SharedSpec
        API.Dashboard.AirBreaks.Promos.Get.HandlerSpec
        API.Dashboard.AirBreaks.Promos.Id.Approve.Post.HandlerSpec
@@ -794,12 +794,12 @@ test-suite kpbj-web-test
        API.Dashboard.AirBreaks.Underwriters.New.Post.HandlerSpec
        API.Dashboard.AirBreaks.Underwriting.Delivery.Get.HandlerSpec
        API.Dashboard.AirBreaks.Timeline.Get.HandlerSpec
-       API.Dashboard.Blogs.New.Get.HandlerSpec
-       API.Dashboard.Blogs.New.Post.HandlerSpec
-       API.Dashboard.Blogs.Slug.Delete.HandlerSpec
-       API.Dashboard.Blogs.Slug.Edit.Get.HandlerSpec
-       API.Dashboard.Blogs.Slug.Edit.Post.HandlerSpec
-       API.Dashboard.Blogs.Slug.Get.HandlerSpec
+       API.Dashboard.Shows.Slug.Blog.New.Get.HandlerSpec
+       API.Dashboard.Shows.Slug.Blog.New.Post.HandlerSpec
+       API.Dashboard.Shows.Slug.Blog.Id.Delete.HandlerSpec
+       API.Dashboard.Shows.Slug.Blog.Id.Edit.Get.HandlerSpec
+       API.Dashboard.Shows.Slug.Blog.Id.Edit.Post.HandlerSpec
+       API.Dashboard.Shows.Slug.Blog.Id.Get.HandlerSpec
        API.Dashboard.CurrentShow.Get.HandlerSpec
        API.Dashboard.Profile.Edit.Get.HandlerSpec
        API.Dashboard.Profile.Edit.Post.HandlerSpec
@@ -818,17 +818,17 @@ test-suite kpbj-web-test
        API.Dashboard.Events.Slug.Edit.Post.HandlerSpec
        API.Dashboard.Events.Slug.Feature.HandlerSpec
        API.Dashboard.Events.Slug.Get.HandlerSpec
-       API.Dashboard.Episodes.Get.HandlerSpec
+       API.Dashboard.Shows.Slug.Episodes.Get.HandlerSpec
        API.Dashboard.Invitations.ConflictSpec
        API.Dashboard.Invitations.Id.Edit.Post.HandlerSpec
        API.Dashboard.Invitations.New.Post.HandlerSpec
        API.Dashboard.Invitations.Regenerate.HandlerSpec
        API.Invite.Token.Post.HandlerSpec
        API.Dashboard.Episodes.Redirect.HandlerSpec
-       API.Dashboard.Episodes.Slug.Delete.HandlerSpec
-       API.Dashboard.Episodes.Slug.Edit.Get.HandlerSpec
-       API.Dashboard.Episodes.Slug.Edit.Post.HandlerSpec
-       API.Dashboard.Episodes.Slug.Get.HandlerSpec
+       API.Dashboard.Shows.Slug.Episodes.Number.Delete.HandlerSpec
+       API.Dashboard.Shows.Slug.Episodes.Number.Edit.Get.HandlerSpec
+       API.Dashboard.Shows.Slug.Episodes.Number.Edit.Post.HandlerSpec
+       API.Dashboard.Shows.Slug.Episodes.Number.Get.HandlerSpec
        API.Dashboard.StationBlog.Get.HandlerSpec
        API.Dashboard.StationBlog.New.Get.HandlerSpec
        API.Dashboard.StationBlog.New.Post.HandlerSpec
@@ -855,12 +855,12 @@ test-suite kpbj-web-test
        API.Dashboard.AirBreaks.StationIds.New.Post.HandlerSpec
        API.Dashboard.AirBreaks.StationIds.New.Get.HandlerSpec
        API.Dashboard.MissingEpisodes.Get.HandlerSpec
-       API.Dashboard.Blogs.Slug.Get.TemplatesSpec
+       API.Dashboard.Shows.Slug.Blog.Id.Get.TemplatesSpec
        API.Dashboard.EmailSends.Get.TemplatesSpec
        API.Dashboard.EmptyStatesSpec
-       API.Dashboard.Episodes.Slug.Edit.Get.TemplatesSpec
-       API.Dashboard.Episodes.Slug.Get.TemplatesSpec
-       API.Dashboard.Shows.Slug.Episode.New.Get.TemplatesSpec
+       API.Dashboard.Shows.Slug.Episodes.Number.Edit.Get.TemplatesSpec
+       API.Dashboard.Shows.Slug.Episodes.Number.Get.TemplatesSpec
+       API.Dashboard.Shows.Slug.Episodes.New.Get.TemplatesSpec
        API.Dashboard.Shows.Slug.Get.TemplatesSpec
        API.Dashboard.StationBlog.Slug.Get.TemplatesSpec
        API.Dashboard.Users.Detail.Get.TemplatesSpec
@@ -871,7 +871,7 @@ test-suite kpbj-web-test
        API.Dashboard.Shows.New.Get.HandlerSpec
        API.Dashboard.Shows.Slug.Get.HandlerSpec
        API.Dashboard.Shows.Slug.Edit.Get.HandlerSpec
-       API.Dashboard.Shows.Slug.Episode.New.Post.HandlerSpec
+       API.Dashboard.Shows.Slug.Episodes.New.Post.HandlerSpec
        API.Dashboard.Shows.Slug.Edit.Post.ScheduleDiffSpec
        Component.DashboardFrameSpec
        Component.AudioPlayer.WaveformSpec

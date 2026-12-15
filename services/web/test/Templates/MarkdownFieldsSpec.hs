@@ -7,11 +7,11 @@ module Templates.MarkdownFieldsSpec (spec) where
 
 --------------------------------------------------------------------------------
 
-import API.Dashboard.Blogs.Get.Templates.BlogPostRow qualified as DashboardBlogPostRow
-import API.Dashboard.Blogs.Slug.Get.Templates.Page qualified as DashboardShowBlogPage
-import API.Dashboard.Episodes.Get.Templates.EpisodeRow qualified as DashboardEpisodeRow
-import API.Dashboard.Episodes.Slug.Get.Templates.Page qualified as DashboardEpisodePage
 import API.Dashboard.Events.Slug.Get.Templates.Page qualified as DashboardEventPage
+import API.Dashboard.Shows.Slug.Blog.Get.Templates.BlogPostRow qualified as DashboardBlogPostRow
+import API.Dashboard.Shows.Slug.Blog.Id.Get.Templates.Page qualified as DashboardShowBlogPage
+import API.Dashboard.Shows.Slug.Episodes.Get.Templates.EpisodeRow qualified as DashboardEpisodeRow
+import API.Dashboard.Shows.Slug.Episodes.Number.Get.Templates.Page qualified as DashboardEpisodePage
 import API.Dashboard.Shows.Slug.Get.Templates.Episode qualified as DashboardShowEpisode
 import API.Dashboard.Shows.Slug.Get.Templates.ShowHeader qualified as DashboardShowHeader
 import API.Dashboard.StationBlog.Slug.Get.Templates.Page qualified as DashboardStationBlogPage

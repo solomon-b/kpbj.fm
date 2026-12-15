@@ -6,9 +6,9 @@ module API.Dashboard.EmptyStatesSpec (spec) where
 
 --------------------------------------------------------------------------------
 
-import API.Dashboard.Blogs.Get.Templates.Page qualified as ShowBlogList
 import API.Dashboard.CurrentShow.Get.Templates (noShowsEmptyState)
-import API.Dashboard.Episodes.Get.Templates.Page qualified as EpisodeList
+import API.Dashboard.Shows.Slug.Blog.Get.Templates.Page qualified as ShowBlogList
+import API.Dashboard.Shows.Slug.Episodes.Get.Templates.Page qualified as EpisodeList
 import App.Dashboard.Page (Page (..))
 import Component.Card qualified as Card
 import Data.Text.Lazy qualified as Lazy

@@ -89,13 +89,6 @@ import API.Dashboard.AirBreaks.Underwriting.Id.Edit.Post.Route qualified as Dash
 import API.Dashboard.AirBreaks.Underwriting.New.Get.Route qualified as Dashboard.AirBreaks.Underwriting.New.Get
 import API.Dashboard.AirBreaks.Underwriting.New.Post.Route qualified as Dashboard.AirBreaks.Underwriting.New.Post
 import API.Dashboard.Analytics.Get.Route qualified as Dashboard.Analytics.Get
-import API.Dashboard.Blogs.Get.Route qualified as Dashboard.Blogs.Get
-import API.Dashboard.Blogs.New.Get.Route qualified as Dashboard.Blogs.New.Get
-import API.Dashboard.Blogs.New.Post.Route qualified as Dashboard.Blogs.New.Post
-import API.Dashboard.Blogs.Slug.Delete.Route qualified as Dashboard.Blogs.Slug.Delete
-import API.Dashboard.Blogs.Slug.Edit.Get.Route qualified as Dashboard.Blogs.Slug.Edit.Get
-import API.Dashboard.Blogs.Slug.Edit.Post.Route qualified as Dashboard.Blogs.Slug.Edit.Post
-import API.Dashboard.Blogs.Slug.Get.Route qualified as Dashboard.Blogs.Slug.Get
 import API.Dashboard.CurrentShow.Get.Route qualified as Dashboard.CurrentShow.Get
 import API.Dashboard.EmailSends.Get.Route qualified as Dashboard.EmailSends.Get
 import API.Dashboard.EphemeralUploads.Get.Route qualified as Dashboard.EphemeralUploads.Get
@@ -106,13 +99,7 @@ import API.Dashboard.EphemeralUploads.Id.Flag.Post.Route qualified as Dashboard.
 import API.Dashboard.EphemeralUploads.Id.Unflag.Post.Route qualified as Dashboard.EphemeralUploads.Id.Unflag.Post
 import API.Dashboard.EphemeralUploads.New.Get.Route qualified as Dashboard.EphemeralUploads.New.Get
 import API.Dashboard.EphemeralUploads.New.Post.Route qualified as Dashboard.EphemeralUploads.New.Post
-import API.Dashboard.Episodes.Get.Route qualified as Dashboard.Episodes.Get
 import API.Dashboard.Episodes.Redirect.Route qualified as Dashboard.Episodes.Redirect
-import API.Dashboard.Episodes.Slug.Delete.Route qualified as Dashboard.Episodes.Slug.Delete
-import API.Dashboard.Episodes.Slug.Edit.Get.Route qualified as Dashboard.Episodes.Slug.Edit.Get
-import API.Dashboard.Episodes.Slug.Edit.Post.Route qualified as Dashboard.Episodes.Slug.Edit.Post
-import API.Dashboard.Episodes.Slug.Get.Route qualified as Dashboard.Episodes.Slug.Get
-import API.Dashboard.Episodes.Slug.Unarchive.Post.Route qualified as Dashboard.Episodes.Slug.Unarchive.Post
 import API.Dashboard.Events.Get.Route qualified as Dashboard.Events.Get
 import API.Dashboard.Events.New.Get.Route qualified as Dashboard.Events.New.Get
 import API.Dashboard.Events.New.Post.Route qualified as Dashboard.Events.New.Post
@@ -140,11 +127,24 @@ import API.Dashboard.Profile.Edit.Post.Route qualified as Dashboard.Profile.Edit
 import API.Dashboard.Shows.Get.Route qualified as Dashboard.Shows.Get
 import API.Dashboard.Shows.New.Get.Route qualified as Dashboard.Shows.New.Get
 import API.Dashboard.Shows.New.Post.Route qualified as Dashboard.Shows.New.Post
+import API.Dashboard.Shows.Slug.Blog.Get.Route qualified as Dashboard.Shows.Slug.Blog.Get
+import API.Dashboard.Shows.Slug.Blog.Id.Delete.Route qualified as Dashboard.Shows.Slug.Blog.Id.Delete
+import API.Dashboard.Shows.Slug.Blog.Id.Edit.Get.Route qualified as Dashboard.Shows.Slug.Blog.Id.Edit.Get
+import API.Dashboard.Shows.Slug.Blog.Id.Edit.Post.Route qualified as Dashboard.Shows.Slug.Blog.Id.Edit.Post
+import API.Dashboard.Shows.Slug.Blog.Id.Get.Route qualified as Dashboard.Shows.Slug.Blog.Id.Get
+import API.Dashboard.Shows.Slug.Blog.New.Get.Route qualified as Dashboard.Shows.Slug.Blog.New.Get
+import API.Dashboard.Shows.Slug.Blog.New.Post.Route qualified as Dashboard.Shows.Slug.Blog.New.Post
 import API.Dashboard.Shows.Slug.Delete.Route qualified as Dashboard.Shows.Slug.Delete
 import API.Dashboard.Shows.Slug.Edit.Get.Route qualified as Dashboard.Shows.Slug.Edit.Get
 import API.Dashboard.Shows.Slug.Edit.Post.Route qualified as Dashboard.Shows.Slug.Edit.Post
-import API.Dashboard.Shows.Slug.Episode.New.Get.Route qualified as Dashboard.Shows.Slug.Episode.New.Get
-import API.Dashboard.Shows.Slug.Episode.New.Post.Route qualified as Dashboard.Shows.Slug.Episode.New.Post
+import API.Dashboard.Shows.Slug.Episodes.Get.Route qualified as Dashboard.Shows.Slug.Episodes.Get
+import API.Dashboard.Shows.Slug.Episodes.New.Get.Route qualified as Dashboard.Shows.Slug.Episodes.New.Get
+import API.Dashboard.Shows.Slug.Episodes.New.Post.Route qualified as Dashboard.Shows.Slug.Episodes.New.Post
+import API.Dashboard.Shows.Slug.Episodes.Number.Delete.Route qualified as Dashboard.Shows.Slug.Episodes.Number.Delete
+import API.Dashboard.Shows.Slug.Episodes.Number.Edit.Get.Route qualified as Dashboard.Shows.Slug.Episodes.Number.Edit.Get
+import API.Dashboard.Shows.Slug.Episodes.Number.Edit.Post.Route qualified as Dashboard.Shows.Slug.Episodes.Number.Edit.Post
+import API.Dashboard.Shows.Slug.Episodes.Number.Get.Route qualified as Dashboard.Shows.Slug.Episodes.Number.Get
+import API.Dashboard.Shows.Slug.Episodes.Number.Unarchive.Post.Route qualified as Dashboard.Shows.Slug.Episodes.Number.Unarchive.Post
 import API.Dashboard.Shows.Slug.Get.Route qualified as Dashboard.Shows.Slug.Get
 import API.Dashboard.Shows.Slug.Promos.Get.Route qualified as Dashboard.Shows.Slug.Promos.Get
 import API.Dashboard.Shows.Slug.Promos.Id.Delete.Route qualified as Dashboard.Shows.Slug.Promos.Id.Delete
@@ -595,17 +595,17 @@ data DashboardUnderwritingRoutes mode = DashboardUnderwritingRoutes
 -- | Dashboard episode management routes under @/dashboard/episodes@.
 data DashboardEpisodesRoutes mode = DashboardEpisodesRoutes
   { -- | @GET /dashboard/episodes/:showSlug@ - Episode list for a show
-    list :: mode :- Dashboard.Episodes.Get.Route,
+    list :: mode :- Dashboard.Shows.Slug.Episodes.Get.Route,
     -- | @GET /dashboard/episodes/:showSlug/:episodeNumber@ - Episode detail
-    detail :: mode :- Dashboard.Episodes.Slug.Get.Route,
+    detail :: mode :- Dashboard.Shows.Slug.Episodes.Number.Get.Route,
     -- | @GET /dashboard/episodes/:showSlug/:episodeNumber/edit@ - Edit episode form
-    editGet :: mode :- Dashboard.Episodes.Slug.Edit.Get.Route,
+    editGet :: mode :- Dashboard.Shows.Slug.Episodes.Number.Edit.Get.Route,
     -- | @POST /dashboard/episodes/:showSlug/:episodeNumber/edit@ - Update episode
-    editPost :: mode :- Dashboard.Episodes.Slug.Edit.Post.Route,
+    editPost :: mode :- Dashboard.Shows.Slug.Episodes.Number.Edit.Post.Route,
     -- | @DELETE /dashboard/episodes/:showSlug/:episodeNumber@ - Archive episode (staff only)
-    delete :: mode :- Dashboard.Episodes.Slug.Delete.Route,
+    delete :: mode :- Dashboard.Shows.Slug.Episodes.Number.Delete.Route,
     -- | @POST /dashboard/episodes/:showSlug/:episodeNumber/unarchive@ - Restore episode (staff only)
-    unarchive :: mode :- Dashboard.Episodes.Slug.Unarchive.Post.Route
+    unarchive :: mode :- Dashboard.Shows.Slug.Episodes.Number.Unarchive.Post.Route
   }
   deriving stock (Generic)
 
@@ -614,19 +614,19 @@ data DashboardEpisodesRoutes mode = DashboardEpisodesRoutes
 -- Full CRUD operations for hosts to manage their show's blog posts.
 data DashboardBlogsRoutes mode = DashboardBlogsRoutes
   { -- | @GET /dashboard/blog/:showSlug@ - Blog post list for a show
-    list :: mode :- Dashboard.Blogs.Get.Route,
+    list :: mode :- Dashboard.Shows.Slug.Blog.Get.Route,
     -- | @GET /dashboard/blog/:showSlug/:postId@ - Blog post detail
-    detail :: mode :- Dashboard.Blogs.Slug.Get.Route,
+    detail :: mode :- Dashboard.Shows.Slug.Blog.Id.Get.Route,
     -- | @GET /dashboard/blog/:showSlug/new@ - New blog post form
-    newGet :: mode :- Dashboard.Blogs.New.Get.Route,
+    newGet :: mode :- Dashboard.Shows.Slug.Blog.New.Get.Route,
     -- | @POST /dashboard/blog/:showSlug/new@ - Create new blog post
-    newPost :: mode :- Dashboard.Blogs.New.Post.Route,
+    newPost :: mode :- Dashboard.Shows.Slug.Blog.New.Post.Route,
     -- | @GET /dashboard/blog/:showSlug/:postId/edit@ - Edit blog post form
-    editGet :: mode :- Dashboard.Blogs.Slug.Edit.Get.Route,
+    editGet :: mode :- Dashboard.Shows.Slug.Blog.Id.Edit.Get.Route,
     -- | @POST /dashboard/blog/:showSlug/:postId/edit@ - Update blog post
-    editPost :: mode :- Dashboard.Blogs.Slug.Edit.Post.Route,
+    editPost :: mode :- Dashboard.Shows.Slug.Blog.Id.Edit.Post.Route,
     -- | @DELETE /dashboard/blog/:showSlug/:postId@ - Delete blog post
-    delete :: mode :- Dashboard.Blogs.Slug.Delete.Route
+    delete :: mode :- Dashboard.Shows.Slug.Blog.Id.Delete.Route
   }
   deriving stock (Generic)
 
@@ -693,9 +693,9 @@ data DashboardShowsRoutes mode = DashboardShowsRoutes
     -- | @POST /dashboard/shows/:slug/restore@ - Restore soft-deleted show
     restorePost :: mode :- Dashboard.Shows.Slug.Restore.Post.Route,
     -- | @GET /dashboard/shows/:slug/episodes/new@ - New episode upload form
-    episodeNewGet :: mode :- Dashboard.Shows.Slug.Episode.New.Get.Route,
+    episodeNewGet :: mode :- Dashboard.Shows.Slug.Episodes.New.Get.Route,
     -- | @POST /dashboard/shows/:slug/episodes/new@ - Create new episode
-    episodeNewPost :: mode :- Dashboard.Shows.Slug.Episode.New.Post.Route,
+    episodeNewPost :: mode :- Dashboard.Shows.Slug.Episodes.New.Post.Route,
     -- | @GET /dashboard/shows/:show_slug/promos@ - The show's promos and the submit form
     promosGet :: mode :- Dashboard.Shows.Slug.Promos.Get.Route,
     -- | @POST /dashboard/shows/:show_slug/promos/new@ - Submit a promo for staff review

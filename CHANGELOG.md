@@ -22,6 +22,9 @@ All notable changes to KPBJ 95.9FM are documented in this file.
 ### Fixed
 - **The analytics page writes no error for a range with no data.** For a range with no listener snapshots or no archive plays, the peak, the average, and the total plays failed with `UnexpectedNull`, and each page load wrote an error to the log. The aggregate returns one row with a NULL value, and the decoder did not accept the NULL. The queries now return `Nothing`, and the page shows 0 as before.
 
+### Refactoring
+- **The modules of the dashboard show routes are under `API.Dashboard.Shows.Slug`.** The show blog routes moved from `API.Dashboard.Blogs` to `API.Dashboard.Shows.Slug.Blog`, with `Slug` renamed to `Id` for the post ID. The episode list moved from `API.Dashboard.Episodes.Get` to `API.Dashboard.Shows.Slug.Episodes.Get`, and the episode routes moved from `API.Dashboard.Episodes.Slug` to `API.Dashboard.Shows.Slug.Episodes.Number`. `API.Dashboard.Shows.Slug.Episode.New` is now `API.Dashboard.Shows.Slug.Episodes.New`. The specs moved to match. `API.Dashboard.Episodes.Redirect` stays where it is. The URLs do not change in this step.
+
 ---
 
 ## [0.16.0] - 2026-11-30
