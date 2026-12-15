@@ -9,7 +9,7 @@ where
 --------------------------------------------------------------------------------
 
 import API.Dashboard.Shows.Slug.Blog.Get.Templates.BlogPostRow (renderBlogPostTableRow)
-import API.Links (dashboardBlogsLinks)
+import API.Links (dashboardShowBlogLinks)
 import API.Types
 import App.Dashboard.Page qualified as Dashboard
 import Component.Card qualified as Card
@@ -52,7 +52,7 @@ template selectedShow blogPosts currentPage hasMore =
 -- | The button that opens the new post form.
 renderNewPostButton :: Shows.Model -> Lucid.Html ()
 renderNewPostButton showModel =
-  let newBlogUrl = Links.linkURI $ dashboardBlogsLinks.newGet showModel.slug
+  let newBlogUrl = Links.linkURI $ dashboardShowBlogLinks.newGet showModel.slug
    in TopBar.action [i|/#{newBlogUrl}|] "New Post"
 
 -- | Blog posts table section
@@ -86,9 +86,9 @@ renderBlogSection selectedShow blogPosts currentPage hasMore = do
           (mapM_ (renderBlogPostTableRow showModel) blogPosts)
   where
     nextPageUrl :: Shows.Model -> Links.URI
-    nextPageUrl showModel = Links.linkURI $ dashboardBlogsLinks.list showModel.slug (Just (currentPage + 1))
+    nextPageUrl showModel = Links.linkURI $ dashboardShowBlogLinks.list showModel.slug (Just (currentPage + 1))
     prevPageUrl :: Shows.Model -> Links.URI
-    prevPageUrl showModel = Links.linkURI $ dashboardBlogsLinks.list showModel.slug (Just (currentPage - 1))
+    prevPageUrl showModel = Links.linkURI $ dashboardShowBlogLinks.list showModel.slug (Just (currentPage - 1))
 
 -- | Empty state when no blog posts exist
 renderEmptyState :: Lucid.Html ()

@@ -13,7 +13,7 @@ where
 
 import API.Dashboard.AirBreaks.BreakItems.Form (BreakItemForm (..))
 import API.Dashboard.AirBreaks.BreakItems.Shared (ClaimedAudio (..), ParsedBreakItem (..), claimBreakItemAudio, parseBreakItemForm, redirectTo)
-import API.Links (dashboardShowsLinks, rootLink)
+import API.Links (dashboardShowPromosLinks, rootLink)
 import API.Types
 import App.Auth.Roles (RoleAuth, Satisfies (..))
 import App.Handler.Combinators (authorizeShow)
@@ -51,7 +51,7 @@ handler showSlug host@(Satisfies _ auth) form =
         (rootLink promosLink)
         (FlashMessage Success "Promo Submitted" "Staff will review it before it airs.")
   where
-    promosLink = dashboardShowsLinks.promosGet showSlug
+    promosLink = dashboardShowPromosLinks.list showSlug
 
 -- | Business logic: parse the form, claim the audio, and save a pending promo
 -- for a show that 'authorizeShow' checked.

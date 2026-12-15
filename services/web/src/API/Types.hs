@@ -15,16 +15,16 @@ module API.Types
     UserRoutes (..),
     InviteRoutes (..),
     DashboardRoutes (..),
-    DashboardHostRoutes (..),
     DashboardAdminRoutes (..),
     DashboardAirBreaksRoutes (..),
-    DashboardEpisodesRoutes (..),
-    DashboardBlogsRoutes (..),
     DashboardEventsRoutes (..),
     DashboardStationBlogRoutes (..),
     DashboardStationIdsRoutes (..),
     DashboardEphemeralUploadsRoutes (..),
     DashboardShowsRoutes (..),
+    DashboardShowEpisodesRoutes (..),
+    DashboardShowBlogRoutes (..),
+    DashboardShowPromosRoutes (..),
     DashboardUsersRoutes (..),
     DashboardInvitationsRoutes (..),
     DashboardNewsletterSubscribersRoutes (..),
@@ -429,9 +429,11 @@ data DashboardRoutes mode = DashboardRoutes
     profileEditGet :: mode :- Dashboard.Profile.Edit.Get.Route,
     -- | @POST /dashboard/profile/edit@ - Update own profile
     profileEditPost :: mode :- Dashboard.Profile.Edit.Post.Route,
-    -- | Host-accessible dashboard routes (episodes, blogs, events)
-    host :: mode :- NamedRoutes DashboardHostRoutes,
-    -- | Admin-only dashboard routes (station blog, shows, users)
+    -- | Show routes under @/dashboard/shows@
+    shows :: mode :- NamedRoutes DashboardShowsRoutes,
+    -- | @/dashboard/ephemeral-uploads/...@ - Ephemeral upload management routes
+    ephemeralUploads :: mode :- NamedRoutes DashboardEphemeralUploadsRoutes,
+    -- | Admin-only dashboard routes (station blog, users)
     admin :: mode :- NamedRoutes DashboardAdminRoutes,
     -- | Air break routes under @/dashboard/air-breaks@
     airBreaks :: mode :- NamedRoutes DashboardAirBreaksRoutes
@@ -464,29 +466,14 @@ data DashboardAirBreaksRoutes mode = DashboardAirBreaksRoutes
   }
   deriving stock (Generic)
 
--- | Host-accessible dashboard routes.
---
--- Routes for hosts to manage their show's episodes and blog posts.
-data DashboardHostRoutes mode = DashboardHostRoutes
-  { -- | @/dashboard/shows/:show_slug/episodes/...@ - Episode management routes
-    episodes :: mode :- NamedRoutes DashboardEpisodesRoutes,
-    -- | @/dashboard/shows/:show_slug/blog/...@ - Show blog management routes
-    blogs :: mode :- NamedRoutes DashboardBlogsRoutes,
-    -- | @/dashboard/ephemeral-uploads/...@ - Ephemeral upload management routes
-    ephemeralUploads :: mode :- NamedRoutes DashboardEphemeralUploadsRoutes
-  }
-  deriving stock (Generic)
-
 -- | Admin-only dashboard routes.
 --
--- Routes for admins to manage station blog, shows, events, users, and site pages.
+-- Routes for admins to manage station blog, events, users, and site pages.
 data DashboardAdminRoutes mode = DashboardAdminRoutes
   { -- | @/dashboard/invitations/...@ - Host invitation management routes
     invitations :: mode :- NamedRoutes DashboardInvitationsRoutes,
     -- | @/dashboard/station-blog/...@ - Station blog management routes
     stationBlog :: mode :- NamedRoutes DashboardStationBlogRoutes,
-    -- | @/dashboard/shows/...@ - Show management routes
-    shows :: mode :- NamedRoutes DashboardShowsRoutes,
     -- | @/dashboard/events/...@ - Event management routes
     events :: mode :- NamedRoutes DashboardEventsRoutes,
     -- | @/dashboard/users/...@ - User management routes
@@ -593,9 +580,13 @@ data DashboardUnderwritingRoutes mode = DashboardUnderwritingRoutes
   deriving stock (Generic)
 
 -- | Dashboard episode management routes under @/dashboard/shows/:show_slug/episodes@.
-data DashboardEpisodesRoutes mode = DashboardEpisodesRoutes
+data DashboardShowEpisodesRoutes mode = DashboardShowEpisodesRoutes
   { -- | @GET /dashboard/shows/:show_slug/episodes@ - Episode list for a show
     list :: mode :- Dashboard.Shows.Slug.Episodes.Get.Route,
+    -- | @GET /dashboard/shows/:show_slug/episodes/new@ - New episode upload form
+    newGet :: mode :- Dashboard.Shows.Slug.Episodes.New.Get.Route,
+    -- | @POST /dashboard/shows/:show_slug/episodes/new@ - Create new episode
+    newPost :: mode :- Dashboard.Shows.Slug.Episodes.New.Post.Route,
     -- | @GET /dashboard/shows/:show_slug/episodes/:episode_number@ - Episode detail
     detail :: mode :- Dashboard.Shows.Slug.Episodes.Number.Get.Route,
     -- | @GET /dashboard/shows/:show_slug/episodes/:episode_number/edit@ - Edit episode form
@@ -612,7 +603,7 @@ data DashboardEpisodesRoutes mode = DashboardEpisodesRoutes
 -- | Dashboard show blog management routes under @/dashboard/shows/:show_slug/blog@.
 --
 -- Full CRUD operations for hosts to manage their show's blog posts.
-data DashboardBlogsRoutes mode = DashboardBlogsRoutes
+data DashboardShowBlogRoutes mode = DashboardShowBlogRoutes
   { -- | @GET /dashboard/shows/:show_slug/blog@ - Blog post list for a show
     list :: mode :- Dashboard.Shows.Slug.Blog.Get.Route,
     -- | @GET /dashboard/shows/:show_slug/blog/:post_id@ - Blog post detail
@@ -674,7 +665,8 @@ data DashboardStationBlogRoutes mode = DashboardStationBlogRoutes
 
 -- | Dashboard show management routes under @/dashboard/shows@.
 --
--- For admins to create and manage radio shows, and hosts to create episodes.
+-- It holds the show list, the new show form, and every page of one show. The
+-- record only groups the routes. Each Route.hs has its own role gate.
 data DashboardShowsRoutes mode = DashboardShowsRoutes
   { -- | @GET /dashboard/shows@ - Show list
     list :: mode :- Dashboard.Shows.Get.Route,
@@ -692,16 +684,26 @@ data DashboardShowsRoutes mode = DashboardShowsRoutes
     delete :: mode :- Dashboard.Shows.Slug.Delete.Route,
     -- | @POST /dashboard/shows/:show_slug/restore@ - Restore soft-deleted show
     restorePost :: mode :- Dashboard.Shows.Slug.Restore.Post.Route,
-    -- | @GET /dashboard/shows/:show_slug/episodes/new@ - New episode upload form
-    episodeNewGet :: mode :- Dashboard.Shows.Slug.Episodes.New.Get.Route,
-    -- | @POST /dashboard/shows/:show_slug/episodes/new@ - Create new episode
-    episodeNewPost :: mode :- Dashboard.Shows.Slug.Episodes.New.Post.Route,
-    -- | @GET /dashboard/shows/:show_slug/promos@ - The show's promos and the submit form
-    promosGet :: mode :- Dashboard.Shows.Slug.Promos.Get.Route,
+    -- | @/dashboard/shows/:show_slug/episodes/...@ - Episode management routes
+    episodes :: mode :- NamedRoutes DashboardShowEpisodesRoutes,
+    -- | @/dashboard/shows/:show_slug/blog/...@ - Show blog management routes
+    blog :: mode :- NamedRoutes DashboardShowBlogRoutes,
+    -- | @/dashboard/shows/:show_slug/promos/...@ - Show promo routes
+    promos :: mode :- NamedRoutes DashboardShowPromosRoutes
+  }
+  deriving stock (Generic)
+
+-- | Dashboard show promo routes under @/dashboard/shows/:show_slug/promos@.
+--
+-- A host submits and withdraws the promos of their show. Staff review the
+-- promos of every show in 'DashboardPromosRoutes'.
+data DashboardShowPromosRoutes mode = DashboardShowPromosRoutes
+  { -- | @GET /dashboard/shows/:show_slug/promos@ - The show's promos and the submit form
+    list :: mode :- Dashboard.Shows.Slug.Promos.Get.Route,
     -- | @POST /dashboard/shows/:show_slug/promos/new@ - Submit a promo for staff review
-    promoNewPost :: mode :- Dashboard.Shows.Slug.Promos.New.Post.Route,
+    newPost :: mode :- Dashboard.Shows.Slug.Promos.New.Post.Route,
     -- | @DELETE /dashboard/shows/:show_slug/promos/:promo_id@ - Withdraw a promo
-    promoDelete :: mode :- Dashboard.Shows.Slug.Promos.Id.Delete.Route
+    delete :: mode :- Dashboard.Shows.Slug.Promos.Id.Delete.Route
   }
   deriving stock (Generic)
 

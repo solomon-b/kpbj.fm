@@ -33,6 +33,12 @@ All notable changes to KPBJ 95.9FM are documented in this file.
 
 ### Refactoring
 - **The modules of the dashboard show routes are under `API.Dashboard.Shows.Slug`.** The show blog routes moved from `API.Dashboard.Blogs` to `API.Dashboard.Shows.Slug.Blog`, with `Slug` renamed to `Id` for the post ID. The episode list moved from `API.Dashboard.Episodes.Get` to `API.Dashboard.Shows.Slug.Episodes.Get`, and the episode routes moved from `API.Dashboard.Episodes.Slug` to `API.Dashboard.Shows.Slug.Episodes.Number`. `API.Dashboard.Shows.Slug.Episode.New` is now `API.Dashboard.Shows.Slug.Episodes.New`. The specs moved to match. `API.Dashboard.Episodes.Redirect` stays where it is. The URLs do not change in this step.
+- **The route records of the dashboard follow the paths, not the roles.** Before, the episode and show blog routes were in `DashboardHostRoutes`, and the show routes were in `DashboardAdminRoutes`, with the new episode and promo routes of a Host among them. Now `DashboardRoutes.shows` holds every route under `/dashboard/shows`. It has these records:
+  - `episodes` (`DashboardShowEpisodesRoutes`, before `DashboardEpisodesRoutes`), which now also has the new episode routes.
+  - `blog` (`DashboardShowBlogRoutes`, before `DashboardBlogsRoutes`).
+  - `promos` (the new `DashboardShowPromosRoutes`), with `list`, `newPost`, and `delete`.
+
+  The links are `dashboardShowEpisodesLinks`, `dashboardShowBlogLinks`, and `dashboardShowPromosLinks`. `dashboardShowsLinks` now comes from `dashboardLinks.shows`. `DashboardHostRoutes` and `dashboardHostLinks` are removed, and `ephemeralUploads` is now a field of `DashboardRoutes`. The role gate of each route does not change, and the URLs do not change.
 
 ---
 

@@ -13,7 +13,7 @@ where
 --------------------------------------------------------------------------------
 
 import API.Dashboard.Shows.Slug.Episodes.Get.Templates.EpisodeRow (renderEpisodeTableRow)
-import API.Links (dashboardEpisodesLinks)
+import API.Links (dashboardShowEpisodesLinks)
 import API.Types
 import Component.Table (renderTableFragment)
 import Data.Int (Int64)
@@ -45,4 +45,4 @@ renderItemsFragment userMeta showModel episodes currentPage hasMore =
     (mapM_ (renderEpisodeTableRow userMeta showModel) episodes)
   where
     nextPageUrl :: Links.URI
-    nextPageUrl = Links.linkURI $ dashboardEpisodesLinks.list showModel.slug (Just (currentPage + 1))
+    nextPageUrl = Links.linkURI $ dashboardShowEpisodesLinks.list showModel.slug (Just (currentPage + 1))

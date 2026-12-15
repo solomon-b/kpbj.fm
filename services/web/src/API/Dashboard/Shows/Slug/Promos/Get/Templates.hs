@@ -11,7 +11,7 @@ where
 
 --------------------------------------------------------------------------------
 
-import API.Links (dashboardShowsLinks)
+import API.Links (dashboardShowPromosLinks)
 import API.Types
 import Component.BreakItems (audioHint, audioMaxSizeMb, formatDay, formatDuration, formatRange, reviewStatusBadge)
 import Component.Button ((&))
@@ -134,7 +134,7 @@ renderPromoRow backend showSlug promo =
     promoIdText = display promo.bimId
     rowId = [i|promo-row-#{promoIdText}|] :: Text
     audioUrl = buildMediaUrl backend promo.bimAudioFilePath
-    withdrawUri = Links.linkURI $ dashboardShowsLinks.promoDelete showSlug promo.bimId
+    withdrawUri = Links.linkURI $ dashboardShowPromosLinks.delete showSlug promo.bimId
     withdrawConfirmMessage =
       "Withdraw the promo \""
         <> promo.bimTitle
@@ -152,7 +152,7 @@ renderSubmitForm :: Slug -> Text -> Day -> Lucid.Html ()
 renderSubmitForm showSlug uploadUrl today =
   renderForm config form
   where
-    newPostUri = Links.linkURI $ dashboardShowsLinks.promoNewPost showSlug
+    newPostUri = Links.linkURI $ dashboardShowPromosLinks.newPost showSlug
 
     config :: FormConfig
     config =

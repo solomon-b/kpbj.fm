@@ -3,8 +3,8 @@ module API.Dashboard.Shows.Slug.Blog.New.Post.Handler where
 --------------------------------------------------------------------------------
 
 import API.Dashboard.Shows.Slug.Blog.New.Post.Route (NewShowBlogPostForm (..))
-import API.Links (dashboardBlogsLinks, rootLink)
-import API.Types (DashboardBlogsRoutes (..))
+import API.Links (dashboardShowBlogLinks, rootLink)
+import API.Types (DashboardShowBlogRoutes (..))
 import App.Auth.Roles (RoleAuth, Satisfies (..))
 import App.Handler.Combinators (requireRight)
 import App.Handler.Error (HandlerError, handleRedirectErrors, throwDatabaseError, throwHandlerFailure, throwNotAuthorized)
@@ -44,9 +44,9 @@ handler ::
   NewShowBlogPostForm ->
   AppM (Servant.Headers '[Servant.Header "HX-Redirect" Text, Servant.Header "Set-Cookie" Text] Servant.NoContent)
 handler showSlug (Satisfies _ auth) form =
-  handleRedirectErrors "Show blog post creation" (dashboardBlogsLinks.newGet showSlug) $ do
+  handleRedirectErrors "Show blog post creation" (dashboardShowBlogLinks.newGet showSlug) $ do
     (postId, showModel) <- action auth.raUser auth.raMetadata showSlug form
-    let detailUrl = rootLink $ dashboardBlogsLinks.detail (Shows.slug showModel) postId
+    let detailUrl = rootLink $ dashboardShowBlogLinks.detail (Shows.slug showModel) postId
         flash = FlashMessage Success "Blog Post Created" "Your blog post has been created successfully."
     pure $ Servant.addHeader detailUrl $ Servant.addHeader (flashCookie (Just flash)) Servant.NoContent
 

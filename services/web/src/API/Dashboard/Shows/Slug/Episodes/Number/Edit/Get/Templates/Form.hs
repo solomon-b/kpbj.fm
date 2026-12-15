@@ -8,7 +8,7 @@ where
 
 --------------------------------------------------------------------------------
 
-import API.Links (dashboardEpisodesLinks, rootLink)
+import API.Links (dashboardShowEpisodesLinks, rootLink)
 import API.Types
 import App.Dashboard.Page qualified as Dashboard
 import Component.Form.Hints (markdownHint)
@@ -65,7 +65,7 @@ data EpisodeEditContext = EpisodeEditContext
 --------------------------------------------------------------------------------
 
 episodeIndexUrl :: Slug -> Text
-episodeIndexUrl showSlug = rootLink $ dashboardEpisodesLinks.list showSlug Nothing
+episodeIndexUrl showSlug = rootLink $ dashboardShowEpisodesLinks.list showSlug Nothing
 
 --------------------------------------------------------------------------------
 
@@ -109,7 +109,7 @@ template ctx =
     audioUrl = maybe "" (buildMediaUrl backend) episode.audioFilePath
     artworkUrl = maybe "" (buildMediaUrl backend) episode.artworkUrl
 
-    postUrl = rootLink $ dashboardEpisodesLinks.editPost showModel.slug episodeNum
+    postUrl = rootLink $ dashboardShowEpisodesLinks.editPost showModel.slug episodeNum
 
     config :: FormConfig
     config =

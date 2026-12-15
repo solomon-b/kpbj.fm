@@ -37,13 +37,13 @@ import Servant.Links qualified as Links
 --------------------------------------------------------------------------------
 
 dashboardShowsGetUrl :: Links.URI
-dashboardShowsGetUrl = Links.linkURI $ apiLinks.dashboard.admin.shows.list Nothing Nothing Nothing False
+dashboardShowsGetUrl = Links.linkURI $ apiLinks.dashboard.shows.list Nothing Nothing Nothing False
 
 showGetUrl :: Slug -> Links.URI
 showGetUrl slug = Links.linkURI $ apiLinks.shows.detail slug Nothing
 
 showEditPostUrl :: Slug -> Links.URI
-showEditPostUrl slug = Links.linkURI $ apiLinks.dashboard.admin.shows.editPost slug
+showEditPostUrl slug = Links.linkURI $ apiLinks.dashboard.shows.editPost slug
 
 --------------------------------------------------------------------------------
 

@@ -15,17 +15,17 @@ module API
     ShowEpisodesRoutes (..),
     UserRoutes (..),
     DashboardRoutes (..),
-    DashboardHostRoutes (..),
     DashboardAdminRoutes (..),
     DashboardAirBreaksRoutes (..),
     DashboardInvitationsRoutes (..),
-    DashboardEpisodesRoutes (..),
-    DashboardBlogsRoutes (..),
     DashboardEventsRoutes (..),
     DashboardStationBlogRoutes (..),
     DashboardStationIdsRoutes (..),
     DashboardEphemeralUploadsRoutes (..),
     DashboardShowsRoutes (..),
+    DashboardShowEpisodesRoutes (..),
+    DashboardShowBlogRoutes (..),
+    DashboardShowPromosRoutes (..),
     DashboardUsersRoutes (..),
     DashboardSitePagesRoutes (..),
     DashboardStreamStatusRoutes (..),
@@ -396,16 +396,10 @@ server =
           currentShow = Dashboard.CurrentShow.Get.handler,
           profileEditGet = Dashboard.Profile.Edit.Get.handler,
           profileEditPost = Dashboard.Profile.Edit.Post.handler,
-          host = dashboardHostRoutes,
+          shows = dashboardShowsRoutes,
+          ephemeralUploads = dashboardEphemeralUploadsRoutes,
           admin = dashboardAdminRoutes,
           airBreaks = dashboardAirBreaksRoutes
-        }
-
-    dashboardHostRoutes =
-      DashboardHostRoutes
-        { episodes = dashboardEpisodesRoutes,
-          blogs = dashboardBlogsRoutes,
-          ephemeralUploads = dashboardEphemeralUploadsRoutes
         }
 
     dashboardStationIdsRoutes =
@@ -432,7 +426,6 @@ server =
       DashboardAdminRoutes
         { invitations = dashboardInvitationsRoutes,
           stationBlog = dashboardStationBlogRoutes,
-          shows = dashboardShowsRoutes,
           events = dashboardEventsRoutes,
           users = dashboardUsersRoutes,
           sitePages = dashboardSitePagesRoutes,
@@ -578,9 +571,11 @@ server =
           revisionRestorePost = Dashboard.SitePages.Slug.Revisions.Id.Restore.Post.handler
         }
 
-    dashboardEpisodesRoutes =
-      DashboardEpisodesRoutes
+    dashboardShowEpisodesRoutes =
+      DashboardShowEpisodesRoutes
         { list = Dashboard.Shows.Slug.Episodes.Get.handler,
+          newGet = Dashboard.Shows.Slug.Episodes.New.Get.handler,
+          newPost = Dashboard.Shows.Slug.Episodes.New.Post.handler,
           detail = Dashboard.Shows.Slug.Episodes.Number.Get.handler,
           editGet = Dashboard.Shows.Slug.Episodes.Number.Edit.Get.handler,
           editPost = Dashboard.Shows.Slug.Episodes.Number.Edit.Post.handler,
@@ -588,8 +583,8 @@ server =
           unarchive = Dashboard.Shows.Slug.Episodes.Number.Unarchive.Post.handler
         }
 
-    dashboardBlogsRoutes =
-      DashboardBlogsRoutes
+    dashboardShowBlogRoutes =
+      DashboardShowBlogRoutes
         { list = Dashboard.Shows.Slug.Blog.Get.handler,
           detail = Dashboard.Shows.Slug.Blog.Id.Get.handler,
           newGet = Dashboard.Shows.Slug.Blog.New.Get.handler,
@@ -632,11 +627,16 @@ server =
           editPost = Dashboard.Shows.Slug.Edit.Post.handler,
           delete = Dashboard.Shows.Slug.Delete.handler,
           restorePost = Dashboard.Shows.Slug.Restore.Post.handler,
-          episodeNewGet = Dashboard.Shows.Slug.Episodes.New.Get.handler,
-          episodeNewPost = Dashboard.Shows.Slug.Episodes.New.Post.handler,
-          promosGet = Dashboard.Shows.Slug.Promos.Get.handler,
-          promoNewPost = Dashboard.Shows.Slug.Promos.New.Post.handler,
-          promoDelete = Dashboard.Shows.Slug.Promos.Id.Delete.handler
+          episodes = dashboardShowEpisodesRoutes,
+          blog = dashboardShowBlogRoutes,
+          promos = dashboardShowPromosRoutes
+        }
+
+    dashboardShowPromosRoutes =
+      DashboardShowPromosRoutes
+        { list = Dashboard.Shows.Slug.Promos.Get.handler,
+          newPost = Dashboard.Shows.Slug.Promos.New.Post.handler,
+          delete = Dashboard.Shows.Slug.Promos.Id.Delete.handler
         }
 
     dashboardUsersRoutes =

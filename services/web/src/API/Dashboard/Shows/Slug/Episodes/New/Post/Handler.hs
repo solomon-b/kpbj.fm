@@ -5,7 +5,7 @@ module API.Dashboard.Shows.Slug.Episodes.New.Post.Handler where
 --------------------------------------------------------------------------------
 
 import API.Dashboard.Shows.Slug.Episodes.New.Post.Route (EpisodeUploadForm (..), TrackInfo (..))
-import API.Links (dashboardEpisodesLinks, dashboardShowsLinks)
+import API.Links (dashboardShowEpisodesLinks)
 import API.Types
 import Amazonka qualified as AWS
 import App.Auth.Roles (RoleAuth, Satisfies (..))
@@ -65,7 +65,7 @@ handler ::
   EpisodeUploadForm ->
   AppM (Servant.Headers '[Servant.Header "HX-Redirect" Text, Servant.Header "Set-Cookie" Text] Servant.NoContent)
 handler showSlug host@(Satisfies _ auth) form =
-  handleRedirectErrors "Episode upload" (dashboardShowsLinks.episodeNewGet showSlug) $ do
+  handleRedirectErrors "Episode upload" (dashboardShowEpisodesLinks.newGet showSlug) $ do
     void $ authorizeShow host showSlug
     episodeId <- action auth.raUser auth.raMetadata showSlug form
     buildUploadRedirect showSlug episodeId
@@ -104,13 +104,13 @@ buildUploadRedirect showSlug episodeId = do
   fetchResult <- execQuery (Episodes.getEpisodeById episodeId)
   case fetchResult of
     Right (Just episode) -> do
-      let detailLinkUri = Links.linkURI $ dashboardEpisodesLinks.detail showSlug episode.episodeNumber
+      let detailLinkUri = Links.linkURI $ dashboardShowEpisodesLinks.detail showSlug episode.episodeNumber
           detailUrl = [i|/#{detailLinkUri}|] :: Text
           flash = FlashMessage Success "Episode Uploaded" "Your episode has been uploaded successfully."
       pure $ Servant.addHeader detailUrl $ Servant.addHeader (flashCookie (Just flash)) Servant.NoContent
     _ -> do
       Log.logInfo_ "Created episode but failed to retrieve it"
-      let showListUri = Links.linkURI $ dashboardEpisodesLinks.list showSlug Nothing
+      let showListUri = Links.linkURI $ dashboardShowEpisodesLinks.list showSlug Nothing
           showListUrl = [i|/#{showListUri}|] :: Text
           flash = FlashMessage Warning "Episode Created" "Episode was created but there was an error loading details."
       pure $ Servant.addHeader showListUrl $ Servant.addHeader (flashCookie (Just flash)) Servant.NoContent

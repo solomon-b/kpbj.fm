@@ -5,8 +5,8 @@ module API.Dashboard.Shows.Slug.Blog.Id.Edit.Post.Handler where
 --------------------------------------------------------------------------------
 
 import API.Dashboard.Shows.Slug.Blog.Id.Edit.Post.Route (ShowBlogEditForm (..))
-import API.Links (dashboardBlogsLinks, rootLink)
-import API.Types (DashboardBlogsRoutes (..))
+import API.Links (dashboardShowBlogLinks, rootLink)
+import API.Types (DashboardShowBlogRoutes (..))
 import App.Auth.Roles (RoleAuth, Satisfies (..))
 import App.Handler.Combinators (requireJust)
 import App.Handler.Error (HandlerError, handleRedirectErrors, throwDatabaseError, throwHandlerFailure, throwNotAuthorized, throwNotFound)
@@ -54,9 +54,9 @@ handler ::
   ShowBlogEditForm ->
   AppM (Servant.Headers '[Servant.Header "HX-Redirect" Text, Servant.Header "Set-Cookie" Text] Servant.NoContent)
 handler showSlug postId (Satisfies _ auth) editForm =
-  handleRedirectErrors "Blog post update" (dashboardBlogsLinks.editGet showSlug postId) $ do
+  handleRedirectErrors "Blog post update" (dashboardShowBlogLinks.editGet showSlug postId) $ do
     (showModel, updatedPostId) <- action auth.raUser auth.raMetadata showSlug postId editForm
-    let detailUrl = rootLink $ dashboardBlogsLinks.detail (Shows.slug showModel) updatedPostId
+    let detailUrl = rootLink $ dashboardShowBlogLinks.detail (Shows.slug showModel) updatedPostId
         flash = FlashMessage Success "Blog Post Updated" "Your blog post has been updated successfully."
     pure $ Servant.addHeader detailUrl $ Servant.addHeader (flashCookie (Just flash)) Servant.NoContent
 

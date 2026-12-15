@@ -6,7 +6,7 @@ module API.Dashboard.Shows.Slug.Episodes.Number.Edit.Get.Handler where
 --------------------------------------------------------------------------------
 
 import API.Dashboard.Shows.Slug.Episodes.Number.Edit.Get.Templates.Form (EpisodeEditContext (..), template)
-import API.Links (dashboardEpisodesLinks)
+import API.Links (dashboardShowEpisodesLinks)
 import API.Types
 import App.Auth.Roles (RoleAuth, Satisfies (..))
 import App.Config (Environment)
@@ -57,7 +57,7 @@ handler ::
   Maybe HxRequest ->
   AppM (Servant.Headers '[Servant.Header "HX-Redirect" Text] (Lucid.Html ()))
 handler showSlug episodeNumber (Satisfies _ auth) mFlash (foldHxReq -> hxRequest) =
-  handleRedirectErrors "Episode edit" (dashboardEpisodesLinks.list showSlug Nothing) $ do
+  handleRedirectErrors "Episode edit" (dashboardShowEpisodesLinks.list showSlug Nothing) $ do
     vd <- action auth.raUser auth.raMetadata showSlug episodeNumber
     html <-
       lift $

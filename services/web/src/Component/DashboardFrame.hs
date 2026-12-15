@@ -18,10 +18,8 @@ import API.Links
   ( apiLinks,
     dashboardAnalyticsLinks,
     dashboardAnnouncementsLinks,
-    dashboardBlogsLinks,
     dashboardEmailSendsLink,
     dashboardEphemeralUploadsLinks,
-    dashboardEpisodesLinks,
     dashboardEventsLinks,
     dashboardInvitationsLinks,
     dashboardLinks,
@@ -29,6 +27,9 @@ import API.Links
     dashboardNewsletterSubscribersLinks,
     dashboardPromosLinks,
     dashboardPsasLinks,
+    dashboardShowBlogLinks,
+    dashboardShowEpisodesLinks,
+    dashboardShowPromosLinks,
     dashboardShowsLinks,
     dashboardSitePagesLinks,
     dashboardStationBlogLinks,
@@ -91,10 +92,10 @@ dashboardProfileEditUrl :: Links.URI
 dashboardProfileEditUrl = Links.linkURI dashboardLinks.profileEditGet
 
 dashboardEpisodesGetUrl :: Slug -> Links.URI
-dashboardEpisodesGetUrl slug = Links.linkURI $ dashboardEpisodesLinks.list slug Nothing
+dashboardEpisodesGetUrl slug = Links.linkURI $ dashboardShowEpisodesLinks.list slug Nothing
 
 dashboardBlogsGetUrl :: Slug -> Links.URI
-dashboardBlogsGetUrl mSlug = Links.linkURI $ dashboardBlogsLinks.list mSlug Nothing
+dashboardBlogsGetUrl mSlug = Links.linkURI $ dashboardShowBlogLinks.list mSlug Nothing
 
 dashboardUsersGetUrl :: Links.URI
 dashboardUsersGetUrl = Links.linkURI $ dashboardUsersLinks.list Nothing Nothing Nothing Nothing
@@ -149,7 +150,7 @@ dashboardPromosGetUrl :: Links.URI
 dashboardPromosGetUrl = Links.linkURI $ dashboardPromosLinks.list Nothing
 
 dashboardShowPromosGetUrl :: Slug -> Links.URI
-dashboardShowPromosGetUrl slug = Links.linkURI $ dashboardShowsLinks.promosGet slug
+dashboardShowPromosGetUrl slug = Links.linkURI $ dashboardShowPromosLinks.list slug
 
 dashboardUnderwritingGetUrl :: Links.URI
 dashboardUnderwritingGetUrl = Links.linkURI $ dashboardUnderwritingLinks.list Nothing

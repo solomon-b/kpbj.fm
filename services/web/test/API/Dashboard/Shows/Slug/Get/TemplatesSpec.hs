@@ -6,8 +6,8 @@ module API.Dashboard.Shows.Slug.Get.TemplatesSpec (spec) where
 import API.Dashboard.Shows.Slug.Get.Templates.Episode (renderEpisodeCard, renderLatestEpisode)
 import API.Dashboard.Shows.Slug.Get.Templates.Page (template)
 import API.Dashboard.Shows.Slug.Get.Templates.ShowHeader (renderShowHeader)
-import API.Links (dashboardEpisodesLinks, rootLink)
-import API.Types (DashboardEpisodesRoutes (..))
+import API.Links (dashboardShowEpisodesLinks, rootLink)
+import API.Types (DashboardShowEpisodesRoutes (..))
 import Component.Badge qualified as Badge
 import Component.Card qualified as Card
 import Component.InlineAudioPlayer (renderInlineAudioPlayer)
@@ -43,7 +43,7 @@ spec = describe "API.Dashboard.Shows.Slug.Get.Templates" $ do
     let withAudio = sampleEpisode {Episodes.audioFilePath = Just "audio/episodes/sample.mp3"}
 
     it "links to the episode page of the dashboard" $ do
-      let detailUrl = Lazy.fromStrict (rootLink (dashboardEpisodesLinks.detail (Shows.slug sampleShow) (Episodes.EpisodeNumber 1)))
+      let detailUrl = Lazy.fromStrict (rootLink (dashboardShowEpisodesLinks.detail (Shows.slug sampleShow) (Episodes.EpisodeNumber 1)))
       render (renderLatestEpisode backend sampleShow sampleEpisode []) `shouldSatisfy` Lazy.isInfixOf detailUrl
       render (renderEpisodeCard backend sampleShow sampleEpisode) `shouldSatisfy` Lazy.isInfixOf detailUrl
 

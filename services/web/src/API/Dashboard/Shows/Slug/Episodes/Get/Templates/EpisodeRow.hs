@@ -8,8 +8,8 @@ where
 
 --------------------------------------------------------------------------------
 
-import API.Links (dashboardEpisodesLinks)
-import API.Types (DashboardEpisodesRoutes (..))
+import API.Links (dashboardShowEpisodesLinks)
+import API.Types (DashboardShowEpisodesRoutes (..))
 import Component.Badge qualified as Badge
 import Component.Button ((&))
 import Component.Button qualified as Button
@@ -32,16 +32,16 @@ import Servant.Links qualified as Links
 --------------------------------------------------------------------------------
 
 episodeGetUrl :: Slug -> Episodes.EpisodeNumber -> Links.URI
-episodeGetUrl showSlug epNum = Links.linkURI $ dashboardEpisodesLinks.detail showSlug epNum
+episodeGetUrl showSlug epNum = Links.linkURI $ dashboardShowEpisodesLinks.detail showSlug epNum
 
 episodeEditGetUrl :: Slug -> Episodes.EpisodeNumber -> Links.URI
-episodeEditGetUrl showSlug epNum = Links.linkURI $ dashboardEpisodesLinks.editGet showSlug epNum
+episodeEditGetUrl showSlug epNum = Links.linkURI $ dashboardShowEpisodesLinks.editGet showSlug epNum
 
 episodeArchiveUrl :: Slug -> Episodes.EpisodeNumber -> Links.URI
-episodeArchiveUrl showSlug epNum = Links.linkURI $ dashboardEpisodesLinks.delete showSlug epNum
+episodeArchiveUrl showSlug epNum = Links.linkURI $ dashboardShowEpisodesLinks.delete showSlug epNum
 
 episodeUnarchiveUrl :: Slug -> Episodes.EpisodeNumber -> Links.URI
-episodeUnarchiveUrl showSlug epNum = Links.linkURI $ dashboardEpisodesLinks.unarchive showSlug epNum
+episodeUnarchiveUrl showSlug epNum = Links.linkURI $ dashboardShowEpisodesLinks.unarchive showSlug epNum
 
 --------------------------------------------------------------------------------
 

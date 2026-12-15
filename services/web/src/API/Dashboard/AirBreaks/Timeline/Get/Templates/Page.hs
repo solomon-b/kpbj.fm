@@ -18,9 +18,9 @@ where
 import API.Links
   ( dashboardAnnouncementsLinks,
     dashboardEphemeralUploadsLinks,
-    dashboardEpisodesLinks,
     dashboardPromosLinks,
     dashboardPsasLinks,
+    dashboardShowEpisodesLinks,
     dashboardStationIdsLinks,
     dashboardTimelineLink,
     dashboardUnderwritingLinks,
@@ -28,9 +28,9 @@ import API.Links
 import API.Types
   ( DashboardAnnouncementsRoutes (..),
     DashboardEphemeralUploadsRoutes (..),
-    DashboardEpisodesRoutes (..),
     DashboardPromosRoutes (..),
     DashboardPsasRoutes (..),
+    DashboardShowEpisodesRoutes (..),
     DashboardStationIdsRoutes (..),
     DashboardUnderwritingRoutes (..),
   )
@@ -300,9 +300,9 @@ itemLink sv = \case
   EpisodeContent _ -> do
     window <- sv.svSlot
     episode <- window.swEpisode
-    pure (Links.linkURI (dashboardEpisodesLinks.detail window.swShowSlug episode.seEpisodeNumber))
+    pure (Links.linkURI (dashboardShowEpisodesLinks.detail window.swShowSlug episode.seEpisodeNumber))
   RerunContent episode ->
-    Just (Links.linkURI (dashboardEpisodesLinks.detail (ecShowSlug episode) (ecEpisodeNumber episode)))
+    Just (Links.linkURI (dashboardShowEpisodesLinks.detail (ecShowSlug episode) (ecEpisodeNumber episode)))
   EphemeralContent upload ->
     Just (Links.linkURI (dashboardEphemeralUploadsLinks.editGet (ecdId upload)))
   BreakContent track -> case btSourceType track of

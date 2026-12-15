@@ -33,16 +33,16 @@ module API.Links
     showEpisodesLinks,
     userLinks,
     dashboardLinks,
-    dashboardHostLinks,
     dashboardAdminLinks,
     dashboardAirBreaksLinks,
     dashboardTimelineLink,
-    dashboardEpisodesLinks,
-    dashboardBlogsLinks,
     dashboardStationBlogLinks,
     dashboardStationIdsLinks,
     dashboardEphemeralUploadsLinks,
     dashboardShowsLinks,
+    dashboardShowEpisodesLinks,
+    dashboardShowBlogLinks,
+    dashboardShowPromosLinks,
     dashboardEventsLinks,
     dashboardUsersLinks,
     dashboardSitePagesLinks,
@@ -144,21 +144,9 @@ userLinks = user apiLinks
 dashboardLinks :: DashboardRoutes (AsLink Link)
 dashboardLinks = apiLinks.dashboard
 
--- | Dashboard host route links
-dashboardHostLinks :: DashboardHostRoutes (AsLink Link)
-dashboardHostLinks = dashboardLinks.host
-
 -- | Dashboard admin route links
 dashboardAdminLinks :: DashboardAdminRoutes (AsLink Link)
 dashboardAdminLinks = dashboardLinks.admin
-
--- | Dashboard episodes route links
-dashboardEpisodesLinks :: DashboardEpisodesRoutes (AsLink Link)
-dashboardEpisodesLinks = dashboardHostLinks.episodes
-
--- | Dashboard blogs route links
-dashboardBlogsLinks :: DashboardBlogsRoutes (AsLink Link)
-dashboardBlogsLinks = blogs dashboardHostLinks
 
 -- | Dashboard station blog route links
 dashboardStationBlogLinks :: DashboardStationBlogRoutes (AsLink Link)
@@ -170,11 +158,23 @@ dashboardStationIdsLinks = dashboardAirBreaksLinks.stationIds
 
 -- | Dashboard ephemeral uploads route links
 dashboardEphemeralUploadsLinks :: DashboardEphemeralUploadsRoutes (AsLink Link)
-dashboardEphemeralUploadsLinks = dashboardHostLinks.ephemeralUploads
+dashboardEphemeralUploadsLinks = dashboardLinks.ephemeralUploads
 
 -- | Dashboard shows route links
 dashboardShowsLinks :: DashboardShowsRoutes (AsLink Link)
-dashboardShowsLinks = dashboardAdminLinks.shows
+dashboardShowsLinks = dashboardLinks.shows
+
+-- | Dashboard show episode route links
+dashboardShowEpisodesLinks :: DashboardShowEpisodesRoutes (AsLink Link)
+dashboardShowEpisodesLinks = dashboardShowsLinks.episodes
+
+-- | Dashboard show blog route links
+dashboardShowBlogLinks :: DashboardShowBlogRoutes (AsLink Link)
+dashboardShowBlogLinks = dashboardShowsLinks.blog
+
+-- | Dashboard show promo route links
+dashboardShowPromosLinks :: DashboardShowPromosRoutes (AsLink Link)
+dashboardShowPromosLinks = dashboardShowsLinks.promos
 
 -- | Dashboard events route links
 dashboardEventsLinks :: DashboardEventsRoutes (AsLink Link)
