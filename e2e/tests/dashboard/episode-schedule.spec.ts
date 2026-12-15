@@ -21,7 +21,7 @@ import { ADMIN_AUTH, HOST_AUTH } from "../../playwright.config";
 // ---------------------------------------------------------------------------
 
 const SHOW_SLUG = "sunday-morning-jazz";
-const LIST_URL = `/dashboard/episodes/${SHOW_SLUG}`;
+const LIST_URL = `/dashboard/shows/${SHOW_SLUG}/episodes`;
 const UNSCHEDULED_DESC = "Unscheduled jazz episode for e2e testing";
 
 // ---------------------------------------------------------------------------
@@ -37,7 +37,7 @@ async function navigateToEdit(page: Page) {
   await page.goto(LIST_URL);
   await expect(unscheduledRow(page)).toBeVisible();
   await unscheduledRow(page).getByRole("link", { name: "Edit", exact: true }).click();
-  await page.waitForURL(/\/dashboard\/episodes\/sunday-morning-jazz\/\d+\/edit/);
+  await page.waitForURL(/\/dashboard\/shows\/sunday-morning-jazz\/episodes\/\d+\/edit/);
 }
 
 // Submit the edit form and wait for redirect back to the episode list.
@@ -97,7 +97,7 @@ test.describe("Past episode schedule visibility", () => {
     await expect(pastRow).toBeVisible();
 
     await pastRow.getByRole("link", { name: "Edit", exact: true }).click();
-    await page.waitForURL(/\/dashboard\/episodes\/sunday-morning-jazz\/\d+\/edit/);
+    await page.waitForURL(/\/dashboard\/shows\/sunday-morning-jazz\/episodes\/\d+\/edit/);
 
     // The schedule slot section is hidden for a past episode when the
     // user is a host (not staff).
@@ -119,7 +119,7 @@ test.describe("Schedule state transitions", () => {
       await page.goto(LIST_URL);
       await expect(unscheduledRow(page)).toContainText("UNSCHEDULED");
       await unscheduledRow(page).locator("td").first().click();
-      await page.waitForURL(/\/dashboard\/episodes\/sunday-morning-jazz\/\d+/);
+      await page.waitForURL(/\/dashboard\/shows\/sunday-morning-jazz\/episodes\/\d+/);
       await expect(page.locator("text=Scheduled: Unscheduled")).toBeVisible();
     });
 

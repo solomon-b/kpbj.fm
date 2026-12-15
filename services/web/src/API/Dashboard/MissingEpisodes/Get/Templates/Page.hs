@@ -123,7 +123,7 @@ renderUpcomingRow ::
   ShowMissingEpisode ->
   Lucid.Html ()
 renderUpcomingRow now records sme =
-  let showDetailUri = Links.linkURI $ dashboardShowsLinks.detail sme.smeShowId sme.smeShowSlug Nothing
+  let showDetailUri = Links.linkURI $ dashboardShowsLinks.detail sme.smeShowSlug Nothing
       rowId = "missing-" <> display sme.smeShowId <> "-" <> Text.pack (formatTime defaultTimeLocale "%Y%m%d" sme.smeShowDate)
    in Lucid.tr_ (rowAttrs rowId <> laterRowAttrs (airsSoon now sme)) $ do
         cell $ do
@@ -202,7 +202,7 @@ renderHostRow record =
   let newest = NonEmpty.head record.hrSlots
       recent = recentSlots record.hrSlots
       userDetailUri = Links.linkURI $ dashboardUsersLinks.detail record.hrHost.pshUserId
-      showDetailUri = Links.linkURI $ dashboardShowsLinks.detail newest.psShowId newest.psShowSlug Nothing
+      showDetailUri = Links.linkURI $ dashboardShowsLinks.detail newest.psShowSlug Nothing
       rowId = "missed-host-" <> display record.hrHost.pshUserId <> "-" <> display newest.psShowId
    in Lucid.tr_ (rowAttrs rowId <> laterRowAttrs (hasRecentMiss record)) $ do
         Lucid.td_ (clickableCellAttrs [i|/#{userDetailUri}|]) $
@@ -285,7 +285,7 @@ panelTitle title titleAll =
 -- | The text below the title of a panel that tells the reader what the table
 -- shows.
 panelNote :: Text -> Lucid.Html ()
-panelNote = Lucid.p_ [class_ $ base [Tokens.px4, "pb-4",Tokens.textSm, Tokens.fgMuted]] . Lucid.toHtml
+panelNote = Lucid.p_ [class_ $ base [Tokens.px4, "pb-4", Tokens.textSm, Tokens.fgMuted]] . Lucid.toHtml
 
 -- | How to read a strip, for the note of a panel.
 stripNote :: Text

@@ -110,7 +110,7 @@ handler token _cookie remoteHost mUserAgent form = do
           -- Success -- set cookie and redirect to the new show dashboard
           let sessionId = Auth.loginResultSessionId loginResult
               cookieHeader = Auth.mkCookieSession env (Domains.cookieDomainMaybe env) sessionId
-              showDetailUrl = Links.linkURI $ dashboardShowsLinks.detail onboardResult.orShowId onboardResult.orShowSlug Nothing
+              showDetailUrl = Links.linkURI $ dashboardShowsLinks.detail onboardResult.orShowSlug Nothing
               redirectUrl = [i|/#{showDetailUrl}|] :: Text
           pure $ Servant.addHeader cookieHeader $ Servant.addHeader redirectUrl $ pure ()
 

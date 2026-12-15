@@ -17,11 +17,12 @@ import Web.FormUrlEncoded qualified as Form
 
 --------------------------------------------------------------------------------
 
--- | "POST /dashboard/blog/:show_slug/:post_id/edit"
+-- | "POST /dashboard/shows/:show_slug/blog/:post_id/edit"
 type Route =
   "dashboard"
-    :> "blog"
+    :> "shows"
     :> Servant.Capture "show_slug" Slug
+    :> "blog"
     :> Servant.Capture "post_id" ShowBlogPosts.Id
     :> "edit"
     :> RequireRole "cookie-auth" 'Host

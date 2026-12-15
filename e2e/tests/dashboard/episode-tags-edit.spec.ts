@@ -14,7 +14,7 @@ import { HOST_AUTH } from "../../playwright.config";
 // ---------------------------------------------------------------------------
 
 const SHOW_SLUG = "sunday-morning-jazz";
-const LIST_URL = `/dashboard/episodes/${SHOW_SLUG}`;
+const LIST_URL = `/dashboard/shows/${SHOW_SLUG}/episodes`;
 
 // Mock episodes have descriptions like "A great episode of Sunday Morning Jazz from ..."
 const MOCK_EPISODE_TEXT = "A great episode of";
@@ -51,7 +51,7 @@ test.describe("Episode Tag Editing", () => {
     const row = page.locator("#episodes-table-body tr", { hasText: MOCK_EPISODE_TEXT }).first();
     await expect(row).toBeVisible();
     await row.getByRole("link", { name: "Edit", exact: true }).click();
-    await page.waitForURL(/\/dashboard\/episodes\/sunday-morning-jazz\/\d+\/edit/);
+    await page.waitForURL(/\/dashboard\/shows\/sunday-morning-jazz\/episodes\/\d+\/edit/);
     const editUrl = page.url();
     const tagsInput = page.locator('input[name="tags"]');
 

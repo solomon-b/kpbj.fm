@@ -54,7 +54,7 @@ test.describe("Profile CRUD", () => {
   });
 
   test("sidebar Settings link navigates to profile edit", async ({ page }) => {
-    await page.goto("/dashboard/episodes/sunday-morning-jazz");
+    await page.goto("/dashboard/shows/sunday-morning-jazz/episodes");
     await page.locator("aside").getByRole("link", { name: "Settings", exact: true }).click();
     await page.waitForURL(/\/dashboard\/profile\/edit/);
     await expect(page.locator('input[name="email"]')).toBeVisible();

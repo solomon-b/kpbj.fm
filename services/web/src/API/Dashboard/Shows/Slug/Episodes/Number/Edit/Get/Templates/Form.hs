@@ -1,5 +1,4 @@
 {-# LANGUAGE OverloadedRecordDot #-}
-{-# LANGUAGE QuasiQuotes #-}
 
 module API.Dashboard.Shows.Slug.Episodes.Number.Edit.Get.Templates.Form
   ( template,
@@ -17,7 +16,6 @@ import Component.Form.ScheduleSlot (SlotChoice (..), scheduleSlotField)
 import Component.TopBar qualified as TopBar
 import Component.TrackListingEditor qualified as TrackListingEditor
 import Data.Maybe (fromMaybe)
-import Data.String.Interpolate (i)
 import Data.Text (Text)
 import Data.Text qualified as Text
 import Data.Text.Display (display)
@@ -100,7 +98,6 @@ template ctx =
     currentTime = ctx.eecCurrentTime
 
     -- Derived values
-    showSlugText = display showModel.slug
     episodeNum = episode.episodeNumber
     episodeNumText = display episodeNum
     episodeBackUrl = episodeIndexUrl showModel.slug
@@ -112,7 +109,7 @@ template ctx =
     audioUrl = maybe "" (buildMediaUrl backend) episode.audioFilePath
     artworkUrl = maybe "" (buildMediaUrl backend) episode.artworkUrl
 
-    postUrl = [i|/dashboard/episodes/#{showSlugText}/#{episodeNumText}/edit|]
+    postUrl = rootLink $ dashboardEpisodesLinks.editPost showModel.slug episodeNum
 
     config :: FormConfig
     config =

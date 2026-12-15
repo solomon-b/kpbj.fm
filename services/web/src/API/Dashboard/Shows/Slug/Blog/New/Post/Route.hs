@@ -16,11 +16,12 @@ import Web.FormUrlEncoded (FromForm (..), parseMaybe, parseUnique)
 
 --------------------------------------------------------------------------------
 
--- | "POST /dashboard/blog/:show_slug/new"
+-- | "POST /dashboard/shows/:show_slug/blog/new"
 type Route =
   "dashboard"
-    :> "blog"
+    :> "shows"
     :> Servant.Capture "show_slug" Slug
+    :> "blog"
     :> "new"
     :> RequireRole "cookie-auth" 'Host
     :> Servant.ReqBody '[Servant.FormUrlEncoded] NewShowBlogPostForm

@@ -109,14 +109,13 @@ renderPagination showModel currentPage episodeCount = do
   let hasNextPage = episodeCount >= episodesPerPage
       hasPrevPage = currentPage > 1
       showSlug = Shows.slug showModel
-      showId = Shows.id showModel
 
   when (hasPrevPage || hasNextPage) $ do
     Lucid.div_ [class_ $ base ["flex", "justify-center", Tokens.gap4, "mt-6"]] $ do
       -- Previous page button
       if hasPrevPage
         then do
-          let prevUrl = Links.linkURI $ dashboardShowsLinks.detail showId showSlug (Just (currentPage - 1))
+          let prevUrl = Links.linkURI $ dashboardShowsLinks.detail showSlug (Just (currentPage - 1))
           Button.render (Button.defaults & Button.dashboardLink [i|/#{prevUrl}|]) "Previous"
         else Button.render (Button.defaults & Button.with [Lucid.disabled_ "disabled"]) "Previous"
 
@@ -128,7 +127,7 @@ renderPagination showModel currentPage episodeCount = do
       -- Next page button
       if hasNextPage
         then do
-          let nextUrl = Links.linkURI $ dashboardShowsLinks.detail showId showSlug (Just (currentPage + 1))
+          let nextUrl = Links.linkURI $ dashboardShowsLinks.detail showSlug (Just (currentPage + 1))
           Button.render (Button.defaults & Button.dashboardLink [i|/#{nextUrl}|]) "Next"
         else Button.render (Button.defaults & Button.with [Lucid.disabled_ "disabled"]) "Next"
 

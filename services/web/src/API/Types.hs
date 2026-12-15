@@ -468,9 +468,9 @@ data DashboardAirBreaksRoutes mode = DashboardAirBreaksRoutes
 --
 -- Routes for hosts to manage their show's episodes and blog posts.
 data DashboardHostRoutes mode = DashboardHostRoutes
-  { -- | @/dashboard/episodes/...@ - Episode management routes
+  { -- | @/dashboard/shows/:show_slug/episodes/...@ - Episode management routes
     episodes :: mode :- NamedRoutes DashboardEpisodesRoutes,
-    -- | @/dashboard/blogs/...@ - Show blog management routes
+    -- | @/dashboard/shows/:show_slug/blog/...@ - Show blog management routes
     blogs :: mode :- NamedRoutes DashboardBlogsRoutes,
     -- | @/dashboard/ephemeral-uploads/...@ - Ephemeral upload management routes
     ephemeralUploads :: mode :- NamedRoutes DashboardEphemeralUploadsRoutes
@@ -592,40 +592,40 @@ data DashboardUnderwritingRoutes mode = DashboardUnderwritingRoutes
   }
   deriving stock (Generic)
 
--- | Dashboard episode management routes under @/dashboard/episodes@.
+-- | Dashboard episode management routes under @/dashboard/shows/:show_slug/episodes@.
 data DashboardEpisodesRoutes mode = DashboardEpisodesRoutes
-  { -- | @GET /dashboard/episodes/:showSlug@ - Episode list for a show
+  { -- | @GET /dashboard/shows/:show_slug/episodes@ - Episode list for a show
     list :: mode :- Dashboard.Shows.Slug.Episodes.Get.Route,
-    -- | @GET /dashboard/episodes/:showSlug/:episodeNumber@ - Episode detail
+    -- | @GET /dashboard/shows/:show_slug/episodes/:episode_number@ - Episode detail
     detail :: mode :- Dashboard.Shows.Slug.Episodes.Number.Get.Route,
-    -- | @GET /dashboard/episodes/:showSlug/:episodeNumber/edit@ - Edit episode form
+    -- | @GET /dashboard/shows/:show_slug/episodes/:episode_number/edit@ - Edit episode form
     editGet :: mode :- Dashboard.Shows.Slug.Episodes.Number.Edit.Get.Route,
-    -- | @POST /dashboard/episodes/:showSlug/:episodeNumber/edit@ - Update episode
+    -- | @POST /dashboard/shows/:show_slug/episodes/:episode_number/edit@ - Update episode
     editPost :: mode :- Dashboard.Shows.Slug.Episodes.Number.Edit.Post.Route,
-    -- | @DELETE /dashboard/episodes/:showSlug/:episodeNumber@ - Archive episode (staff only)
+    -- | @DELETE /dashboard/shows/:show_slug/episodes/:episode_number@ - Archive episode (staff only)
     delete :: mode :- Dashboard.Shows.Slug.Episodes.Number.Delete.Route,
-    -- | @POST /dashboard/episodes/:showSlug/:episodeNumber/unarchive@ - Restore episode (staff only)
+    -- | @POST /dashboard/shows/:show_slug/episodes/:episode_number/unarchive@ - Restore episode (staff only)
     unarchive :: mode :- Dashboard.Shows.Slug.Episodes.Number.Unarchive.Post.Route
   }
   deriving stock (Generic)
 
--- | Dashboard show blog management routes under @/dashboard/blog@.
+-- | Dashboard show blog management routes under @/dashboard/shows/:show_slug/blog@.
 --
 -- Full CRUD operations for hosts to manage their show's blog posts.
 data DashboardBlogsRoutes mode = DashboardBlogsRoutes
-  { -- | @GET /dashboard/blog/:showSlug@ - Blog post list for a show
+  { -- | @GET /dashboard/shows/:show_slug/blog@ - Blog post list for a show
     list :: mode :- Dashboard.Shows.Slug.Blog.Get.Route,
-    -- | @GET /dashboard/blog/:showSlug/:postId@ - Blog post detail
+    -- | @GET /dashboard/shows/:show_slug/blog/:post_id@ - Blog post detail
     detail :: mode :- Dashboard.Shows.Slug.Blog.Id.Get.Route,
-    -- | @GET /dashboard/blog/:showSlug/new@ - New blog post form
+    -- | @GET /dashboard/shows/:show_slug/blog/new@ - New blog post form
     newGet :: mode :- Dashboard.Shows.Slug.Blog.New.Get.Route,
-    -- | @POST /dashboard/blog/:showSlug/new@ - Create new blog post
+    -- | @POST /dashboard/shows/:show_slug/blog/new@ - Create new blog post
     newPost :: mode :- Dashboard.Shows.Slug.Blog.New.Post.Route,
-    -- | @GET /dashboard/blog/:showSlug/:postId/edit@ - Edit blog post form
+    -- | @GET /dashboard/shows/:show_slug/blog/:post_id/edit@ - Edit blog post form
     editGet :: mode :- Dashboard.Shows.Slug.Blog.Id.Edit.Get.Route,
-    -- | @POST /dashboard/blog/:showSlug/:postId/edit@ - Update blog post
+    -- | @POST /dashboard/shows/:show_slug/blog/:post_id/edit@ - Update blog post
     editPost :: mode :- Dashboard.Shows.Slug.Blog.Id.Edit.Post.Route,
-    -- | @DELETE /dashboard/blog/:showSlug/:postId@ - Delete blog post
+    -- | @DELETE /dashboard/shows/:show_slug/blog/:post_id@ - Delete blog post
     delete :: mode :- Dashboard.Shows.Slug.Blog.Id.Delete.Route
   }
   deriving stock (Generic)
@@ -682,19 +682,19 @@ data DashboardShowsRoutes mode = DashboardShowsRoutes
     newGet :: mode :- Dashboard.Shows.New.Get.Route,
     -- | @POST /dashboard/shows/new@ - Create show
     newPost :: mode :- Dashboard.Shows.New.Post.Route,
-    -- | @GET /dashboard/shows/:slug@ - Show detail
+    -- | @GET /dashboard/shows/:show_slug@ - Show detail
     detail :: mode :- Dashboard.Shows.Slug.Get.Route,
-    -- | @GET /dashboard/shows/:slug/edit@ - Edit show form
+    -- | @GET /dashboard/shows/:show_slug/edit@ - Edit show form
     editGet :: mode :- Dashboard.Shows.Slug.Edit.Get.Route,
-    -- | @POST /dashboard/shows/:slug/edit@ - Update show
+    -- | @POST /dashboard/shows/:show_slug/edit@ - Update show
     editPost :: mode :- Dashboard.Shows.Slug.Edit.Post.Route,
-    -- | @DELETE /dashboard/shows/:slug@ - Delete show (soft delete)
+    -- | @DELETE /dashboard/shows/:show_slug@ - Delete show (soft delete)
     delete :: mode :- Dashboard.Shows.Slug.Delete.Route,
-    -- | @POST /dashboard/shows/:slug/restore@ - Restore soft-deleted show
+    -- | @POST /dashboard/shows/:show_slug/restore@ - Restore soft-deleted show
     restorePost :: mode :- Dashboard.Shows.Slug.Restore.Post.Route,
-    -- | @GET /dashboard/shows/:slug/episodes/new@ - New episode upload form
+    -- | @GET /dashboard/shows/:show_slug/episodes/new@ - New episode upload form
     episodeNewGet :: mode :- Dashboard.Shows.Slug.Episodes.New.Get.Route,
-    -- | @POST /dashboard/shows/:slug/episodes/new@ - Create new episode
+    -- | @POST /dashboard/shows/:show_slug/episodes/new@ - Create new episode
     episodeNewPost :: mode :- Dashboard.Shows.Slug.Episodes.New.Post.Route,
     -- | @GET /dashboard/shows/:show_slug/promos@ - The show's promos and the submit form
     promosGet :: mode :- Dashboard.Shows.Slug.Promos.Get.Route,

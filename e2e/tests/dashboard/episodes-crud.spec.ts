@@ -21,7 +21,7 @@ import path from "path";
 
 const AUDIO_FIXTURE = path.join(__dirname, "..", "..", "fixtures", "episode-audio.mp3");
 const SHOW_SLUG = "sunday-morning-jazz";
-const LIST_URL = `/dashboard/episodes/${SHOW_SLUG}`;
+const LIST_URL = `/dashboard/shows/${SHOW_SLUG}/episodes`;
 const NEW_URL = `/dashboard/shows/${SHOW_SLUG}/episodes/new`;
 
 // Shared across describe blocks — "Episodes Archive" depends on "Episodes CRUD"
@@ -84,7 +84,7 @@ test.describe("Episodes CRUD", () => {
 
     // Submit. The server redirects to the episode detail page.
     await page.getByRole("button", { name: "SUBMIT" }).click();
-    await page.waitForURL(/\/dashboard\/episodes\/sunday-morning-jazz\/\d+/);
+    await page.waitForURL(/\/dashboard\/shows\/sunday-morning-jazz\/episodes\/\d+/);
     await expect(page.locator("#banner-container")).toContainText(/uploaded/i);
 
     await expect(page.getByText(episodeDescription)).toBeVisible();

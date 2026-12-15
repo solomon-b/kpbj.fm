@@ -51,8 +51,8 @@ import Servant.Multipart (FileData, Mem)
 --------------------------------------------------------------------------------
 
 -- URL helpers
-dashboardShowDetailUrl :: Shows.Id -> Slug.Slug -> Links.URI
-dashboardShowDetailUrl showId slug = Links.linkURI $ dashboardShowsLinks.detail showId slug Nothing
+dashboardShowDetailUrl :: Slug.Slug -> Links.URI
+dashboardShowDetailUrl slug = Links.linkURI $ dashboardShowsLinks.detail slug Nothing
 
 --------------------------------------------------------------------------------
 
@@ -63,10 +63,9 @@ handler ::
 handler _ form =
   handleRedirectErrors "Show creation" dashboardShowsLinks.newGet $ do
     createdShow <- action form
-    let showId = createdShow.id
-        showSlug = createdShow.slug
+    let showSlug = createdShow.slug
         showTitle = createdShow.title
-        detailUrl = [i|/#{dashboardShowDetailUrl showId showSlug}|] :: Text
+        detailUrl = [i|/#{dashboardShowDetailUrl showSlug}|] :: Text
         flash = FlashMessage Success "Show Created" [i|"#{showTitle}" has been created successfully.|]
     pure $ Servant.addHeader detailUrl $ Servant.addHeader (flashCookie (Just flash)) Servant.NoContent
 

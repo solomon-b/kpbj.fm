@@ -16,11 +16,12 @@ import Text.HTML (HTML)
 
 --------------------------------------------------------------------------------
 
--- | "GET /dashboard/episodes/:show_slug/:episode_number/edit"
+-- | "GET /dashboard/shows/:show_slug/episodes/:episode_number/edit"
 type Route =
   "dashboard"
-    :> "episodes"
+    :> "shows"
     :> Servant.Capture "show_slug" Slug
+    :> "episodes"
     :> Servant.Capture "episode_number" Episodes.EpisodeNumber
     :> "edit"
     :> RequireRole "cookie-auth" 'Host

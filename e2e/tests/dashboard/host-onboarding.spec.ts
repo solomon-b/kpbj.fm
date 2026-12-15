@@ -335,7 +335,7 @@ test.describe("Host onboarding", () => {
         `Onboarding POST did not redirect. Body:\n${result.body.slice(0, 1500)}`,
       );
     }
-    expect(result.hxRedirect).toMatch(/\/dashboard\/shows\/\d+\//);
+    expect(result.hxRedirect).toMatch(/\/dashboard\/shows\/[a-z0-9-]+$/);
 
     // Hitting the same invite a second time should fail (single-use).
     // Send a complete form so we get past multipart parsing and hit

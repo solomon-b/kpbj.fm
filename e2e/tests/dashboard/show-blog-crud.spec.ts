@@ -17,8 +17,8 @@ import { HOST_AUTH } from "../../playwright.config";
 test.use({ storageState: HOST_AUTH });
 
 const showSlug = "sunday-morning-jazz";
-const LIST_URL = `/dashboard/blog/${showSlug}`;
-const DETAIL_URL = new RegExp(`/dashboard/blog/${showSlug}/\\d+`);
+const LIST_URL = `/dashboard/shows/${showSlug}/blog`;
+const DETAIL_URL = new RegExp(`/dashboard/shows/${showSlug}/blog/\\d+`);
 
 test.describe("Show Blog CRUD", () => {
   test("create, edit, and delete show blog post", async ({ page }) => {

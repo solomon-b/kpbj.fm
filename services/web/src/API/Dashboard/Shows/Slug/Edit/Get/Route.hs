@@ -14,11 +14,11 @@ import Text.HTML (HTML)
 
 --------------------------------------------------------------------------------
 
--- | "GET /dashboard/shows/:slug/edit"
+-- | "GET /dashboard/shows/:show_slug/edit"
 type Route =
   "dashboard"
     :> "shows"
-    :> Servant.Capture "slug" Slug
+    :> Servant.Capture "show_slug" Slug
     :> "edit"
     :> RequireRole "cookie-auth" 'Host
     :> ReadFlash

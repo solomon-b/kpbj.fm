@@ -290,7 +290,7 @@ segmentHeadLook = do
 -- swaps the main content.
 itemLinkLook :: Expectation
 itemLinkLook = do
-  let link = Lazy.takeWhile (/= '>') (snd (Lazy.breakOn "<a href=\"/dashboard/episodes/noon-show/4\"" lookPage))
+  let link = Lazy.takeWhile (/= '>') (snd (Lazy.breakOn "<a href=\"/dashboard/shows/noon-show/episodes/4\"" lookPage))
   Lazy.isInfixOf "hx-target=\"#main-content\"" link `shouldBe` True
   Lazy.isInfixOf (Lazy.fromStrict Tokens.fontBold) link `shouldBe` True
   Lazy.isInfixOf " underline" link `shouldBe` False
