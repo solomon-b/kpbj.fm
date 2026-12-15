@@ -24,11 +24,11 @@ spec = describe "Dashboard empty states" $ do
     Lucid.renderText noShowsEmptyState `shouldSatisfy` Lazy.isPrefixOf emptyStateTag
 
   it "shows a show with no episodes the empty state card" $
-    Lucid.renderText (pageBody (EpisodeList.template sampleUserMetadata (Just sampleShow) [] [] Nothing 1 False))
+    Lucid.renderText (pageBody (EpisodeList.template sampleUserMetadata sampleShow [] [] Nothing 1 False))
       `shouldSatisfy` Lazy.isInfixOf emptyStateTag
 
   it "shows a show with no blog posts the empty state card" $
-    Lucid.renderText (pageBody (ShowBlogList.template (Just sampleShow) [] 1 False))
+    Lucid.renderText (pageBody (ShowBlogList.template sampleShow [] 1 False))
       `shouldSatisfy` Lazy.isInfixOf emptyStateTag
 
 --------------------------------------------------------------------------------

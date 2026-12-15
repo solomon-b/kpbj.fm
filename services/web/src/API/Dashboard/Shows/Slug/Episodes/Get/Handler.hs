@@ -9,9 +9,9 @@ import API.Dashboard.Shows.Slug.Episodes.Get.Templates.Page (template)
 import API.Links (apiLinks)
 import API.Types
 import App.Auth.Roles (RoleAuth, Satisfies (..))
-import App.Dashboard.CurrentShow (fetchDashboardShows)
 import App.Dashboard.ShowContext (ShowContext (..))
 import App.Dashboard.Template (renderDashboardPage)
+import App.Handler.Combinators (AuthorizedShow, authorizeShow, getAuthorizedShow)
 import App.Handler.Error (HandlerError, handleHtmlErrors, throwDatabaseError)
 import App.Monad (AppM)
 import Component.DashboardFrame (DashboardNav (..))
@@ -20,7 +20,6 @@ import Control.Monad.IO.Class (liftIO)
 import Control.Monad.Trans (lift)
 import Control.Monad.Trans.Except (ExceptT)
 import Data.Int (Int64)
-import Data.List (find)
 import Data.Maybe (fromMaybe, listToMaybe)
 import Data.Time (Day, getCurrentTime)
 import Domain.Types.HxRequest (HxRequest (..), foldHxReq)
@@ -42,8 +41,7 @@ import Utils (fromRightM)
 
 -- | All data needed to render the episode list page.
 data EpisodeListViewData = EpisodeListViewData
-  { elvUserMetadata :: UserMetadata.Model,
-    elvSelectedShow :: Maybe Shows.Model,
+  { elvSelectedShow :: Shows.Model,
     elvEpisodes :: [Episodes.Model],
     elvSchedules :: [ShowSchedule.ScheduleTemplate Result],
     elvNextShow :: Maybe ShowSchedule.UpcomingShowDate,
@@ -51,53 +49,31 @@ data EpisodeListViewData = EpisodeListViewData
     elvHasMore :: Bool
   }
 
--- | Business logic: pagination setup, show/episode fetching.
+-- | Business logic: load a page of the episodes of a show that
+-- 'authorizeShow' checked.
 action ::
   UserMetadata.Model ->
-  Slug ->
+  AuthorizedShow ->
   Maybe Int64 ->
   ExceptT HandlerError AppM EpisodeListViewData
-action userMetadata showSlug maybePage = do
-  -- 1. Set up pagination
+action userMetadata authorized maybePage = do
   today <- pacificDay <$> liftIO getCurrentTime
-  let page = fromMaybe 1 maybePage
+  let showModel = getAuthorizedShow authorized
+      page = fromMaybe 1 maybePage
       limit = 20 :: Limit
       offset = fromIntegral $ (page - 1) * fromIntegral limit :: Offset
-
-  -- 2. Fetch the shows this user may open. This list is the access check: a
-  -- slug outside it renders the page with no show.
-  accessibleShows <- lift $ fetchDashboardShows userMetadata
-
-  -- 3. Determine which show to display
-  let selectedShow = find (\s -> s.slug == showSlug) accessibleShows
-  case selectedShow of
-    Nothing ->
-      pure
-        EpisodeListViewData
-          { elvUserMetadata = userMetadata,
-            elvSelectedShow = Nothing,
-            elvEpisodes = [],
-            elvSchedules = [],
-            elvNextShow = Nothing,
-            elvPage = page,
-            elvHasMore = False
-          }
-    Just showToFetch -> do
-      -- 4. Fetch episodes for the show. Staff and admins moderate, so they see
-      -- the archived episodes too. A host sees the live ones only.
-      (allEpisodes, schedules, nextShow) <- fetchEpisodesData today showToFetch (archivedFilterFor userMetadata) limit offset
-      let episodes = take (fromIntegral limit) allEpisodes
-          hasMore = length allEpisodes > fromIntegral limit
-      pure
-        EpisodeListViewData
-          { elvUserMetadata = userMetadata,
-            elvSelectedShow = Just showToFetch,
-            elvEpisodes = episodes,
-            elvSchedules = schedules,
-            elvNextShow = nextShow,
-            elvPage = page,
-            elvHasMore = hasMore
-          }
+  -- Staff and admins moderate, so they see the archived episodes too. A host
+  -- sees the live ones only.
+  (allEpisodes, schedules, nextShow) <- fetchEpisodesData today showModel (archivedFilterFor userMetadata) limit offset
+  pure
+    EpisodeListViewData
+      { elvSelectedShow = showModel,
+        elvEpisodes = take (fromIntegral limit) allEpisodes,
+        elvSchedules = schedules,
+        elvNextShow = nextShow,
+        elvPage = page,
+        elvHasMore = length allEpisodes > fromIntegral limit
+      }
 
 -- | Servant handler: thin glue composing action + render with dashboard chrome.
 handler ::
@@ -107,23 +83,23 @@ handler ::
   Maybe FlashMessage ->
   Maybe HxRequest ->
   AppM (Lucid.Html ())
-handler showSlug maybePage (Satisfies _ auth) mFlash (foldHxReq -> hxRequest) =
+handler showSlug maybePage host@(Satisfies _ auth) mFlash (foldHxReq -> hxRequest) =
   handleHtmlErrors "Episodes list" apiLinks.rootGet $ do
-    vd <- action auth.raMetadata showSlug maybePage
+    authorized <- authorizeShow host showSlug
+    vd <- action auth.raMetadata authorized maybePage
     let isAppendRequest = hxRequest == IsHxRequest && vd.elvPage > 1
-    case (isAppendRequest, vd.elvSelectedShow) of
-      (True, Just showToFetch) ->
-        -- Infinite scroll: return only new rows + sentinel
-        pure $ renderItemsFragment vd.elvUserMetadata showToFetch vd.elvEpisodes vd.elvPage vd.elvHasMore
-      _ -> do
+    if isAppendRequest
+      then -- Infinite scroll: return only new rows + sentinel
+        pure $ renderItemsFragment auth.raMetadata vd.elvSelectedShow vd.elvEpisodes vd.elvPage vd.elvHasMore
+      else do
         -- Full page: render with table, sentinel, and noscript pagination
-        let content = template vd.elvUserMetadata vd.elvSelectedShow vd.elvEpisodes vd.elvSchedules vd.elvNextShow vd.elvPage vd.elvHasMore
+        let content = template auth.raMetadata vd.elvSelectedShow vd.elvEpisodes vd.elvSchedules vd.elvNextShow vd.elvPage vd.elvHasMore
         lift $
           renderDashboardPage
             hxRequest
             mFlash
-            vd.elvUserMetadata
-            (maybe NoShow ForShow vd.elvSelectedShow)
+            auth.raMetadata
+            (ForShow vd.elvSelectedShow)
             NavEpisodes
             content
 
