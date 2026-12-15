@@ -70,13 +70,6 @@ import API.Dashboard.AirBreaks.Underwriters.Id.Edit.Post.Handler qualified as Da
 import API.Dashboard.AirBreaks.Underwriters.New.Post.Handler qualified as Dashboard.AirBreaks.Underwriters.New.Post
 import API.Dashboard.AirBreaks.Underwriting.Delivery.Get.Handler qualified as Dashboard.AirBreaks.Underwriting.Delivery.Get
 import API.Dashboard.Analytics.Get.Handler qualified as Dashboard.Analytics.Get
-import API.Dashboard.Blogs.Get.Handler qualified as Dashboard.Blogs.Get
-import API.Dashboard.Blogs.New.Get.Handler qualified as Dashboard.Blogs.New.Get
-import API.Dashboard.Blogs.New.Post.Handler qualified as Dashboard.Blogs.New.Post
-import API.Dashboard.Blogs.Slug.Delete.Handler qualified as Dashboard.Blogs.Slug.Delete
-import API.Dashboard.Blogs.Slug.Edit.Get.Handler qualified as Dashboard.Blogs.Slug.Edit.Get
-import API.Dashboard.Blogs.Slug.Edit.Post.Handler qualified as Dashboard.Blogs.Slug.Edit.Post
-import API.Dashboard.Blogs.Slug.Get.Handler qualified as Dashboard.Blogs.Slug.Get
 import API.Dashboard.CurrentShow.Get.Handler qualified as Dashboard.CurrentShow.Get
 import API.Dashboard.EmailSends.Get.Handler qualified as Dashboard.EmailSends.Get
 import API.Dashboard.EphemeralUploads.Get.Handler qualified as Dashboard.EphemeralUploads.Get
@@ -87,13 +80,7 @@ import API.Dashboard.EphemeralUploads.Id.Flag.Post.Handler qualified as Dashboar
 import API.Dashboard.EphemeralUploads.Id.Unflag.Post.Handler qualified as Dashboard.EphemeralUploads.Id.Unflag.Post
 import API.Dashboard.EphemeralUploads.New.Get.Handler qualified as Dashboard.EphemeralUploads.New.Get
 import API.Dashboard.EphemeralUploads.New.Post.Handler qualified as Dashboard.EphemeralUploads.New.Post
-import API.Dashboard.Episodes.Get.Handler qualified as Dashboard.Episodes.Get
 import API.Dashboard.Episodes.Redirect.Handler qualified as Dashboard.Episodes.Redirect
-import API.Dashboard.Episodes.Slug.Delete.Handler qualified as Dashboard.Episodes.Slug.Delete
-import API.Dashboard.Episodes.Slug.Edit.Get.Handler qualified as Dashboard.Episodes.Slug.Edit.Get
-import API.Dashboard.Episodes.Slug.Edit.Post.Handler qualified as Dashboard.Episodes.Slug.Edit.Post
-import API.Dashboard.Episodes.Slug.Get.Handler qualified as Dashboard.Episodes.Slug.Get
-import API.Dashboard.Episodes.Slug.Unarchive.Post.Handler qualified as Dashboard.Episodes.Slug.Unarchive.Post
 import API.Dashboard.Events.Get.Handler qualified as Dashboard.Events.Get
 import API.Dashboard.Events.New.Get.Handler qualified as Dashboard.Events.New.Get
 import API.Dashboard.Events.New.Post.Handler qualified as Dashboard.Events.New.Post
@@ -121,11 +108,24 @@ import API.Dashboard.Profile.Edit.Post.Handler qualified as Dashboard.Profile.Ed
 import API.Dashboard.Shows.Get.Handler qualified as Dashboard.Shows.Get
 import API.Dashboard.Shows.New.Get.Handler qualified as Dashboard.Shows.New.Get
 import API.Dashboard.Shows.New.Post.Handler qualified as Dashboard.Shows.New.Post
+import API.Dashboard.Shows.Slug.Blog.Get.Handler qualified as Dashboard.Shows.Slug.Blog.Get
+import API.Dashboard.Shows.Slug.Blog.Id.Delete.Handler qualified as Dashboard.Shows.Slug.Blog.Id.Delete
+import API.Dashboard.Shows.Slug.Blog.Id.Edit.Get.Handler qualified as Dashboard.Shows.Slug.Blog.Id.Edit.Get
+import API.Dashboard.Shows.Slug.Blog.Id.Edit.Post.Handler qualified as Dashboard.Shows.Slug.Blog.Id.Edit.Post
+import API.Dashboard.Shows.Slug.Blog.Id.Get.Handler qualified as Dashboard.Shows.Slug.Blog.Id.Get
+import API.Dashboard.Shows.Slug.Blog.New.Get.Handler qualified as Dashboard.Shows.Slug.Blog.New.Get
+import API.Dashboard.Shows.Slug.Blog.New.Post.Handler qualified as Dashboard.Shows.Slug.Blog.New.Post
 import API.Dashboard.Shows.Slug.Delete.Handler qualified as Dashboard.Shows.Slug.Delete
 import API.Dashboard.Shows.Slug.Edit.Get.Handler qualified as Dashboard.Shows.Slug.Edit.Get
 import API.Dashboard.Shows.Slug.Edit.Post.Handler qualified as Dashboard.Shows.Slug.Edit.Post
-import API.Dashboard.Shows.Slug.Episode.New.Get.Handler qualified as Dashboard.Shows.Slug.Episode.New.Get
-import API.Dashboard.Shows.Slug.Episode.New.Post.Handler qualified as Dashboard.Shows.Slug.Episode.New.Post
+import API.Dashboard.Shows.Slug.Episodes.Get.Handler qualified as Dashboard.Shows.Slug.Episodes.Get
+import API.Dashboard.Shows.Slug.Episodes.New.Get.Handler qualified as Dashboard.Shows.Slug.Episodes.New.Get
+import API.Dashboard.Shows.Slug.Episodes.New.Post.Handler qualified as Dashboard.Shows.Slug.Episodes.New.Post
+import API.Dashboard.Shows.Slug.Episodes.Number.Delete.Handler qualified as Dashboard.Shows.Slug.Episodes.Number.Delete
+import API.Dashboard.Shows.Slug.Episodes.Number.Edit.Get.Handler qualified as Dashboard.Shows.Slug.Episodes.Number.Edit.Get
+import API.Dashboard.Shows.Slug.Episodes.Number.Edit.Post.Handler qualified as Dashboard.Shows.Slug.Episodes.Number.Edit.Post
+import API.Dashboard.Shows.Slug.Episodes.Number.Get.Handler qualified as Dashboard.Shows.Slug.Episodes.Number.Get
+import API.Dashboard.Shows.Slug.Episodes.Number.Unarchive.Post.Handler qualified as Dashboard.Shows.Slug.Episodes.Number.Unarchive.Post
 import API.Dashboard.Shows.Slug.Get.Handler qualified as Dashboard.Shows.Slug.Get
 import API.Dashboard.Shows.Slug.Promos.Get.Handler qualified as Dashboard.Shows.Slug.Promos.Get
 import API.Dashboard.Shows.Slug.Promos.Id.Delete.Handler qualified as Dashboard.Shows.Slug.Promos.Id.Delete
@@ -580,23 +580,23 @@ server =
 
     dashboardEpisodesRoutes =
       DashboardEpisodesRoutes
-        { list = Dashboard.Episodes.Get.handler,
-          detail = Dashboard.Episodes.Slug.Get.handler,
-          editGet = Dashboard.Episodes.Slug.Edit.Get.handler,
-          editPost = Dashboard.Episodes.Slug.Edit.Post.handler,
-          delete = Dashboard.Episodes.Slug.Delete.handler,
-          unarchive = Dashboard.Episodes.Slug.Unarchive.Post.handler
+        { list = Dashboard.Shows.Slug.Episodes.Get.handler,
+          detail = Dashboard.Shows.Slug.Episodes.Number.Get.handler,
+          editGet = Dashboard.Shows.Slug.Episodes.Number.Edit.Get.handler,
+          editPost = Dashboard.Shows.Slug.Episodes.Number.Edit.Post.handler,
+          delete = Dashboard.Shows.Slug.Episodes.Number.Delete.handler,
+          unarchive = Dashboard.Shows.Slug.Episodes.Number.Unarchive.Post.handler
         }
 
     dashboardBlogsRoutes =
       DashboardBlogsRoutes
-        { list = Dashboard.Blogs.Get.handler,
-          detail = Dashboard.Blogs.Slug.Get.handler,
-          newGet = Dashboard.Blogs.New.Get.handler,
-          newPost = Dashboard.Blogs.New.Post.handler,
-          editGet = Dashboard.Blogs.Slug.Edit.Get.handler,
-          editPost = Dashboard.Blogs.Slug.Edit.Post.handler,
-          delete = Dashboard.Blogs.Slug.Delete.handler
+        { list = Dashboard.Shows.Slug.Blog.Get.handler,
+          detail = Dashboard.Shows.Slug.Blog.Id.Get.handler,
+          newGet = Dashboard.Shows.Slug.Blog.New.Get.handler,
+          newPost = Dashboard.Shows.Slug.Blog.New.Post.handler,
+          editGet = Dashboard.Shows.Slug.Blog.Id.Edit.Get.handler,
+          editPost = Dashboard.Shows.Slug.Blog.Id.Edit.Post.handler,
+          delete = Dashboard.Shows.Slug.Blog.Id.Delete.handler
         }
 
     dashboardEventsRoutes =
@@ -632,8 +632,8 @@ server =
           editPost = Dashboard.Shows.Slug.Edit.Post.handler,
           delete = Dashboard.Shows.Slug.Delete.handler,
           restorePost = Dashboard.Shows.Slug.Restore.Post.handler,
-          episodeNewGet = Dashboard.Shows.Slug.Episode.New.Get.handler,
-          episodeNewPost = Dashboard.Shows.Slug.Episode.New.Post.handler,
+          episodeNewGet = Dashboard.Shows.Slug.Episodes.New.Get.handler,
+          episodeNewPost = Dashboard.Shows.Slug.Episodes.New.Post.handler,
           promosGet = Dashboard.Shows.Slug.Promos.Get.handler,
           promoNewPost = Dashboard.Shows.Slug.Promos.New.Post.handler,
           promoDelete = Dashboard.Shows.Slug.Promos.Id.Delete.handler
