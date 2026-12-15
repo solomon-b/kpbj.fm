@@ -36,18 +36,18 @@ import Servant.Links qualified as Links
 -- | Blog dashboard template: the post count and the new post button for the
 -- top bar, and the blog posts table.
 template ::
-  Maybe Shows.Model ->
+  Shows.Model ->
   [ShowBlogPosts.Model] ->
   Int64 ->
   Bool ->
   Dashboard.Page
-template selectedShow blogPosts currentPage hasMore =
+template showModel blogPosts currentPage hasMore =
   Dashboard.page
     ( Dashboard.TopBar
         (TopBar.summary [Lucid.toHtml $ show (length blogPosts) <> " posts"])
-        (foldMap renderNewPostButton selectedShow)
+        (renderNewPostButton showModel)
     )
-    (renderBlogSection selectedShow blogPosts currentPage hasMore)
+    (renderBlogSection showModel blogPosts currentPage hasMore)
 
 -- | The button that opens the new post form.
 renderNewPostButton :: Shows.Model -> Lucid.Html ()
@@ -56,15 +56,13 @@ renderNewPostButton showModel =
    in TopBar.action [i|/#{newBlogUrl}|] "New Post"
 
 -- | Blog posts table section
-renderBlogSection :: Maybe Shows.Model -> [ShowBlogPosts.Model] -> Int64 -> Bool -> Lucid.Html ()
-renderBlogSection selectedShow blogPosts currentPage hasMore = do
+renderBlogSection :: Shows.Model -> [ShowBlogPosts.Model] -> Int64 -> Bool -> Lucid.Html ()
+renderBlogSection showModel blogPosts currentPage hasMore = do
   Card.section Card.TablePanel [] $
-    case (blogPosts, selectedShow) of
-      ([], _) ->
+    case blogPosts of
+      [] ->
         renderEmptyState
-      (_, Nothing) ->
-        mempty
-      (_, Just showModel) ->
+      _ ->
         renderIndexTable
           IndexTableConfig
             { itcBodyId = "blog-posts-table-body",
@@ -74,21 +72,21 @@ renderBlogSection selectedShow blogPosts currentPage hasMore = do
                   ColumnHeader "STATUS" AlignLeft,
                   ColumnHeader "ACTIONS" AlignRight
                 ],
-              itcNextPageUrl = if hasMore then Just [i|/#{nextPageUrl showModel}|] else Nothing,
+              itcNextPageUrl = if hasMore then Just [i|/#{nextPageUrl}|] else Nothing,
               itcPaginationConfig =
                 Just
                   PaginationConfig
-                    { pcPrevPageUrl = if currentPage > 1 then Just [i|/#{prevPageUrl showModel}|] else Nothing,
-                      pcNextPageUrl = if hasMore then Just [i|/#{nextPageUrl showModel}|] else Nothing,
+                    { pcPrevPageUrl = if currentPage > 1 then Just [i|/#{prevPageUrl}|] else Nothing,
+                      pcNextPageUrl = if hasMore then Just [i|/#{nextPageUrl}|] else Nothing,
                       pcCurrentPage = currentPage
                     }
             }
           (mapM_ (renderBlogPostTableRow showModel) blogPosts)
   where
-    nextPageUrl :: Shows.Model -> Links.URI
-    nextPageUrl showModel = Links.linkURI $ dashboardShowBlogLinks.list showModel.slug (Just (currentPage + 1))
-    prevPageUrl :: Shows.Model -> Links.URI
-    prevPageUrl showModel = Links.linkURI $ dashboardShowBlogLinks.list showModel.slug (Just (currentPage - 1))
+    nextPageUrl :: Links.URI
+    nextPageUrl = Links.linkURI $ dashboardShowBlogLinks.list showModel.slug (Just (currentPage + 1))
+    prevPageUrl :: Links.URI
+    prevPageUrl = Links.linkURI $ dashboardShowBlogLinks.list showModel.slug (Just (currentPage - 1))
 
 -- | Empty state when no blog posts exist
 renderEmptyState :: Lucid.Html ()

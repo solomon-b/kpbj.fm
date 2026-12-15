@@ -43,20 +43,20 @@ import Servant.Links qualified as Links
 -- the top bar, and the episodes table.
 template ::
   UserMetadata.Model ->
-  Maybe Shows.Model ->
+  Shows.Model ->
   [Episodes.Model] ->
   [ShowSchedule.ScheduleTemplate Result] ->
   Maybe ShowSchedule.UpcomingShowDate ->
   Int64 ->
   Bool ->
   Dashboard.Page
-template userMeta selectedShow episodes schedules nextShow currentPage hasMore =
+template userMeta showModel episodes schedules nextShow currentPage hasMore =
   Dashboard.page
     ( Dashboard.TopBar
         (renderSummary userMeta episodes schedules nextShow)
-        (foldMap renderNewEpisodeButton selectedShow)
+        (renderNewEpisodeButton showModel)
     )
-    (renderEpisodesSection userMeta selectedShow episodes currentPage hasMore)
+    (renderEpisodesSection userMeta showModel episodes currentPage hasMore)
 
 -- | The button that opens the new episode form.
 renderNewEpisodeButton :: Shows.Model -> Lucid.Html ()
@@ -93,15 +93,13 @@ scheduleInfo (firstSchedule : rest) =
    in Lucid.toHtml $ dayText <> " " <> timeRange
 
 -- | Episodes table section
-renderEpisodesSection :: UserMetadata.Model -> Maybe Shows.Model -> [Episodes.Model] -> Int64 -> Bool -> Lucid.Html ()
-renderEpisodesSection userMeta selectedShow episodes currentPage hasMore = do
+renderEpisodesSection :: UserMetadata.Model -> Shows.Model -> [Episodes.Model] -> Int64 -> Bool -> Lucid.Html ()
+renderEpisodesSection userMeta showModel episodes currentPage hasMore = do
   Card.section Card.TablePanel [] $
-    case (episodes, selectedShow) of
-      ([], _) ->
+    case episodes of
+      [] ->
         renderEmptyState
-      (_, Nothing) ->
-        mempty
-      (_, Just showModel) ->
+      _ ->
         renderIndexTable
           IndexTableConfig
             { itcBodyId = "episodes-table-body",
@@ -111,21 +109,21 @@ renderEpisodesSection userMeta selectedShow episodes currentPage hasMore = do
                   ColumnHeader "STATUS" AlignLeft,
                   ColumnHeader "ACTIONS" AlignRight
                 ],
-              itcNextPageUrl = if hasMore then Just [i|/#{nextPageUrl showModel}|] else Nothing,
+              itcNextPageUrl = if hasMore then Just [i|/#{nextPageUrl}|] else Nothing,
               itcPaginationConfig =
                 Just
                   PaginationConfig
-                    { pcPrevPageUrl = if currentPage > 1 then Just [i|/#{prevPageUrl showModel}|] else Nothing,
-                      pcNextPageUrl = if hasMore then Just [i|/#{nextPageUrl showModel}|] else Nothing,
+                    { pcPrevPageUrl = if currentPage > 1 then Just [i|/#{prevPageUrl}|] else Nothing,
+                      pcNextPageUrl = if hasMore then Just [i|/#{nextPageUrl}|] else Nothing,
                       pcCurrentPage = currentPage
                     }
             }
           (mapM_ (renderEpisodeTableRow userMeta showModel) episodes)
   where
-    nextPageUrl :: Shows.Model -> Links.URI
-    nextPageUrl showModel = Links.linkURI $ dashboardShowEpisodesLinks.list showModel.slug (Just (currentPage + 1))
-    prevPageUrl :: Shows.Model -> Links.URI
-    prevPageUrl showModel = Links.linkURI $ dashboardShowEpisodesLinks.list showModel.slug (Just (currentPage - 1))
+    nextPageUrl :: Links.URI
+    nextPageUrl = Links.linkURI $ dashboardShowEpisodesLinks.list showModel.slug (Just (currentPage + 1))
+    prevPageUrl :: Links.URI
+    prevPageUrl = Links.linkURI $ dashboardShowEpisodesLinks.list showModel.slug (Just (currentPage - 1))
 
 -- | Empty state when no episodes exist
 renderEmptyState :: Lucid.Html ()
