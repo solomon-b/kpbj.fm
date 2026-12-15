@@ -13,7 +13,7 @@ import Text.HTML (HTML)
 
 --------------------------------------------------------------------------------
 
--- | "DELETE /dashboard/episodes/:show_slug/:episode_number"
+-- | "DELETE /dashboard/shows/:show_slug/episodes/:episode_number"
 --
 -- Soft delete (archive) route for episodes.
 -- This is restricted to staff or higher roles. It sets the episode status
@@ -23,8 +23,9 @@ import Text.HTML (HTML)
 -- For discarding draft episodes, hosts should use the DiscardDraft endpoint instead.
 type Route =
   "dashboard"
-    :> "episodes"
+    :> "shows"
     :> Servant.Capture "show_slug" Slug
+    :> "episodes"
     :> Servant.Capture "episode_number" Episodes.EpisodeNumber
     :> RequireRole "cookie-auth" 'Staff
     :> Servant.Delete '[HTML] (Lucid.Html ())

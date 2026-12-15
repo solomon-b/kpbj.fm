@@ -13,11 +13,10 @@ import App.Auth.Roles (RoleAuth, Satisfies (..))
 import App.Dashboard.ShowContext (ShowContext (..))
 import App.Dashboard.Template (renderDashboardNarrowTemplate)
 import App.Handler.Combinators (authorizeShow)
-import App.Handler.Error (HandlerError, handleHtmlErrors, throwNotFound)
+import App.Handler.Error (HandlerError, handleHtmlErrors)
 import App.Monad (AppM)
 import Component.DashboardFrame (DashboardNav (..))
 import Component.Flash (FlashMessage)
-import Control.Monad (unless)
 import Control.Monad.Reader (asks)
 import Control.Monad.Trans (lift)
 import Control.Monad.Trans.Except (ExceptT)
@@ -59,20 +58,14 @@ data ShowDetailViewData = ShowDetailViewData
     sdvPage :: Int
   }
 
--- | Business logic: check that the show ID in the path names the show.
---
--- The handler checks access with 'authorizeShow', which loads the show by
--- slug. A show ID that names a different show is not found.
+-- | Business logic: gather the view data for a show that 'authorizeShow'
+-- loaded by the slug in the path.
 action ::
   UserMetadata.Model ->
-  -- | The show ID in the path
-  Shows.Id ->
-  -- | The show of the slug in the path
   Shows.Model ->
   Maybe Int ->
   ExceptT HandlerError AppM ShowDetailViewData
-action userMetadata showId showModel mPage = do
-  unless (showModel.id == showId) $ throwNotFound "Show"
+action userMetadata showModel mPage = do
   backend <- asks getter
   pure
     ShowDetailViewData
@@ -83,17 +76,16 @@ action userMetadata showId showModel mPage = do
       }
 
 handler ::
-  Shows.Id ->
   Slug ->
   Maybe Int ->
   Satisfies 'UserMetadata.Host RoleAuth ->
   Maybe FlashMessage ->
   Maybe HxRequest ->
   AppM (Lucid.Html ())
-handler showId showSlug mPage host@(Satisfies _ auth) mFlash (foldHxReq -> hxRequest) =
+handler showSlug mPage host@(Satisfies _ auth) mFlash (foldHxReq -> hxRequest) =
   handleHtmlErrors "Show details" apiLinks.rootGet $ do
     showModel <- authorizeShow host showSlug
-    vd <- action auth.raMetadata showId showModel mPage
+    vd <- action auth.raMetadata showModel mPage
     lift $ renderShowDetails vd.sdvBackend hxRequest mFlash vd.sdvUserMetadata vd.sdvShowModel (Just vd.sdvPage)
 
 -- | Render show details page within dashboard frame

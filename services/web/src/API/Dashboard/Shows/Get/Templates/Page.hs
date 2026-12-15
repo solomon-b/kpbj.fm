@@ -35,7 +35,6 @@ import Data.Int (Int64)
 import Data.Maybe (isNothing)
 import Data.String.Interpolate (i)
 import Data.Text (Text)
-import Data.Text.Display (display)
 import Design (base, class_)
 import Design.Tokens qualified as Tokens
 import Domain.Types.Filter (Filter (..))
@@ -112,10 +111,11 @@ renderShowRow :: IsAdmin -> Bool -> Shows.ShowWithHostInfo -> Lucid.Html ()
 renderShowRow isAdmin deletedView showInfo =
   let showSlug = showInfo.swhiSlug
       showTitle = showInfo.swhiTitle
-      showDetailUri = Links.linkURI $ dashboardShowsLinks.detail showInfo.swhiId showSlug Nothing
+      showDetailUri = Links.linkURI $ dashboardShowsLinks.detail showSlug Nothing
       showDetailUrl = [i|/#{showDetailUri}|]
       showEditUrl = Links.linkURI $ dashboardShowsLinks.editGet showSlug
-      showDeleteUrl = [i|/dashboard/shows/#{display showSlug}|]
+      showDeleteUri = Links.linkURI $ dashboardShowsLinks.delete showSlug
+      showDeleteUrl = [i|/#{showDeleteUri}|]
       showRestoreUri = Links.linkURI $ dashboardShowsLinks.restorePost showSlug
       showRestoreUrl = [i|/#{showRestoreUri}|] :: Text
    in do

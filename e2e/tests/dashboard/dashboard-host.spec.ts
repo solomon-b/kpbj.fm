@@ -14,7 +14,7 @@ test.use({ storageState: HOST_AUTH });
 test.describe("Host dashboard", () => {
   test("sidebar shows the host groups, no staff group, and the host", async ({ page }) => {
     // Navigate directly to the host's show to skip the meta-refresh chain.
-    await page.goto("/dashboard/episodes/sunday-morning-jazz");
+    await page.goto("/dashboard/shows/sunday-morning-jazz/episodes");
     const sidebar = page.locator("aside");
 
     await expect(sidebar.getByText("My Show", { exact: true })).toBeVisible();
@@ -51,6 +51,6 @@ test.describe("Host dashboard", () => {
   test("an admin page redirects Host to dashboard home", async ({ page }) => {
     await page.goto("/dashboard/users");
     // Host gets NotAuthorized → redirected to /dashboard → meta-refresh to episodes.
-    await page.waitForURL(/\/dashboard\/episodes\//);
+    await page.waitForURL(/\/dashboard\/shows\/[^/]+\/episodes/);
   });
 });

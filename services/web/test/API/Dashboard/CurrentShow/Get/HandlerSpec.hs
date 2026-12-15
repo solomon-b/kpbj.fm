@@ -38,7 +38,7 @@ spec =
 test_episodesUrl :: TestDBConfig -> IO ()
 test_episodesUrl cfg = do
   result <- resolveForHost cfg "cg-episodes" SectionEpisodes Nothing
-  result `shouldBe` Just "dashboard/episodes/cg-episodes-alpha"
+  result `shouldBe` Just "dashboard/shows/cg-episodes-alpha/episodes"
 
 test_promosUrl :: TestDBConfig -> IO ()
 test_promosUrl cfg = do
@@ -53,7 +53,7 @@ test_settingsUrl cfg = do
 test_cookieNamesSecondShow :: TestDBConfig -> IO ()
 test_cookieNamesSecondShow cfg = do
   result <- resolveForHost cfg "cg-second" SectionEpisodes (Just "dashboard_show=cg-second-beta")
-  result `shouldBe` Just "dashboard/episodes/cg-second-beta"
+  result `shouldBe` Just "dashboard/shows/cg-second-beta/episodes"
 
 -- | A host with no shows gets nothing, even when the cookie names a show.
 test_noShowsGivesNothing :: TestDBConfig -> IO ()

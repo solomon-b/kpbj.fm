@@ -16,9 +16,9 @@ test.use({ storageState: ADMIN_AUTH });
 test.describe("Admin dashboard", () => {
   test.beforeEach(async ({ page }) => {
     // Navigate directly to a show-scoped page to skip the double
-    // meta-refresh chain (/dashboard → /dashboard/episodes → /dashboard/episodes/{slug}).
+    // meta-refresh chain (/dashboard → /dashboard/episodes → /dashboard/shows/{slug}/episodes).
     // "acoustic-sessions" is alphabetically first among mock shows.
-    await page.goto("/dashboard/episodes/acoustic-sessions");
+    await page.goto("/dashboard/shows/acoustic-sessions/episodes");
   });
 
   test("renders the frame and the full sidebar", async ({ page }) => {
@@ -70,7 +70,7 @@ test.describe("Admin dashboard", () => {
     expect(await selector.locator("option").count()).toBeGreaterThan(1);
 
     await selector.selectOption("sunday-morning-jazz");
-    await page.waitForURL(/\/dashboard\/episodes\/sunday-morning-jazz/);
+    await page.waitForURL(/\/dashboard\/shows\/sunday-morning-jazz\/episodes/);
   });
 
   test("sidebar links navigate to their pages", async ({ page }) => {

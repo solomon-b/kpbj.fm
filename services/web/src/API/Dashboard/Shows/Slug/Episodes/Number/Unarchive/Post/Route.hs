@@ -13,15 +13,16 @@ import Text.HTML (HTML)
 
 --------------------------------------------------------------------------------
 
--- | "POST /dashboard/episodes/:show_slug/:episode_number/unarchive"
+-- | "POST /dashboard/shows/:show_slug/episodes/:episode_number/unarchive"
 --
 -- Restore route for episodes. It clears @deleted_at@, so the episode returns to
 -- the public site. This reverses the Delete route above, and it carries the same
 -- staff restriction.
 type Route =
   "dashboard"
-    :> "episodes"
+    :> "shows"
     :> Servant.Capture "show_slug" Slug
+    :> "episodes"
     :> Servant.Capture "episode_number" Episodes.EpisodeNumber
     :> "unarchive"
     :> RequireRole "cookie-auth" 'Staff

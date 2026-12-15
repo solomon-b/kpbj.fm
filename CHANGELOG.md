@@ -19,6 +19,15 @@ All notable changes to KPBJ 95.9FM are documented in this file.
 
   Before the deploy, add the secret `google_staff_group_email` (the email of the Staff group) to `secrets/google.yaml`. Also add the scope `https://www.googleapis.com/auth/admin.directory.user.readonly` to the domain-wide delegation of the service account in the Google Admin console. Without the scope, the token request fails and the job changes nothing. The secret `google_group_email` keeps its name and holds the email of the Hosts group.
 
+- **The dashboard pages of a show are all under `/dashboard/shows/:show_slug`.** Before, the pages of one show used three prefixes, and the show detail page alone had the show ID in the path. The new paths are:
+  - Show detail: `/dashboard/shows/:show_slug`, before `/dashboard/shows/:show_id/:show_slug`.
+  - Episode list: `/dashboard/shows/:show_slug/episodes`, before `/dashboard/episodes/:show_slug`.
+  - Episode detail, edit, archive, and unarchive: `/dashboard/shows/:show_slug/episodes/:episode_number/...`, before `/dashboard/episodes/:show_slug/:episode_number/...`.
+  - Blog post list: `/dashboard/shows/:show_slug/blog`, before `/dashboard/blog/:show_slug`.
+  - New blog post, blog post detail, edit, and delete: `/dashboard/shows/:show_slug/blog/...`, before `/dashboard/blog/:show_slug/...`.
+
+  The show edit, delete, and restore routes, the new episode routes, and the promo routes were already under this prefix. The capture is `show_slug` in every route. `/dashboard/episodes` still sends the user to the episode list of the current show. The old paths now give 404, and no redirect sends them to the new paths. The episode edit form and the show list built two of these URLs as text. They now use `API.Links`. The e2e tests use the new paths.
+
 ### Fixed
 - **The analytics page writes no error for a range with no data.** For a range with no listener snapshots or no archive plays, the peak, the average, and the total plays failed with `UnexpectedNull`, and each page load wrote an error to the log. The aggregate returns one row with a NULL value, and the decoder did not accept the NULL. The queries now return `Nothing`, and the page shows 0 as before.
 

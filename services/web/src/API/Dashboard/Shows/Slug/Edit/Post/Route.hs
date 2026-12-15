@@ -103,11 +103,11 @@ instance FromMultipart Mem ShowEditForm where
 
 --------------------------------------------------------------------------------
 
--- | "POST /dashboard/shows/:slug/edit"
+-- | "POST /dashboard/shows/:show_slug/edit"
 type Route =
   "dashboard"
     :> "shows"
-    :> Servant.Capture "slug" Slug
+    :> Servant.Capture "show_slug" Slug
     :> "edit"
     :> RequireRole "cookie-auth" 'Host
     :> MultipartForm Mem ShowEditForm

@@ -12,11 +12,11 @@ import Text.HTML (HTML)
 
 --------------------------------------------------------------------------------
 
--- | "POST /dashboard/shows/:slug/restore"
+-- | "POST /dashboard/shows/:show_slug/restore"
 type Route =
   "dashboard"
     :> "shows"
-    :> Servant.Capture "slug" Slug
+    :> Servant.Capture "show_slug" Slug
     :> "restore"
     :> RequireRole "cookie-auth" 'Admin
     :> Servant.Post '[HTML] (Lucid.Html ())

@@ -18,7 +18,6 @@ import Data.Set (Set)
 import Data.String.Interpolate (i)
 import Data.Text (Text)
 import Data.Text qualified as Text
-import Data.Text.Display (display)
 import Data.Time (TimeOfDay (..))
 import Design (base, class_)
 import Design.Tokens qualified as Tokens
@@ -43,6 +42,9 @@ dashboardShowsGetUrl = Links.linkURI $ apiLinks.dashboard.admin.shows.list Nothi
 showGetUrl :: Slug -> Links.URI
 showGetUrl slug = Links.linkURI $ apiLinks.shows.detail slug Nothing
 
+showEditPostUrl :: Slug -> Links.URI
+showEditPostUrl slug = Links.linkURI $ apiLinks.dashboard.admin.shows.editPost slug
+
 --------------------------------------------------------------------------------
 
 -- | Show edit template using V2 FormBuilder
@@ -52,7 +54,7 @@ template backend showModel userMeta isStaff schedulesJson eligibleHosts currentH
   renderForm config form
   where
     showSlug = showModel.slug
-    postUrl = [i|/dashboard/shows/#{display showSlug}/edit|]
+    postUrl = [i|/#{showEditPostUrl showSlug}|]
     logoUrl = maybe "" (buildMediaUrl backend) showModel.logoUrl
 
     config :: FormConfig

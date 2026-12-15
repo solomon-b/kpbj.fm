@@ -12,10 +12,10 @@ import Text.HTML (HTML)
 
 --------------------------------------------------------------------------------
 
--- | "DELETE /dashboard/shows/:slug"
+-- | "DELETE /dashboard/shows/:show_slug"
 type Route =
   "dashboard"
     :> "shows"
-    :> Servant.Capture "slug" Slug
+    :> Servant.Capture "show_slug" Slug
     :> RequireRole "cookie-auth" 'Admin
     :> Servant.Delete '[HTML] (Lucid.Html ())

@@ -92,8 +92,8 @@ data ParsedScheduleSlot = ParsedScheduleSlot
 --------------------------------------------------------------------------------
 
 -- URL helpers
-dashboardShowDetailUrl :: Shows.Id -> Slug -> Links.URI
-dashboardShowDetailUrl showId slug = Links.linkURI $ dashboardShowsLinks.detail showId slug Nothing
+dashboardShowDetailUrl :: Slug -> Links.URI
+dashboardShowDetailUrl slug = Links.linkURI $ dashboardShowsLinks.detail slug Nothing
 
 -- | Process logo file upload
 processShowArtworkUploads ::
@@ -128,8 +128,8 @@ handler ::
 handler slug host@(Satisfies _ auth) editForm =
   handleRedirectErrors "Show edit" (dashboardShowsLinks.editGet slug) $ do
     void $ authorizeShow host slug
-    (showId, newSlug, unscheduledEpisodes) <- action auth.raMetadata slug editForm
-    let showUrl = [i|/#{dashboardShowDetailUrl showId newSlug}|] :: Text
+    (_, newSlug, unscheduledEpisodes) <- action auth.raMetadata slug editForm
+    let showUrl = [i|/#{dashboardShowDetailUrl newSlug}|] :: Text
         flash = scheduleUpdateFlash unscheduledEpisodes
     pure $ Servant.addHeader showUrl $ Servant.addHeader (flashCookie (Just flash)) Servant.NoContent
 

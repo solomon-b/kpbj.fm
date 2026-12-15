@@ -15,11 +15,12 @@ import Text.HTML (HTML)
 
 --------------------------------------------------------------------------------
 
--- | "GET /dashboard/episodes/:slug"
+-- | "GET /dashboard/shows/:show_slug/episodes"
 type Route =
   "dashboard"
+    :> "shows"
+    :> Servant.Capture "show_slug" Slug
     :> "episodes"
-    :> Servant.Capture "slug" Slug
     :> Servant.QueryParam "page" Int64
     :> RequireRole "cookie-auth" 'Host
     :> ReadFlash

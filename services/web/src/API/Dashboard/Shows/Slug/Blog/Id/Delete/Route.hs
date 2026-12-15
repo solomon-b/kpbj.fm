@@ -13,11 +13,12 @@ import Text.HTML (HTML)
 
 --------------------------------------------------------------------------------
 
--- | "DELETE /dashboard/blog/:show_slug/:post_id"
+-- | "DELETE /dashboard/shows/:show_slug/blog/:post_id"
 type Route =
   "dashboard"
-    :> "blog"
+    :> "shows"
     :> Servant.Capture "show_slug" Slug
+    :> "blog"
     :> Servant.Capture "post_id" ShowBlogPosts.Id
     :> RequireRole "cookie-auth" 'Host
     :> Servant.Delete '[HTML] (Lucid.Html ())
