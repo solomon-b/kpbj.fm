@@ -9,7 +9,7 @@ where
 --------------------------------------------------------------------------------
 
 import API.Dashboard.Shows.Slug.Blog.Get.Templates.BlogPostRow (renderStatusBadge)
-import API.Links (dashboardBlogsLinks)
+import API.Links (dashboardShowBlogLinks)
 import API.Types
 import App.Dashboard.Page qualified as Dashboard
 import Component.Badge qualified as Badge
@@ -36,20 +36,20 @@ import Servant.Links qualified as Links
 --------------------------------------------------------------------------------
 
 dashboardBlogsGetUrl :: Shows.Model -> Links.URI
-dashboardBlogsGetUrl showModel = Links.linkURI $ dashboardBlogsLinks.list showModel.slug Nothing
+dashboardBlogsGetUrl showModel = Links.linkURI $ dashboardShowBlogLinks.list showModel.slug Nothing
 
 blogEditGetUrl :: Slug -> ShowBlogPosts.Id -> Links.URI
-blogEditGetUrl showSlug postId = Links.linkURI $ dashboardBlogsLinks.editGet showSlug postId
+blogEditGetUrl showSlug postId = Links.linkURI $ dashboardShowBlogLinks.editGet showSlug postId
 
 blogDeleteUrl :: Slug -> ShowBlogPosts.Id -> Links.URI
-blogDeleteUrl showSlug postId = Links.linkURI $ dashboardBlogsLinks.delete showSlug postId
+blogDeleteUrl showSlug postId = Links.linkURI $ dashboardShowBlogLinks.delete showSlug postId
 
 --------------------------------------------------------------------------------
 
 -- | The button that opens the new post form.
 newPostButton :: Shows.Model -> Lucid.Html ()
 newPostButton showModel =
-  let newBlogUrl = Links.linkURI $ dashboardBlogsLinks.newGet showModel.slug
+  let newBlogUrl = Links.linkURI $ dashboardShowBlogLinks.newGet showModel.slug
    in TopBar.action [i|/#{newBlogUrl}|] "New Post"
 
 -- | Dashboard blog post detail template

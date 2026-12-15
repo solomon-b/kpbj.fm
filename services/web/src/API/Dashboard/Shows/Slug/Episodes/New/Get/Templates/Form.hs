@@ -7,7 +7,7 @@ where
 
 --------------------------------------------------------------------------------
 
-import API.Links (dashboardEpisodesLinks, dashboardShowsLinks, rootLink)
+import API.Links (dashboardShowEpisodesLinks, rootLink)
 import API.Types
 import Component.Form.Hints (markdownHint)
 import Component.Form.ScheduleSlot (SlotChoice (..), scheduleSlotField)
@@ -25,7 +25,7 @@ import Servant.Links qualified as Links
 --------------------------------------------------------------------------------
 
 episodesNewPostUrl :: Slug -> Links.URI
-episodesNewPostUrl showSlug = Links.linkURI $ dashboardShowsLinks.episodeNewPost showSlug
+episodesNewPostUrl showSlug = Links.linkURI $ dashboardShowEpisodesLinks.newPost showSlug
 
 --------------------------------------------------------------------------------
 
@@ -42,7 +42,7 @@ episodeUploadForm uploadUrl showModel upcomingDates _userMeta = do
   where
     postUrl = [i|/#{episodesNewPostUrl (Shows.slug showModel)}|]
     -- Cancel goes back to the episodes list of the show, as on the edit page.
-    cancelUrl = rootLink $ dashboardEpisodesLinks.list (Shows.slug showModel) Nothing
+    cancelUrl = rootLink $ dashboardShowEpisodesLinks.list (Shows.slug showModel) Nothing
 
     config :: FormConfig
     config =

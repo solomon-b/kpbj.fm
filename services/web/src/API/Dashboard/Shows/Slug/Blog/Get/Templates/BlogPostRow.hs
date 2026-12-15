@@ -9,7 +9,7 @@ where
 
 --------------------------------------------------------------------------------
 
-import API.Links (dashboardBlogsLinks)
+import API.Links (dashboardShowBlogLinks)
 import API.Types
 import Component.Badge qualified as Badge
 import Component.Button ((&))
@@ -32,13 +32,13 @@ import Servant.Links qualified as Links
 --------------------------------------------------------------------------------
 
 dashboardBlogPostGetUrl :: Slug -> ShowBlogPosts.Id -> Links.URI
-dashboardBlogPostGetUrl showSlug postId = Links.linkURI $ dashboardBlogsLinks.detail showSlug postId
+dashboardBlogPostGetUrl showSlug postId = Links.linkURI $ dashboardShowBlogLinks.detail showSlug postId
 
 dashboardBlogEditGetUrl :: Slug -> ShowBlogPosts.Id -> Links.URI
-dashboardBlogEditGetUrl showSlug postId = Links.linkURI $ dashboardBlogsLinks.editGet showSlug postId
+dashboardBlogEditGetUrl showSlug postId = Links.linkURI $ dashboardShowBlogLinks.editGet showSlug postId
 
 dashboardBlogDeleteUrl :: Slug -> ShowBlogPosts.Id -> Links.URI
-dashboardBlogDeleteUrl showSlug postId = Links.linkURI $ dashboardBlogsLinks.delete showSlug postId
+dashboardBlogDeleteUrl showSlug postId = Links.linkURI $ dashboardShowBlogLinks.delete showSlug postId
 
 --------------------------------------------------------------------------------
 

@@ -13,7 +13,7 @@ where
 --------------------------------------------------------------------------------
 
 import API.Dashboard.Shows.Slug.Blog.Get.Templates.BlogPostRow (renderBlogPostTableRow)
-import API.Links (dashboardBlogsLinks)
+import API.Links (dashboardShowBlogLinks)
 import API.Types
 import Component.Table (renderTableFragment)
 import Data.Int (Int64)
@@ -43,4 +43,4 @@ renderItemsFragment showModel posts currentPage hasMore =
     (mapM_ (renderBlogPostTableRow showModel) posts)
   where
     nextPageUrl :: Links.URI
-    nextPageUrl = Links.linkURI $ dashboardBlogsLinks.list showModel.slug (Just (currentPage + 1))
+    nextPageUrl = Links.linkURI $ dashboardShowBlogLinks.list showModel.slug (Just (currentPage + 1))

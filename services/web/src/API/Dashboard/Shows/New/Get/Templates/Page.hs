@@ -27,10 +27,10 @@ import Servant.Links qualified as Links
 --------------------------------------------------------------------------------
 
 dashboardShowsGetUrl :: Links.URI
-dashboardShowsGetUrl = Links.linkURI $ apiLinks.dashboard.admin.shows.list Nothing Nothing Nothing False
+dashboardShowsGetUrl = Links.linkURI $ apiLinks.dashboard.shows.list Nothing Nothing Nothing False
 
 dashboardShowsNewPostUrl :: Links.URI
-dashboardShowsNewPostUrl = Links.linkURI apiLinks.dashboard.admin.shows.newPost
+dashboardShowsNewPostUrl = Links.linkURI apiLinks.dashboard.shows.newPost
 
 --------------------------------------------------------------------------------
 

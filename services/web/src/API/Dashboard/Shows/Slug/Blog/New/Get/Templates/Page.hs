@@ -7,7 +7,7 @@ where
 
 --------------------------------------------------------------------------------
 
-import API.Links (dashboardBlogsLinks, showsLinks)
+import API.Links (dashboardShowBlogLinks, showsLinks)
 import API.Types
 import Component.Card qualified as Card
 import Component.Form.Hints (markdownHint, plainTextHint)
@@ -23,10 +23,10 @@ import Servant.Links qualified as Links
 --------------------------------------------------------------------------------
 
 dashboardBlogsGetUrl :: Shows.Model -> Links.URI
-dashboardBlogsGetUrl showModel = Links.linkURI $ dashboardBlogsLinks.list (Shows.slug showModel) Nothing
+dashboardBlogsGetUrl showModel = Links.linkURI $ dashboardShowBlogLinks.list (Shows.slug showModel) Nothing
 
 dashboardBlogsNewPostUrl :: Shows.Model -> Links.URI
-dashboardBlogsNewPostUrl showModel = Links.linkURI $ dashboardBlogsLinks.newPost (Shows.slug showModel)
+dashboardBlogsNewPostUrl showModel = Links.linkURI $ dashboardShowBlogLinks.newPost (Shows.slug showModel)
 
 showGetUrl :: Shows.Model -> Links.URI
 showGetUrl showModel = Links.linkURI $ showsLinks.detail (Shows.slug showModel) Nothing

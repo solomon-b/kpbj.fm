@@ -6,7 +6,7 @@ module API.Dashboard.Shows.Slug.Episodes.Number.Edit.Post.Handler where
 --------------------------------------------------------------------------------
 
 import API.Dashboard.Shows.Slug.Episodes.Number.Edit.Post.Route (EpisodeEditForm (..), TrackInfo (..))
-import API.Links (dashboardEpisodesLinks, rootLink)
+import API.Links (dashboardShowEpisodesLinks, rootLink)
 import API.Types
 import App.Auth.Roles (RoleAuth, Satisfies (..))
 import App.Handler.Error (HandlerError, handleRedirectErrors, throwDatabaseError, throwHandlerFailure, throwNotAuthorized, throwNotFound, throwValidationError)
@@ -64,9 +64,9 @@ handler ::
   EpisodeEditForm ->
   AppM (Servant.Headers '[Servant.Header "HX-Redirect" Text, Servant.Header "Set-Cookie" Text] Servant.NoContent)
 handler showSlug episodeNumber (Satisfies _ auth) editForm =
-  handleRedirectErrors "Episode update" (dashboardEpisodesLinks.editGet showSlug episodeNumber) $ do
+  handleRedirectErrors "Episode update" (dashboardShowEpisodesLinks.editGet showSlug episodeNumber) $ do
     warnings <- action auth.raUser auth.raMetadata showSlug episodeNumber editForm
-    let listUrl = rootLink $ dashboardEpisodesLinks.list showSlug Nothing
+    let listUrl = rootLink $ dashboardShowEpisodesLinks.list showSlug Nothing
         flash = makeSuccessFlash warnings
     pure $ Servant.addHeader listUrl $ Servant.addHeader (flashCookie (Just flash)) Servant.NoContent
 

@@ -9,7 +9,7 @@ where
 --------------------------------------------------------------------------------
 
 import API.Dashboard.Shows.Slug.Episodes.Get.Templates.EpisodeRow (renderEpisodeTableRow)
-import API.Links (dashboardEpisodesLinks, dashboardShowsLinks)
+import API.Links (dashboardShowEpisodesLinks)
 import API.Types
 import App.Dashboard.Page qualified as Dashboard
 import Component.Card qualified as Card
@@ -61,7 +61,7 @@ template userMeta selectedShow episodes schedules nextShow currentPage hasMore =
 -- | The button that opens the new episode form.
 renderNewEpisodeButton :: Shows.Model -> Lucid.Html ()
 renderNewEpisodeButton showModel =
-  let uploadUrl = Links.linkURI $ dashboardShowsLinks.episodeNewGet showModel.slug
+  let uploadUrl = Links.linkURI $ dashboardShowEpisodesLinks.newGet showModel.slug
    in TopBar.action [i|/#{uploadUrl}|] "New Episode"
 
 -- | The schedule of the show, its next air date, and the episode count.
@@ -123,9 +123,9 @@ renderEpisodesSection userMeta selectedShow episodes currentPage hasMore = do
           (mapM_ (renderEpisodeTableRow userMeta showModel) episodes)
   where
     nextPageUrl :: Shows.Model -> Links.URI
-    nextPageUrl showModel = Links.linkURI $ dashboardEpisodesLinks.list showModel.slug (Just (currentPage + 1))
+    nextPageUrl showModel = Links.linkURI $ dashboardShowEpisodesLinks.list showModel.slug (Just (currentPage + 1))
     prevPageUrl :: Shows.Model -> Links.URI
-    prevPageUrl showModel = Links.linkURI $ dashboardEpisodesLinks.list showModel.slug (Just (currentPage - 1))
+    prevPageUrl showModel = Links.linkURI $ dashboardShowEpisodesLinks.list showModel.slug (Just (currentPage - 1))
 
 -- | Empty state when no episodes exist
 renderEmptyState :: Lucid.Html ()

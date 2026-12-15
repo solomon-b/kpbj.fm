@@ -9,7 +9,7 @@ where
 
 --------------------------------------------------------------------------------
 
-import API.Links (dashboardEpisodesLinks, rootLink)
+import API.Links (dashboardShowEpisodesLinks, rootLink)
 import API.Types
 import Component.AudioPlayer.Waveform qualified as WaveformPlayer
 import Component.Card qualified as Card
@@ -131,7 +131,7 @@ renderEpisodeTitle showModel episode =
       ("Episode " <> Lucid.toHtml (show episode.episodeNumber))
   where
     detailUrl :: Text
-    detailUrl = rootLink $ dashboardEpisodesLinks.detail showModel.slug episode.episodeNumber
+    detailUrl = rootLink $ dashboardShowEpisodesLinks.detail showModel.slug episode.episodeNumber
 
 -- | The air date and the length of an episode.
 renderAirLine :: Episodes.Model -> Lucid.Html ()

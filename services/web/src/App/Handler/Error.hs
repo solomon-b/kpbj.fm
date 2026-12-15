@@ -227,7 +227,7 @@ handlePublicErrors actionName hxRequest renderInline action =
 --
 -- @
 -- handler (Satisfies _ auth) editForm =
---   handleRedirectErrors "Episode edit" (dashboardEpisodesLinks.list showSlug Nothing) $ do
+--   handleRedirectErrors "Episode edit" (dashboardShowEpisodesLinks.list showSlug Nothing) $ do
 --     action auth.raUser auth.raMetadata editForm
 --     let flash = FlashMessage Success "Updated" "..."
 --     pure $ Servant.addHeader detailUrl $ Servant.addHeader (flashCookie (Just flash)) Servant.NoContent

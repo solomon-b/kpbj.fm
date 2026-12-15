@@ -4,8 +4,8 @@ module API.Dashboard.Shows.Slug.Episodes.New.Get.TemplatesSpec (spec) where
 --------------------------------------------------------------------------------
 
 import API.Dashboard.Shows.Slug.Episodes.New.Get.Templates.Form (episodeUploadForm)
-import API.Links (dashboardEpisodesLinks, rootLink)
-import API.Types (DashboardEpisodesRoutes (..))
+import API.Links (dashboardShowEpisodesLinks, rootLink)
+import API.Types (DashboardShowEpisodesRoutes (..))
 import Data.Text.Lazy qualified as Lazy
 import Effects.Database.Tables.ShowSchedule qualified as ShowSchedule
 import Effects.Database.Tables.Shows qualified as Shows
@@ -52,7 +52,7 @@ spec = describe "API.Dashboard.Shows.Slug.Episodes.New.Get.Templates" $ do
       html `shouldSatisfy` Lazy.isInfixOf ">TRACK LISTING</h2>"
 
     it "goes back to the episodes list of the show on cancel" $
-      html `shouldSatisfy` Lazy.isInfixOf (Lazy.fromStrict (rootLink (dashboardEpisodesLinks.list (Shows.slug sampleShow) Nothing)))
+      html `shouldSatisfy` Lazy.isInfixOf (Lazy.fromStrict (rootLink (dashboardShowEpisodesLinks.list (Shows.slug sampleShow) Nothing)))
 
 --------------------------------------------------------------------------------
 
