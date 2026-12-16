@@ -618,7 +618,9 @@ library
     API.Webhooks.Stripe.Post.Route
     API.Webhooks.Stripe.Post.Handler
     App.Analytics
+    App.Auth.ResourceGate
     App.Auth.Roles
+    App.Auth.ShowGate
     App.BaseUrl
     App.ClientIp
     App.Common

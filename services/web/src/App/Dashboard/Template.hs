@@ -3,14 +3,16 @@ module App.Dashboard.Template
   ( renderDashboardPage,
     renderDashboardTemplate,
     renderDashboardNarrowTemplate,
+    forShow,
   )
 where
 
 --------------------------------------------------------------------------------
 
-import App.Dashboard.CurrentShow (fetchDashboardShows)
+import App.Auth.Roles (RoleAuth)
+import App.Auth.ShowGate (AuthorizedShow, getAuthorizedShow, getManagedShows)
 import App.Dashboard.Page (Page, narrow, page)
-import App.Dashboard.ShowContext (ShowContext (..))
+import App.Dashboard.ShowContext (ShowContext (..), selectorShows)
 import App.Monad (AppM)
 import Component.DashboardFrame (DashboardNav)
 import Component.DashboardFrame qualified as DashboardFrame
@@ -22,6 +24,16 @@ import Effects.Database.Tables.UserMetadata qualified as UserMetadata
 import Lucid qualified
 
 --------------------------------------------------------------------------------
+
+-- | The context of a page about one show, for the user of the request.
+--
+-- The options of the show selector come from the shows that the show gate
+-- loaded for its check, so the page runs no query for them.
+forShow :: RoleAuth r -> AuthorizedShow -> ShowContext
+forShow auth authorized =
+  ForShow
+    (getAuthorizedShow authorized)
+    (selectorShows auth.raMetadata.mUserRole (getManagedShows authorized))
 
 -- | Render a dashboard page that supplies nothing for the top bar.
 --
@@ -66,7 +78,7 @@ renderDashboardNarrowTemplate hxRequest mFlash userMetadata showContext activeNa
 -- a page about a show has the cookie script in front of it.
 --
 -- The top bar needs the options of the show selector only for a page about a
--- show, so only that case runs the query. It runs for both request types.
+-- show. 'ForShow' holds them, so this function runs no query.
 --
 -- The template of the page builds the 'Page'. A handler does not build a
 -- part of the top bar.
@@ -80,17 +92,13 @@ renderDashboardPage ::
   DashboardNav ->
   Page ->
   AppM (Lucid.Html ())
-renderDashboardPage hxRequest mFlash userMetadata showContext activeNav templateContent = do
-  selectorShows <- case showContext of
-    NoShow -> pure []
-    ForShow _ -> fetchDashboardShows userMetadata
+renderDashboardPage hxRequest mFlash userMetadata showContext activeNav templateContent =
   case hxRequest of
     IsHxRequest ->
       pure $
         DashboardFrame.htmxResponse
           userMetadata
           showContext
-          selectorShows
           activeNav
           templateContent
     IsNotHxRequest -> do
@@ -100,6 +108,5 @@ renderDashboardPage hxRequest mFlash userMetadata showContext activeNav template
         userMetadata
         mFlash
         showContext
-        selectorShows
         activeNav
         templateContent

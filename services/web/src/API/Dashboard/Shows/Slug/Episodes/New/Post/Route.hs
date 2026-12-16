@@ -2,15 +2,14 @@ module API.Dashboard.Shows.Slug.Episodes.New.Post.Route where
 
 --------------------------------------------------------------------------------
 
+import App.Auth.ShowGate (ShowGate)
 import Data.Aeson (FromJSON, ToJSON)
 import Data.Text (Text)
 import Data.Text qualified as Text
-import Domain.Types.Slug (Slug)
 import Effects.Database.Tables.UserMetadata (UserRole (..))
 import GHC.Generics (Generic)
 import Servant ((:>))
 import Servant qualified
-import Servant.Auth.Roles (RequireRole)
 import Servant.Multipart (FileData, FromMultipart, Mem, MultipartForm, fdFileName, fromMultipart, lookupFile, lookupInput)
 import Text.HTML (HTML)
 
@@ -20,10 +19,9 @@ import Text.HTML (HTML)
 type Route =
   "dashboard"
     :> "shows"
-    :> Servant.Capture "show_slug" Slug
+    :> ShowGate 'Host
     :> "episodes"
     :> "new"
-    :> RequireRole "cookie-auth" 'Host
     :> MultipartForm Mem EpisodeUploadForm
     :> Servant.Post '[HTML] (Servant.Headers '[Servant.Header "HX-Redirect" Text, Servant.Header "Set-Cookie" Text] Servant.NoContent)
 

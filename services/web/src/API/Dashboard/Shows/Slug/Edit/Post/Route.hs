@@ -2,6 +2,7 @@ module API.Dashboard.Shows.Slug.Edit.Post.Route where
 
 --------------------------------------------------------------------------------
 
+import App.Auth.ShowGate (ShowGate)
 import Data.Aeson (FromJSON, ToJSON)
 import Data.Either (fromRight)
 import Data.Int (Int64)
@@ -9,13 +10,11 @@ import Data.Maybe (mapMaybe)
 import Data.Text (Text)
 import Data.Text qualified as Text
 import Data.Text.Read qualified as Text.Read
-import Domain.Types.Slug (Slug)
 import Effects.Database.Tables.User qualified as User
 import Effects.Database.Tables.UserMetadata (UserRole (..))
 import GHC.Generics (Generic)
 import Servant ((:>))
 import Servant qualified
-import Servant.Auth.Roles (RequireRole)
 import Servant.Multipart
   ( FileData,
     FromMultipart,
@@ -107,8 +106,7 @@ instance FromMultipart Mem ShowEditForm where
 type Route =
   "dashboard"
     :> "shows"
-    :> Servant.Capture "show_slug" Slug
+    :> ShowGate 'Host
     :> "edit"
-    :> RequireRole "cookie-auth" 'Host
     :> MultipartForm Mem ShowEditForm
     :> Servant.Post '[HTML] (Servant.Headers '[Servant.Header "HX-Redirect" Text, Servant.Header "Set-Cookie" Text] Servant.NoContent)

@@ -7,7 +7,7 @@ module API.Dashboard.Shows.Slug.Episodes.Number.Edit.Post.HandlerSpec where
 
 import API.Dashboard.Shows.Slug.Episodes.Number.Edit.Post.Handler (action)
 import API.Dashboard.Shows.Slug.Episodes.Number.Edit.Post.Route (EpisodeEditForm (..))
-import App.Handler.Combinators (AuthorizedShow, unsafeAuthorizedShow)
+import App.Auth.ShowGate (AuthorizedShow, unsafeAuthorizedShow)
 import App.Handler.Error (HandlerError (..))
 import Control.Monad.IO.Class (liftIO)
 import Control.Monad.Trans.Except (runExceptT)
@@ -67,7 +67,7 @@ descriptionEditForm desc =
 --------------------------------------------------------------------------------
 
 -- | The show of the slug, wrapped with no access check. The handler gets it
--- from 'App.Handler.Combinators.authorizeShow' before 'action' runs.
+-- from 'App.Auth.ShowGate.ShowGate' before 'action' runs.
 authorizedShowFor :: Slug -> AppM AuthorizedShow
 authorizedShowFor showSlug = do
   result <-

@@ -9,7 +9,7 @@ import API.Dashboard.Shows.Slug.Episodes.Number.Edit.Post.Route (EpisodeEditForm
 import API.Links (dashboardShowEpisodesLinks, rootLink)
 import API.Types
 import App.Auth.Roles (RoleAuth, Satisfies (..))
-import App.Handler.Combinators (AuthorizedShow, authorizeShow, getAuthorizedShow)
+import App.Auth.ShowGate (AuthorizedShow, getAuthorizedShow)
 import App.Handler.Error (HandlerError, handleRedirectErrors, throwDatabaseError, throwHandlerFailure, throwNotFound, throwValidationError)
 import App.Monad (AppM)
 import Component.Banner (BannerType (..))
@@ -56,23 +56,25 @@ import Utils (fromRightM)
 
 -- | Servant handler: thin glue composing action + redirect.
 handler ::
-  Slug ->
-  Episodes.EpisodeNumber ->
   Satisfies 'UserMetadata.Host RoleAuth ->
+  AuthorizedShow ->
+  Episodes.EpisodeNumber ->
   EpisodeEditForm ->
   AppM (Servant.Headers '[Servant.Header "HX-Redirect" Text, Servant.Header "Set-Cookie" Text] Servant.NoContent)
-handler showSlug episodeNumber host@(Satisfies _ auth) editForm =
+handler (Satisfies _ auth) authorized episodeNumber editForm =
   handleRedirectErrors "Episode update" (dashboardShowEpisodesLinks.editGet showSlug episodeNumber) $ do
-    authorized <- authorizeShow host showSlug
     warnings <- action auth.raUser auth.raMetadata authorized episodeNumber editForm
     let listUrl = rootLink $ dashboardShowEpisodesLinks.list showSlug Nothing
         flash = makeSuccessFlash warnings
     pure $ Servant.addHeader listUrl $ Servant.addHeader (flashCookie (Just flash)) Servant.NoContent
+  where
+    showSlug :: Slug
+    showSlug = Shows.slug (getAuthorizedShow authorized)
 
 --------------------------------------------------------------------------------
 
 -- | Business logic: fetch and update an episode of a show that
--- 'authorizeShow' checked.
+-- the show gate checked.
 --
 -- Returns a list of warning messages from optional updates (file uploads,
 -- schedule changes, track updates). An empty list means everything succeeded.

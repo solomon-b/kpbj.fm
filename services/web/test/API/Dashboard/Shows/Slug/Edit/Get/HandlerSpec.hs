@@ -5,7 +5,7 @@ module API.Dashboard.Shows.Slug.Edit.Get.HandlerSpec where
 --------------------------------------------------------------------------------
 
 import API.Dashboard.Shows.Slug.Edit.Get.Handler (ShowEditViewData (..), action)
-import App.Handler.Combinators (unsafeAuthorizedShow)
+import App.Auth.ShowGate (unsafeAuthorizedShow)
 import Control.Monad.IO.Class (liftIO)
 import Control.Monad.Trans.Except (runExceptT)
 import Effects.Database.Class (MonadDB (..))

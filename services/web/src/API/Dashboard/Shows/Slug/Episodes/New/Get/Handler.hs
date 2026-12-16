@@ -9,11 +9,10 @@ import API.Dashboard.Shows.Slug.Episodes.New.Get.Templates.Form (episodeUploadFo
 import API.Links (apiLinks)
 import API.Types
 import App.Auth.Roles (RoleAuth, Satisfies (..))
+import App.Auth.ShowGate (AuthorizedShow, getAuthorizedShow)
 import App.Config (Environment)
-import App.Dashboard.ShowContext (ShowContext (..))
-import App.Dashboard.Template (renderDashboardNarrowTemplate)
+import App.Dashboard.Template (forShow, renderDashboardNarrowTemplate)
 import App.Domains (audioUploadUrl)
-import App.Handler.Combinators (AuthorizedShow, authorizeShow, getAuthorizedShow)
 import App.Handler.Error (HandlerError, handleHtmlErrors)
 import App.Monad (AppM)
 import Component.DashboardFrame (DashboardNav (..))
@@ -25,7 +24,6 @@ import Data.Either (fromRight)
 import Data.Has qualified as Has
 import Data.Text (Text)
 import Domain.Types.HxRequest (HxRequest, foldHxReq)
-import Domain.Types.Slug (Slug)
 import Effects.Database.Execute (execQuery)
 import Effects.Database.Tables.ShowSchedule qualified as ShowSchedule
 import Effects.Database.Tables.Shows qualified as Shows
@@ -42,7 +40,7 @@ data EpisodeNewGetViewData = EpisodeNewGetViewData
     engvUploadUrl :: Text
   }
 
--- | Business logic: fetch the upcoming dates of a show that 'authorizeShow'
+-- | Business logic: fetch the upcoming dates of a show that the show gate
 -- checked.
 action ::
   UserMetadata.Model ->
@@ -67,17 +65,16 @@ action userMetadata authorized = do
       }
 
 handler ::
-  Slug ->
   Satisfies 'UserMetadata.Host RoleAuth ->
+  AuthorizedShow ->
   Maybe FlashMessage ->
   Maybe HxRequest ->
   AppM (Lucid.Html ())
-handler showSlug host@(Satisfies _ auth) mFlash (foldHxReq -> hxRequest) =
+handler (Satisfies _ auth) authorized mFlash (foldHxReq -> hxRequest) =
   handleHtmlErrors "Episode upload form" apiLinks.rootGet $ do
-    authorized <- authorizeShow host showSlug
     vd <- action auth.raMetadata authorized
     let content = episodeUploadForm vd.engvUploadUrl vd.engvShowModel vd.engvUpcomingDates vd.engvUserMetadata
-    lift $ renderDashboardNarrowTemplate hxRequest mFlash vd.engvUserMetadata (ForShow vd.engvShowModel) NavEpisodes content
+    lift $ renderDashboardNarrowTemplate hxRequest mFlash vd.engvUserMetadata (forShow auth authorized) NavEpisodes content
 
 -- | Fetch upcoming unscheduled dates for a show
 fetchUpcomingDates ::

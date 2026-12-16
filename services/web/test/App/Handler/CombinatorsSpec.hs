@@ -1,8 +1,8 @@
 -- | Integration tests for "App.Handler.Combinators".
 --
 -- The role gates of "App.Auth.Roles" check roles and suspension, and
--- "App.Auth.GateSpec" tests them with 'App.Handler.Combinators.authorizeShow'.
--- This module tests the validation helpers.
+-- "App.Auth.GateSpec" tests them with the show gate. This module tests the
+-- validation helpers.
 module App.Handler.CombinatorsSpec (spec) where
 
 --------------------------------------------------------------------------------

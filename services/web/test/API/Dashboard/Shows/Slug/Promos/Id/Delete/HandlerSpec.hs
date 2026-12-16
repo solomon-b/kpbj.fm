@@ -3,7 +3,7 @@ module API.Dashboard.Shows.Slug.Promos.Id.Delete.HandlerSpec where
 --------------------------------------------------------------------------------
 
 import API.Dashboard.Shows.Slug.Promos.Id.Delete.Handler (action)
-import App.Handler.Combinators (unsafeAuthorizedShow)
+import App.Auth.ShowGate (unsafeAuthorizedShow)
 import App.Handler.Error (HandlerError (..))
 import Control.Monad.IO.Class (liftIO)
 import Control.Monad.Trans.Except (runExceptT)
@@ -35,7 +35,7 @@ spec =
 --------------------------------------------------------------------------------
 
 -- | The rows every case needs. The handler checks access to the show with
--- 'App.Handler.Combinators.authorizeShow' before 'action' runs.
+-- 'App.Auth.ShowGate.ShowGate' before 'action' runs.
 data Fixture = Fixture
   { fxNightShift :: Shows.Model,
     fxMorningGlory :: Shows.Model,

@@ -11,12 +11,11 @@ where
 --------------------------------------------------------------------------------
 
 import App.Auth.Roles (RoleAuth, Satisfies)
-import App.Handler.Combinators (AuthorizedShow, authorizeShow, getAuthorizedShow)
+import App.Auth.ShowGate (AuthorizedShow, getAuthorizedShow)
 import App.Handler.Error (HandlerError, handleBannerErrors, throwDatabaseError, throwNotFound)
 import App.Monad (AppM)
 import Component.Banner (BannerType (..), renderBanner)
 import Control.Monad.Trans.Except (ExceptT)
-import Domain.Types.Slug (Slug)
 import Effects.Database.Execute (execQuery)
 import Effects.Database.Tables.BreakItems qualified as BreakItems
 import Effects.Database.Tables.Shows qualified as Shows
@@ -28,16 +27,15 @@ import Utils (fromMaybeM, fromRightM)
 --------------------------------------------------------------------------------
 
 -- | Servant handler: check access to the show, run the action, and render.
-handler :: Slug -> BreakItems.Id -> Satisfies 'UserMetadata.Host RoleAuth -> AppM (Lucid.Html ())
-handler showSlug promoId host =
+handler :: Satisfies 'UserMetadata.Host RoleAuth -> AuthorizedShow -> BreakItems.Id -> AppM (Lucid.Html ())
+handler _ authorized promoId =
   handleBannerErrors "Show promo withdraw" $ do
-    authorized <- authorizeShow host showSlug
     action authorized promoId
     pure $ do
       mempty
       renderBanner Success "Promo Withdrawn" "It will not air."
 
--- | Business logic: soft delete a promo of a show that 'authorizeShow'
+-- | Business logic: soft delete a promo of a show that the show gate
 -- checked.
 --
 -- The promo must belong to that show. So a host cannot withdraw the promo of

@@ -5,7 +5,7 @@ module API.Dashboard.Shows.Slug.Blog.Id.Get.HandlerSpec where
 --------------------------------------------------------------------------------
 
 import API.Dashboard.Shows.Slug.Blog.Id.Get.Handler (BlogDetailViewData (..), action)
-import App.Handler.Combinators (unsafeAuthorizedShow)
+import App.Auth.ShowGate (unsafeAuthorizedShow)
 import App.Handler.Error (HandlerError (..))
 import Control.Monad.IO.Class (liftIO)
 import Control.Monad.Trans.Except (runExceptT)
@@ -58,7 +58,7 @@ getShow showId = TRX.statement () (Shows.getShowById showId) >>= maybe (error "s
 --------------------------------------------------------------------------------
 
 -- | The action returns the post when it belongs to the show. The handler
--- checks access with 'App.Handler.Combinators.authorizeShow' before 'action'
+-- checks access with 'App.Auth.ShowGate.ShowGate' before 'action'
 -- runs.
 test_returnsPostOfShow :: TestDBConfig -> IO ()
 test_returnsPostOfShow cfg = do

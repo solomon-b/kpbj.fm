@@ -255,12 +255,10 @@ template ::
   -- | The flash message of the request
   Maybe FlashMessage ->
   ShowContext ->
-  -- | Options of the show selector. Not used with 'NoShow'.
-  [Shows.Model] ->
   DashboardNav ->
   Page ->
   Lucid.Html ()
-template mGoogleAnalyticsId userMeta mFlash showContext selectorShows activeNav page =
+template mGoogleAnalyticsId userMeta mFlash showContext activeNav page =
   Lucid.doctypehtml_ $ do
     Lucid.head_ $ do
       googleAnalyticsScript mGoogleAnalyticsId
@@ -302,7 +300,7 @@ template mGoogleAnalyticsId userMeta mFlash showContext selectorShows activeNav 
         Lucid.div_ [class_ $ base ["flex-1", "flex", "flex-col"]] $ do
           -- Top bar with the show selector, the content that the page
           -- supplies, and the back link
-          topBar InFrame activeNav selectorShows showContext page.pageTopBar
+          topBar InFrame activeNav showContext page.pageTopBar
           -- Banner container. It floats over the page, so its place here
           -- sets nothing on the screen.
           bannerContainer (foldMap renderFlash mFlash)
@@ -321,7 +319,7 @@ pageColumn page = Column.column page.pageWidth page.pageBody
 currentShowCookieTag :: ShowContext -> Lucid.Html ()
 currentShowCookieTag = \case
   NoShow -> mempty
-  ForShow currentShow -> Lucid.script_ [] (currentShowCookieScript currentShow.slug)
+  ForShow currentShow _ -> Lucid.script_ [] (currentShowCookieScript currentShow.slug)
 
 -- | A script that stores the slug in the current show cookie.
 --
@@ -609,7 +607,7 @@ pageSwap = "innerHTML show:window:top"
 hostNavUrl :: ShowSection -> ShowContext -> Links.URI
 hostNavUrl section = \case
   NoShow -> Links.linkURI $ dashboardLinks.currentShow section
-  ForShow currentShow -> sectionUrl section currentShow
+  ForShow currentShow _ -> sectionUrl section currentShow
 
 -- | The page of a section for one show.
 sectionUrl :: ShowSection -> Shows.Model -> Links.URI
@@ -691,8 +689,8 @@ navUrl nav mShow =
 --
 -- The frame supplies the show selector and the back link. The page supplies
 -- the parts between them.
-topBar :: Placement -> DashboardNav -> [Shows.Model] -> ShowContext -> TopBar -> Lucid.Html ()
-topBar placement activeNav selectorShows showContext pageParts =
+topBar :: Placement -> DashboardNav -> ShowContext -> TopBar -> Lucid.Html ()
+topBar placement activeNav showContext pageParts =
   Lucid.header_
     ( [ Lucid.id_ "dashboard-top-bar",
         class_ $ base [Tokens.bgMain, Tokens.px8, "sticky", "top-0", "z-10", "border-b", Theme.borderMuted, "h-16", "flex", "items-center"]
@@ -720,7 +718,7 @@ topBar placement activeNav selectorShows showContext pageParts =
   where
     mSelector :: Maybe (Lucid.Html ())
     mSelector = case showContext of
-      ForShow currentShow
+      ForShow currentShow selectorShows
         | isShowScoped activeNav -> Just (showSelector activeNav selectorShows currentShow)
       _ -> Nothing
 
@@ -737,13 +735,11 @@ loadDashboardFrame ::
   -- | The flash message of the request
   Maybe FlashMessage ->
   ShowContext ->
-  -- | Options of the show selector. Not used with 'NoShow'.
-  [Shows.Model] ->
   DashboardNav ->
   Page ->
   m (Lucid.Html ())
-loadDashboardFrame mGoogleAnalyticsId user mFlash showContext selectorShows nav page =
-  pure $ template mGoogleAnalyticsId user mFlash showContext selectorShows nav page
+loadDashboardFrame mGoogleAnalyticsId user mFlash showContext nav page =
+  pure $ template mGoogleAnalyticsId user mFlash showContext nav page
 
 -- | The response to an HTMX request for a dashboard page.
 --
@@ -756,13 +752,11 @@ loadDashboardFrame mGoogleAnalyticsId user mFlash showContext selectorShows nav 
 htmxResponse ::
   UserMetadata.Model ->
   ShowContext ->
-  -- | Options of the show selector. Not used with 'NoShow'.
-  [Shows.Model] ->
   DashboardNav ->
   Page ->
   Lucid.Html ()
-htmxResponse userMeta showContext selectorShows activeNav page = do
+htmxResponse userMeta showContext activeNav page = do
   currentShowCookieTag showContext
   pageColumn page
   sidebarNav OutOfBand userMeta activeNav showContext
-  topBar OutOfBand activeNav selectorShows showContext page.pageTopBar
+  topBar OutOfBand activeNav showContext page.pageTopBar

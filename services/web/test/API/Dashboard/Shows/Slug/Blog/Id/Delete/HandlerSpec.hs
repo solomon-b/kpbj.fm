@@ -5,7 +5,7 @@ module API.Dashboard.Shows.Slug.Blog.Id.Delete.HandlerSpec where
 --------------------------------------------------------------------------------
 
 import API.Dashboard.Shows.Slug.Blog.Id.Delete.Handler (action)
-import App.Handler.Combinators (unsafeAuthorizedShow)
+import App.Auth.ShowGate (unsafeAuthorizedShow)
 import App.Handler.Error (HandlerError (..))
 import Control.Monad.IO.Class (liftIO)
 import Control.Monad.Trans.Except (runExceptT)
@@ -28,7 +28,7 @@ import Test.Hspec (Spec, describe, expectationFailure, it, shouldBe)
 --------------------------------------------------------------------------------
 
 -- | The handler checks access to the show with
--- 'App.Handler.Combinators.authorizeShow' before 'action' runs.
+-- 'App.Auth.ShowGate.ShowGate' before 'action' runs.
 spec :: Spec
 spec =
   withTestDB $

@@ -9,7 +9,7 @@ import API.Links (dashboardShowEpisodesLinks)
 import API.Types
 import Amazonka qualified as AWS
 import App.Auth.Roles (RoleAuth, Satisfies (..))
-import App.Handler.Combinators (AuthorizedShow, authorizeShow, getAuthorizedShow)
+import App.Auth.ShowGate (AuthorizedShow, getAuthorizedShow)
 import App.Handler.Error (HandlerError, handleRedirectErrors, throwValidationError)
 import App.Monad (AppM)
 import Component.Banner (BannerType (..))
@@ -58,19 +58,21 @@ import Utils (partitionEithers)
 --------------------------------------------------------------------------------
 
 handler ::
-  Slug ->
   Satisfies 'UserMetadata.Host RoleAuth ->
+  AuthorizedShow ->
   EpisodeUploadForm ->
   AppM (Servant.Headers '[Servant.Header "HX-Redirect" Text, Servant.Header "Set-Cookie" Text] Servant.NoContent)
-handler showSlug host@(Satisfies _ auth) form =
+handler (Satisfies _ auth) authorized form =
   handleRedirectErrors "Episode upload" (dashboardShowEpisodesLinks.newGet showSlug) $ do
-    authorized <- authorizeShow host showSlug
     episodeId <- action auth.raUser authorized form
     buildUploadRedirect showSlug episodeId
+  where
+    showSlug :: Slug
+    showSlug = Shows.slug (getAuthorizedShow authorized)
 
 --------------------------------------------------------------------------------
 
--- | Business logic: process the upload for a show that 'authorizeShow'
+-- | Business logic: process the upload for a show that the show gate
 -- checked.
 --
 -- Returns the created episode ID on success.
@@ -109,7 +111,7 @@ buildUploadRedirect showSlug episodeId = do
           flash = FlashMessage Warning "Episode Created" "Episode was created but there was an error loading details."
       pure $ Servant.addHeader showListUrl $ Servant.addHeader (flashCookie (Just flash)) Servant.NoContent
 
--- | Process episode upload form for a show that 'authorizeShow' checked.
+-- | Process episode upload form for a show that the show gate checked.
 processEpisodeUpload ::
   User.Model ->
   Shows.Model ->

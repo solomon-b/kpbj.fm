@@ -6,7 +6,7 @@ module API.Dashboard.Shows.Slug.Blog.Id.Edit.Post.HandlerSpec where
 
 import API.Dashboard.Shows.Slug.Blog.Id.Edit.Post.Handler (action)
 import API.Dashboard.Shows.Slug.Blog.Id.Edit.Post.Route (ShowBlogEditForm (..))
-import App.Handler.Combinators (unsafeAuthorizedShow)
+import App.Auth.ShowGate (unsafeAuthorizedShow)
 import App.Handler.Error (HandlerError (..))
 import Control.Monad.IO.Class (liftIO)
 import Control.Monad.Trans.Except (runExceptT)
@@ -48,7 +48,7 @@ getShow showId = TRX.statement () (Shows.getShowById showId) >>= maybe (error "s
 --------------------------------------------------------------------------------
 
 -- | Nonexistent post yields NotFound "Blog post". The handler checks access
--- with 'App.Handler.Combinators.authorizeShow' before 'action' runs.
+-- with 'App.Auth.ShowGate.ShowGate' before 'action' runs.
 test_notFoundForMissingPost :: TestDBConfig -> IO ()
 test_notFoundForMissingPost cfg = do
   userInsert <- mkUserInsert "blog-edit-post-nf" UserMetadata.Admin

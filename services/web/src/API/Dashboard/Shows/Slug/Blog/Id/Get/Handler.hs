@@ -9,9 +9,8 @@ import API.Dashboard.Shows.Slug.Blog.Id.Get.Templates.Page (template)
 import API.Links (apiLinks)
 import API.Types
 import App.Auth.Roles (RoleAuth, Satisfies (..))
-import App.Dashboard.ShowContext (ShowContext (..))
-import App.Dashboard.Template (renderDashboardPage)
-import App.Handler.Combinators (AuthorizedShow, authorizeShow, getAuthorizedShow)
+import App.Auth.ShowGate (AuthorizedShow, getAuthorizedShow)
+import App.Dashboard.Template (forShow, renderDashboardPage)
 import App.Handler.Error (HandlerError, handleHtmlErrors, throwDatabaseError, throwNotFound)
 import App.Monad (AppM)
 import Component.DashboardFrame (DashboardNav (..))
@@ -20,7 +19,6 @@ import Control.Monad.Trans (lift)
 import Control.Monad.Trans.Except (ExceptT)
 import Data.Either (fromRight)
 import Domain.Types.HxRequest (HxRequest, foldHxReq)
-import Domain.Types.Slug (Slug)
 import Effects.Database.Execute (execQuery)
 import Effects.Database.Tables.ShowBlogPosts qualified as ShowBlogPosts
 import Effects.Database.Tables.ShowBlogTags qualified as ShowBlogTags
@@ -33,18 +31,17 @@ import Utils (fromMaybeM, fromRightM)
 
 -- | Servant handler: thin glue composing action + render with dashboard chrome.
 handler ::
-  Slug ->
-  ShowBlogPosts.Id ->
   Satisfies 'UserMetadata.Host RoleAuth ->
+  AuthorizedShow ->
+  ShowBlogPosts.Id ->
   Maybe FlashMessage ->
   Maybe HxRequest ->
   AppM (Lucid.Html ())
-handler showSlug postId host@(Satisfies _ auth) mFlash (foldHxReq -> hxRequest) =
+handler (Satisfies _ auth) authorized postId mFlash (foldHxReq -> hxRequest) =
   handleHtmlErrors "Show blog post detail" apiLinks.rootGet $ do
-    authorized <- authorizeShow host showSlug
     vd <- action auth.raMetadata authorized postId
     let content = template vd.bdvUserMetadata vd.bdvShowModel vd.bdvBlogPost vd.bdvTags
-    lift $ renderDashboardPage hxRequest mFlash vd.bdvUserMetadata (ForShow vd.bdvShowModel) NavBlog content
+    lift $ renderDashboardPage hxRequest mFlash vd.bdvUserMetadata (forShow auth authorized) NavBlog content
 
 --------------------------------------------------------------------------------
 
@@ -57,7 +54,7 @@ data BlogDetailViewData = BlogDetailViewData
   }
 
 -- | Business logic: blog post fetch and tags fetch, for a show that
--- 'authorizeShow' checked.
+-- the show gate checked.
 action ::
   UserMetadata.Model ->
   AuthorizedShow ->
