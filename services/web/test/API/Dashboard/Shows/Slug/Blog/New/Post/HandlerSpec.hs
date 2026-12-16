@@ -4,7 +4,7 @@ module API.Dashboard.Shows.Slug.Blog.New.Post.HandlerSpec where
 
 import API.Dashboard.Shows.Slug.Blog.New.Post.Handler (action)
 import API.Dashboard.Shows.Slug.Blog.New.Post.Route (NewShowBlogPostForm (..))
-import App.Handler.Combinators (unsafeAuthorizedShow)
+import App.Auth.ShowGate (unsafeAuthorizedShow)
 import Control.Monad.IO.Class (liftIO)
 import Control.Monad.Trans.Except (runExceptT)
 import Domain.Types.Slug (Slug (..))
@@ -45,7 +45,7 @@ sampleForm =
 --------------------------------------------------------------------------------
 
 -- | A blog post for a show gets a valid post ID. The handler checks access
--- with 'App.Handler.Combinators.authorizeShow' before 'action' runs.
+-- with 'App.Auth.ShowGate.ShowGate' before 'action' runs.
 test_createsShowBlogPost :: TestDBConfig -> IO ()
 test_createsShowBlogPost cfg = do
   userInsert <- mkUserInsert "blog-new-post-admin" UserMetadata.Admin

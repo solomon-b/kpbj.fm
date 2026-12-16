@@ -9,11 +9,10 @@ import API.Dashboard.Shows.Slug.Episodes.Number.Edit.Get.Templates.Form (Episode
 import API.Links (dashboardShowEpisodesLinks)
 import API.Types
 import App.Auth.Roles (RoleAuth, Satisfies (..))
+import App.Auth.ShowGate (AuthorizedShow, getAuthorizedShow)
 import App.Config (Environment)
-import App.Dashboard.ShowContext (ShowContext (..))
-import App.Dashboard.Template (renderDashboardPage)
+import App.Dashboard.Template (forShow, renderDashboardPage)
 import App.Domains (audioUploadUrl)
-import App.Handler.Combinators (AuthorizedShow, authorizeShow, getAuthorizedShow)
 import App.Handler.Error (HandlerError, handleRedirectErrors, throwDatabaseError, throwNotFound, throwValidationError)
 import App.Monad (AppM)
 import Component.DashboardFrame (DashboardNav (..))
@@ -29,7 +28,6 @@ import Data.Maybe (isJust)
 import Data.Text (Text)
 import Data.Time (getCurrentTime)
 import Domain.Types.HxRequest (HxRequest (..), foldHxReq)
-import Domain.Types.Slug (Slug)
 import Effects.Database.Execute (execQuery, execTransaction)
 import Effects.Database.Tables.EpisodeTags qualified as EpisodeTags
 import Effects.Database.Tables.EpisodeTrack qualified as EpisodeTrack
@@ -48,15 +46,14 @@ import Utils (fromRightM)
 
 -- | Servant handler: thin glue composing action + render with dashboard chrome.
 handler ::
-  Slug ->
-  Episodes.EpisodeNumber ->
   Satisfies 'UserMetadata.Host RoleAuth ->
+  AuthorizedShow ->
+  Episodes.EpisodeNumber ->
   Maybe FlashMessage ->
   Maybe HxRequest ->
   AppM (Servant.Headers '[Servant.Header "HX-Redirect" Text] (Lucid.Html ()))
-handler showSlug episodeNumber host@(Satisfies _ auth) mFlash (foldHxReq -> hxRequest) =
-  handleRedirectErrors "Episode edit" (dashboardShowEpisodesLinks.list showSlug Nothing) $ do
-    authorized <- authorizeShow host showSlug
+handler (Satisfies _ auth) authorized episodeNumber mFlash (foldHxReq -> hxRequest) =
+  handleRedirectErrors "Episode edit" (dashboardShowEpisodesLinks.list (Shows.slug (getAuthorizedShow authorized)) Nothing) $ do
     vd <- action auth.raMetadata authorized episodeNumber
     html <-
       lift $
@@ -64,7 +61,7 @@ handler showSlug episodeNumber host@(Satisfies _ auth) mFlash (foldHxReq -> hxRe
           hxRequest
           mFlash
           vd.eevUserMetadata
-          (ForShow vd.eevShowModel)
+          (forShow auth authorized)
           NavEpisodes
           (template vd.eevEditContext)
     pure $ Servant.noHeader html
@@ -78,7 +75,7 @@ data EpisodeEditViewData = EpisodeEditViewData
     eevShowModel :: Shows.Model
   }
 
--- | Business logic: fetch an episode of a show that 'authorizeShow' checked,
+-- | Business logic: fetch an episode of a show that the show gate checked,
 -- and build the edit context.
 action ::
   UserMetadata.Model ->

@@ -9,9 +9,8 @@ import API.Dashboard.Shows.Slug.Blog.New.Get.Templates.Page (newBlogPostForm)
 import API.Links (apiLinks)
 import API.Types (Routes (..))
 import App.Auth.Roles (RoleAuth, Satisfies (..))
-import App.Dashboard.ShowContext (ShowContext (..))
-import App.Dashboard.Template (renderDashboardNarrowTemplate)
-import App.Handler.Combinators (AuthorizedShow, authorizeShow, getAuthorizedShow)
+import App.Auth.ShowGate (AuthorizedShow, getAuthorizedShow)
+import App.Dashboard.Template (forShow, renderDashboardNarrowTemplate)
 import App.Handler.Error (HandlerError, handleHtmlErrors)
 import App.Monad (AppM)
 import Component.DashboardFrame (DashboardNav (..))
@@ -19,7 +18,6 @@ import Component.Flash (FlashMessage)
 import Control.Monad.Trans (lift)
 import Control.Monad.Trans.Except (ExceptT)
 import Domain.Types.HxRequest (HxRequest (..), foldHxReq)
-import Domain.Types.Slug (Slug)
 import Effects.Database.Tables.Shows qualified as Shows
 import Effects.Database.Tables.UserMetadata qualified as UserMetadata
 import Log qualified
@@ -29,16 +27,15 @@ import Lucid qualified
 
 -- | Servant handler: thin glue composing action + render with dashboard chrome.
 handler ::
-  Slug ->
   Satisfies 'UserMetadata.Host RoleAuth ->
+  AuthorizedShow ->
   Maybe FlashMessage ->
   Maybe HxRequest ->
   AppM (Lucid.Html ())
-handler showSlug host@(Satisfies _ auth) mFlash (foldHxReq -> hxRequest) =
+handler (Satisfies _ auth) authorized mFlash (foldHxReq -> hxRequest) =
   handleHtmlErrors "New blog post form" apiLinks.rootGet $ do
-    authorized <- authorizeShow host showSlug
     vd <- action auth.raMetadata authorized
-    lift $ renderDashboardNarrowTemplate hxRequest mFlash vd.bnvUserMetadata (ForShow vd.bnvShowModel) NavBlog $ newBlogPostForm vd.bnvShowModel
+    lift $ renderDashboardNarrowTemplate hxRequest mFlash vd.bnvUserMetadata (forShow auth authorized) NavBlog $ newBlogPostForm vd.bnvShowModel
 
 --------------------------------------------------------------------------------
 
@@ -48,7 +45,7 @@ data BlogNewViewData = BlogNewViewData
     bnvShowModel :: Shows.Model
   }
 
--- | Business logic: build the form data for a show that 'authorizeShow'
+-- | Business logic: build the form data for a show that the show gate
 -- checked.
 action ::
   UserMetadata.Model ->

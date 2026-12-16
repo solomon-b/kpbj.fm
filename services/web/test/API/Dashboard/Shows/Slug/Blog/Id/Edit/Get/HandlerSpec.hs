@@ -5,7 +5,7 @@ module API.Dashboard.Shows.Slug.Blog.Id.Edit.Get.HandlerSpec where
 --------------------------------------------------------------------------------
 
 import API.Dashboard.Shows.Slug.Blog.Id.Edit.Get.Handler (BlogEditViewData (..), action)
-import App.Handler.Combinators (unsafeAuthorizedShow)
+import App.Auth.ShowGate (unsafeAuthorizedShow)
 import App.Handler.Error (HandlerError (..))
 import Control.Monad.IO.Class (liftIO)
 import Control.Monad.Trans.Except (runExceptT)
@@ -62,7 +62,7 @@ postInsert showId authorId =
 --------------------------------------------------------------------------------
 
 -- | Nonexistent post ID yields NotFound "Blog post". The handler checks
--- access with 'App.Handler.Combinators.authorizeShow' before 'action' runs.
+-- access with 'App.Auth.ShowGate.ShowGate' before 'action' runs.
 test_notFoundForMissingPost :: TestDBConfig -> IO ()
 test_notFoundForMissingPost cfg = do
   userInsert <- mkUserInsert "blog-edit-get-nf" UserMetadata.Host

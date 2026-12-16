@@ -9,9 +9,8 @@ import API.Dashboard.Shows.Slug.Edit.Get.Templates.Form (template)
 import API.Links (apiLinks)
 import API.Types
 import App.Auth.Roles (RoleAuth, Satisfies (..))
-import App.Dashboard.ShowContext (ShowContext (..))
-import App.Dashboard.Template (renderDashboardNarrowTemplate)
-import App.Handler.Combinators (AuthorizedShow, authorizeShow, getAuthorizedShow)
+import App.Auth.ShowGate (AuthorizedShow, getAuthorizedShow)
+import App.Dashboard.Template (forShow, renderDashboardNarrowTemplate)
 import App.Handler.Error (HandlerError, handleHtmlErrors, throwDatabaseError)
 import App.Monad (AppM)
 import Component.DashboardFrame (DashboardNav (..))
@@ -28,7 +27,6 @@ import Data.Set qualified as Set
 import Data.Text (Text)
 import Data.Text qualified as Text
 import Domain.Types.HxRequest (HxRequest (..), foldHxReq)
-import Domain.Types.Slug (Slug)
 import Domain.Types.StorageBackend (StorageBackend)
 import Domain.Types.Timezone (pacificDay)
 import Effects.Clock (currentSystemTime)
@@ -68,7 +66,7 @@ data ShowEditViewData = ShowEditViewData
   }
 
 -- | Business logic: fetch the tags and the staff data of a show that
--- 'authorizeShow' checked.
+-- the show gate checked.
 action ::
   UserMetadata.Model ->
   AuthorizedShow ->
@@ -111,17 +109,16 @@ action userMetadata authorized = do
       }
 
 handler ::
-  Slug ->
   Satisfies 'UserMetadata.Host RoleAuth ->
+  AuthorizedShow ->
   Maybe FlashMessage ->
   Maybe HxRequest ->
   AppM (Lucid.Html ())
-handler slug host@(Satisfies _ auth) mFlash (foldHxReq -> hxRequest) =
+handler (Satisfies _ auth) authorized mFlash (foldHxReq -> hxRequest) =
   handleHtmlErrors "Show edit" apiLinks.rootGet $ do
-    authorized <- authorizeShow host slug
     vd <- action auth.raMetadata authorized
     let editTemplate = template vd.sevBackend vd.sevShowModel vd.sevUserMetadata vd.sevIsStaff vd.sevSchedulesJson vd.sevEligibleHosts vd.sevCurrentHostIds vd.sevExistingTags vd.sevScheduleStartDate vd.sevScheduleMinDate vd.sevCurrentScheduleTemplates vd.sevPendingScheduleTemplates
-    lift $ renderDashboardNarrowTemplate hxRequest mFlash vd.sevUserMetadata (ForShow vd.sevShowModel) NavSettings editTemplate
+    lift $ renderDashboardNarrowTemplate hxRequest mFlash vd.sevUserMetadata (forShow auth authorized) NavSettings editTemplate
 
 -- | Fetch staff-only data for the edit form (schedules and hosts).
 --

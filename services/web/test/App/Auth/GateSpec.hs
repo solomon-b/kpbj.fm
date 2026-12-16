@@ -15,22 +15,21 @@ module App.Auth.GateSpec (spec) where
 import API.Links (apiLinks, dashboardLinks, rootLink, userLinks)
 import API.Types (DashboardRoutes (..), Routes (..), UserRoutes (..))
 import App.Auth (sessionCookieName)
-import App.Auth.Roles (RequireRole, RoleAuth, Satisfies (..), roleAuthHandler, roleRejectionHandler)
+import App.Auth.ResourceGate (RequireRoleFor, ResourceHandler (..), ResourceResult (..))
+import App.Auth.Roles (RequireRole, RoleAuth, Satisfies (..), roleAuthHandler, roleRejectionHandler, showResourceHandler)
+import App.Auth.ShowGate (ShowGate, getAuthorizedShow, getManagedShows)
 import App.Config (Environment (..))
-import App.Handler.Combinators (authorizeShow, getAuthorizedShow)
-import App.Handler.Error (HandlerError (..))
+import App.Dashboard.ShowContext (selectorShows)
 import Component.Banner (BannerType (..))
 import Component.Flash (FlashMessage (..), flashCookie)
 import Control.Exception (bracket)
 import Control.Monad (void)
-import Control.Monad.Except (throwError)
-import Control.Monad.IO.Class (liftIO)
-import Control.Monad.Trans.Except (runExceptT)
 import Data.ByteString (ByteString)
-import Data.String (fromString)
+import Data.ByteString.Lazy qualified as LBS
 import Data.Text (Text)
+import Data.Text qualified as Text
 import Data.Text.Display (display)
-import Data.Text.Encoding (encodeUtf8)
+import Data.Text.Encoding (decodeUtf8, encodeUtf8)
 import Data.Time (NominalDiffTime, addUTCTime, getCurrentTime)
 import Domain.Types.Slug (Slug (..))
 import Effects.Database.Tables.ServerSessions qualified as ServerSessions
@@ -42,7 +41,7 @@ import Hasql.Pool qualified as HSQL
 import Hasql.Statement qualified as Hasql
 import Hasql.Transaction qualified as TRX
 import Hasql.Transaction.Sessions qualified as TRX
-import Network.HTTP.Types (Header, statusCode)
+import Network.HTTP.Types (Header, Method, statusCode)
 import Network.Wai qualified as Wai
 import Network.Wai.Test (SResponse (..), defaultRequest, request, runSession, setPath)
 import Servant (Context (..), (:<|>) (..), (:>))
@@ -50,8 +49,8 @@ import Servant qualified
 import Test.Database.Helpers (addTestShowHost, insertTestShowWithSchedule)
 import Test.Database.Monad (TestDBConfig (..), noOpLoggerEnv, withTestDB)
 import Test.Handler.Fixtures (defaultScheduleInsert, expectSetupRight, mkUserInsert, setupUserModels)
-import Test.Handler.Monad (acquireTestPool, bracketAppM)
-import Test.Hspec (Spec, describe, it, shouldBe, shouldThrow)
+import Test.Handler.Monad (acquireTestPool)
+import Test.Hspec (Spec, describe, it, shouldBe, shouldSatisfy, shouldThrow)
 
 --------------------------------------------------------------------------------
 
@@ -82,11 +81,23 @@ spec =
       it "answers a fetch by a Host with a 403" test_fetchHost
       it "answers a fetch by a suspended Admin with a 403" test_fetchSuspendedAdmin
       it "lets a fetch by an Admin through" test_fetchAdmin
-      it "lets the host of a show through authorizeShow" test_authorizeShowHost
-      it "refuses a host of another show in authorizeShow" test_authorizeShowOtherHost
-      it "lets a Staff user who hosts no show through authorizeShow" test_authorizeShowStaff
-      it "answers an unknown slug in authorizeShow with a 404" test_authorizeShowUnknownSlug
-      it "refuses a suspended host of the show before authorizeShow" test_authorizeShowSuspendedHost
+      it "lets the host of a show through the show gate" test_showGateHost
+      it "sends a host of another show to the dashboard" test_showGateOtherHost
+      it "lets a Staff user who hosts no show through the show gate" test_showGateStaff
+      it "sends a Staff request for an unknown slug to the home page" test_showGateUnknownSlug
+      it "sends a Host request for an unknown slug to the dashboard" test_showGateHostUnknownSlug
+      it "refuses a suspended host of the show at the role check" test_showGateSuspendedHost
+      it "sends a request with no cookie for a show to the login page" test_showGateNoCookie
+      it "answers a fetch by a host of another show with a 403" test_showGateFetchOtherHost
+      it "answers a Staff fetch for an unknown slug with the 405 of the other route" test_showGateFetchUnknownSlug
+      it "selects the route of the method below the show gate" test_showGatePost
+      it "answers a method with no route with a 405 before the show check" test_showGateWrongMethod
+      it "gives a Host the hosted shows for the selector" test_selectorHost
+      it "gives Staff the hosted shows for the selector" test_selectorStaff
+      it "gives an Admin the active shows for the selector" test_selectorAdmin
+      it "serves the gated route for a resource that the check grants" test_resultGranted
+      it "tries the next route for a resource that the check refuses" test_resultRefused
+      it "answers a check that failed with its error, and tries no other route" test_resultCheckFailed
 
 --------------------------------------------------------------------------------
 -- Tests
@@ -239,48 +250,150 @@ test_fetchAdmin cfg = withPool cfg $ \pool -> do
   statusCode (simpleStatus response) `shouldBe` 200
   simpleBody response `shouldBe` "Admin"
 
-test_authorizeShowHost :: TestDBConfig -> IO ()
-test_authorizeShowHost cfg = withPool cfg $ \pool -> do
+test_showGateHost :: TestDBConfig -> IO ()
+test_showGateHost cfg = withPool cfg $ \pool -> do
   (userId, cookie) <- userWithSessionId pool "gate-show-host" UserMetadata.Host NotSuspended 3600
   showId <- insertShow pool "gate-show-host"
   addHost pool showId userId
-  response <- showProbe cfg pool "gate-show-host" [cookie]
+  response <- showProbe pool "gate-show-host" [cookie]
   statusCode (simpleStatus response) `shouldBe` 200
   simpleBody response `shouldBe` "gate-show-host"
 
-test_authorizeShowOtherHost :: TestDBConfig -> IO ()
-test_authorizeShowOtherHost cfg = withPool cfg $ \pool -> do
-  (userId, cookie) <- userWithSessionId pool "gate-show-other-host" UserMetadata.Host NotSuspended 3600
-  ownShowId <- insertShow pool "gate-show-own"
-  addHost pool ownShowId userId
-  void $ insertShow pool "gate-show-other"
-  response <- showProbe cfg pool "gate-show-other" [cookie]
-  shouldBeStatus response 403
+test_showGateOtherHost :: TestDBConfig -> IO ()
+test_showGateOtherHost cfg = withPool cfg $ \pool -> do
+  cookie <- hostOfAnotherShow pool "gate-show-other"
+  response <- showProbe pool "gate-show-other" [cookie]
+  shouldBeRedirect response (rootLink dashboardLinks.home) (deniedFlash "You don't have permission to access this show.")
 
 -- | Staff and Admin may manage every show, with no @show_hosts@ row.
-test_authorizeShowStaff :: TestDBConfig -> IO ()
-test_authorizeShowStaff cfg = withPool cfg $ \pool -> do
+test_showGateStaff :: TestDBConfig -> IO ()
+test_showGateStaff cfg = withPool cfg $ \pool -> do
   cookie <- userWithSession pool "gate-show-staff" UserMetadata.Staff NotSuspended 3600
   void $ insertShow pool "gate-show-staff"
-  response <- showProbe cfg pool "gate-show-staff" [cookie]
+  response <- showProbe pool "gate-show-staff" [cookie]
   statusCode (simpleStatus response) `shouldBe` 200
   simpleBody response `shouldBe` "gate-show-staff"
 
-test_authorizeShowUnknownSlug :: TestDBConfig -> IO ()
-test_authorizeShowUnknownSlug cfg = withPool cfg $ \pool -> do
-  cookie <- userWithSession pool "gate-show-missing" UserMetadata.Host NotSuspended 3600
-  response <- showProbe cfg pool "gate-show-missing" [cookie]
-  shouldBeStatus response 404
+-- | Staff may manage every show, so a slug that is not in their shows has no
+-- show.
+test_showGateUnknownSlug :: TestDBConfig -> IO ()
+test_showGateUnknownSlug cfg = withPool cfg $ \pool -> do
+  cookie <- userWithSession pool "gate-show-missing" UserMetadata.Staff NotSuspended 3600
+  response <- showProbe pool "gate-show-missing" [cookie]
+  shouldBeRedirect response (rootLink apiLinks.rootGet) (FlashMessage Error "Not Found" "Show not found.")
 
--- | A suspended host has the effective role User, so the @'Host@ gate refuses
--- them, also for a show that they host.
-test_authorizeShowSuspendedHost :: TestDBConfig -> IO ()
-test_authorizeShowSuspendedHost cfg = withPool cfg $ \pool -> do
+-- | The shows of a Host do not tell if a slug has no show or a show of
+-- another host. Both get the same answer.
+test_showGateHostUnknownSlug :: TestDBConfig -> IO ()
+test_showGateHostUnknownSlug cfg = withPool cfg $ \pool -> do
+  cookie <- userWithSession pool "gate-show-host-missing" UserMetadata.Host NotSuspended 3600
+  response <- showProbe pool "gate-show-host-missing" [cookie]
+  shouldBeRedirect response (rootLink dashboardLinks.home) (deniedFlash "You don't have permission to access this show.")
+
+-- | A suspended host has the effective role User, so the role check of the
+-- gate refuses them, also for a show that they host.
+test_showGateSuspendedHost :: TestDBConfig -> IO ()
+test_showGateSuspendedHost cfg = withPool cfg $ \pool -> do
   (userId, cookie) <- userWithSessionId pool "gate-show-suspended-host" UserMetadata.Host Suspended 3600
   showId <- insertShow pool "gate-show-suspended-host"
   addHost pool showId userId
-  response <- showProbe cfg pool "gate-show-suspended-host" [cookie]
+  response <- showProbe pool "gate-show-suspended-host" [cookie]
   shouldBeRedirect response (rootLink dashboardLinks.home) (deniedFlash "Your account is suspended.")
+
+test_showGateNoCookie :: TestDBConfig -> IO ()
+test_showGateNoCookie cfg = withPool cfg $ \pool -> do
+  void $ insertShow pool "gate-show-no-cookie"
+  response <- showProbe pool "gate-show-no-cookie" []
+  shouldBeRedirect response loginUrl loginFlash
+
+test_showGateFetchOtherHost :: TestDBConfig -> IO ()
+test_showGateFetchOtherHost cfg = withPool cfg $ \pool -> do
+  cookie <- hostOfAnotherShow pool "gate-show-fetch-other"
+  response <- showRequest pool "GET" "gate-show-fetch-other" [("Accept", "*/*"), cookie]
+  shouldBeStatus response 403
+
+-- | A refusal from the show check is not fatal, so the router tries the
+-- @POST@ route, which fails its method check. Servant ranks the 404 of the
+-- show check below that 405, and sends the 405.
+test_showGateFetchUnknownSlug :: TestDBConfig -> IO ()
+test_showGateFetchUnknownSlug cfg = withPool cfg $ \pool -> do
+  cookie <- userWithSession pool "gate-show-fetch-missing" UserMetadata.Staff NotSuspended 3600
+  response <- showRequest pool "GET" "gate-show-fetch-missing" [("Accept", "*/*"), cookie]
+  shouldBeStatus response 405
+
+-- | Two routes have the same path below the gate. The @GET@ route fails its
+-- method check, and the router then tries the @POST@ route.
+test_showGatePost :: TestDBConfig -> IO ()
+test_showGatePost cfg = withPool cfg $ \pool -> do
+  (userId, cookie) <- userWithSessionId pool "gate-show-post" UserMetadata.Host NotSuspended 3600
+  showId <- insertShow pool "gate-show-post"
+  addHost pool showId userId
+  response <- showRequest pool "POST" "gate-show-post" [htmxHeader, cookie]
+  statusCode (simpleStatus response) `shouldBe` 200
+  simpleBody response `shouldBe` "posted gate-show-post"
+
+-- | The checks of the gate run after the method check. Thus a user who may
+-- not manage the show gets the 405, and the gate does not run.
+test_showGateWrongMethod :: TestDBConfig -> IO ()
+test_showGateWrongMethod cfg = withPool cfg $ \pool -> do
+  cookie <- hostOfAnotherShow pool "gate-show-method"
+  response <- showRequest pool "DELETE" "gate-show-method" [htmxHeader, cookie]
+  shouldBeStatus response 405
+
+test_selectorHost :: TestDBConfig -> IO ()
+test_selectorHost cfg = withPool cfg $ \pool -> do
+  (userId, cookie) <- userWithSessionId pool "gate-selector-host" UserMetadata.Host NotSuspended 3600
+  hostedId <- insertShow pool "gate-selector-host-own"
+  addHost pool hostedId userId
+  void $ insertShow pool "gate-selector-host-other"
+  slugs <- selectorProbe pool "gate-selector-host-own" [cookie]
+  slugs `shouldBe` ["gate-selector-host-own"]
+
+-- | Staff may manage every show, but the selector lists only the shows that
+-- they host.
+test_selectorStaff :: TestDBConfig -> IO ()
+test_selectorStaff cfg = withPool cfg $ \pool -> do
+  (userId, cookie) <- userWithSessionId pool "gate-selector-staff" UserMetadata.Staff NotSuspended 3600
+  hostedId <- insertShow pool "gate-selector-staff-own"
+  addHost pool hostedId userId
+  void $ insertShow pool "gate-selector-staff-other"
+  slugs <- selectorProbe pool "gate-selector-staff-other" [cookie]
+  slugs `shouldBe` ["gate-selector-staff-own"]
+
+-- | The selector of an Admin lists the active shows. An Admin may also
+-- manage a show that is not active.
+test_selectorAdmin :: TestDBConfig -> IO ()
+test_selectorAdmin cfg = withPool cfg $ \pool -> do
+  cookie <- userWithSession pool "gate-selector-admin" UserMetadata.Admin NotSuspended 3600
+  void $ insertShow pool "gate-selector-admin-active"
+  void $ insertShowWithStatus pool "gate-selector-admin-inactive" Shows.Inactive
+  slugs <- selectorProbe pool "gate-selector-admin-inactive" [cookie]
+  slugs `shouldSatisfy` elem "gate-selector-admin-active"
+  slugs `shouldSatisfy` notElem "gate-selector-admin-inactive"
+
+test_resultGranted :: TestDBConfig -> IO ()
+test_resultGranted cfg = withPool cfg $ \pool -> do
+  cookie <- userWithSession pool "gate-result-granted" UserMetadata.Host NotSuspended 3600
+  response <- resultProbe pool "granted" [cookie]
+  statusCode (simpleStatus response) `shouldBe` 200
+  simpleBody response `shouldBe` "gated granted"
+
+-- | A 'Refused' is not fatal. The second route has the same path and method
+-- and no gate, and it serves the request.
+test_resultRefused :: TestDBConfig -> IO ()
+test_resultRefused cfg = withPool cfg $ \pool -> do
+  cookie <- userWithSession pool "gate-result-refused" UserMetadata.Host NotSuspended 3600
+  response <- resultProbe pool "refused" [cookie]
+  statusCode (simpleStatus response) `shouldBe` 200
+  simpleBody response `shouldBe` "open refused"
+
+-- | A 'CheckFailed' is fatal. The second route would serve the request, and
+-- the router does not try it.
+test_resultCheckFailed :: TestDBConfig -> IO ()
+test_resultCheckFailed cfg = withPool cfg $ \pool -> do
+  cookie <- userWithSession pool "gate-result-failed" UserMetadata.Host NotSuspended 3600
+  response <- resultProbe pool "failed" [cookie]
+  shouldBeStatus response 500
 
 --------------------------------------------------------------------------------
 -- The probe API
@@ -342,37 +455,115 @@ probePath pool path headers =
         )
         probeServer
 
--- | One route behind a @'Host@ gate that runs 'authorizeShow' on the slug in
--- the path. It answers with the slug of the show, a 403 for a user who may
--- not manage the show, and a 404 for a slug with no show.
+-- | Two routes with the same path behind a @'Host@ 'ShowGate'. Each answers
+-- with the slug of the show that the gate checked.
 type ShowProbeAPI =
-  RequireRole "cookie-auth" 'UserMetadata.Host
-    :> "show"
-    :> Servant.Capture "slug" Slug
-    :> Servant.Get '[Servant.PlainText] Text
+  "show" :> ShowGate 'UserMetadata.Host :> "probe" :> Servant.Get '[Servant.PlainText] Text
+    :<|> "show" :> ShowGate 'UserMetadata.Host :> "probe" :> Servant.Post '[Servant.PlainText] Text
 
-showProbeServer :: TestDBConfig -> Servant.Server ShowProbeAPI
-showProbeServer cfg host slug =
-  liftIO (bracketAppM cfg (runExceptT (authorizeShow host slug))) >>= \case
-    Right authorized -> pure (display (getAuthorizedShow authorized).slug)
-    Left (NotAuthorized _ _) -> throwError Servant.err403
-    Left (NotFound _) -> throwError Servant.err404
-    Left err -> throwError Servant.err500 {Servant.errBody = fromString (show err)}
+showProbeServer :: Servant.Server ShowProbeAPI
+showProbeServer =
+  (\_ authorized -> pure (display (getAuthorizedShow authorized).slug))
+    :<|> (\_ authorized -> pure ("posted " <> display (getAuthorizedShow authorized).slug))
 
--- | Send @GET /show/:slug@ as an HTMX request with the given headers, through
--- the real @'Host@ gate.
-showProbe :: TestDBConfig -> HSQL.Pool -> Text -> [Header] -> IO SResponse
-showProbe cfg pool slug headers =
-  runSession (request (setPath defaultRequest ("/show/" <> encodeUtf8 slug)) {Wai.requestHeaders = htmxHeader : headers}) app
+-- | Send @GET /show/:slug/probe@ as an HTMX request with the given headers,
+-- through the real show gate.
+showProbe :: HSQL.Pool -> Text -> [Header] -> IO SResponse
+showProbe pool slug headers = showRequest pool "GET" slug (htmxHeader : headers)
+
+-- | Send a request to @/show/:slug/probe@ with the given method and headers,
+-- through the real show gate.
+showRequest :: HSQL.Pool -> Method -> Text -> [Header] -> IO SResponse
+showRequest pool method slug headers =
+  runSession
+    ( request
+        (setPath defaultRequest ("/show/" <> encodeUtf8 slug <> "/probe"))
+          { Wai.requestMethod = method,
+            Wai.requestHeaders = headers
+          }
+    )
+    app
   where
     app =
       Servant.serveWithContext
         (Servant.Proxy @ShowProbeAPI)
         ( roleAuthHandler noOpLoggerEnv pool Development
             :. roleRejectionHandler noOpLoggerEnv
+            :. showResourceHandler noOpLoggerEnv pool
             :. Servant.EmptyContext
         )
-        (showProbeServer cfg)
+        showProbeServer
+
+-- | One route behind a @'Host@ 'ShowGate'. It answers with the slugs of the
+-- selector shows of the user, one on each line.
+type SelectorProbeAPI =
+  "selector" :> ShowGate 'UserMetadata.Host :> Servant.Get '[Servant.PlainText] Text
+
+-- | Send @GET /selector/:slug@ as an HTMX request with the given headers,
+-- and return the slugs of the selector shows. The user must have access to
+-- the show of the slug.
+selectorProbe :: HSQL.Pool -> Text -> [Header] -> IO [Text]
+selectorProbe pool slug headers = do
+  response <- runSession (request (setPath defaultRequest ("/selector/" <> encodeUtf8 slug)) {Wai.requestHeaders = htmxHeader : headers}) app
+  statusCode (simpleStatus response) `shouldBe` 200
+  pure (Text.lines (decodeUtf8 (LBS.toStrict (simpleBody response))))
+  where
+    app =
+      Servant.serveWithContext
+        (Servant.Proxy @SelectorProbeAPI)
+        ( roleAuthHandler noOpLoggerEnv pool Development
+            :. roleRejectionHandler noOpLoggerEnv
+            :. showResourceHandler noOpLoggerEnv pool
+            :. Servant.EmptyContext
+        )
+        ( \(Satisfies _ auth) authorized ->
+            pure (Text.unlines [display showModel.slug | showModel <- selectorShows auth.raMetadata.mUserRole (getManagedShows authorized)])
+        )
+
+-- | A gated route, and then a route with the same path and method and no
+-- gate. The gate checks the word in the path with 'resultHandler'.
+type ResultProbeAPI =
+  "result" :> RequireRoleFor "cookie-auth" 'UserMetadata.Host "word" Text Text :> Servant.Get '[Servant.PlainText] Text
+    :<|> "result" :> Servant.Capture "word" Text :> Servant.Get '[Servant.PlainText] Text
+
+resultProbeServer :: Servant.Server ResultProbeAPI
+resultProbeServer =
+  (\_ word -> pure ("gated " <> word))
+    :<|> (\word -> pure ("open " <> word))
+
+-- | A check with one word for each 'ResourceResult'. It grants every other
+-- word.
+resultHandler :: ResourceHandler UserMetadata.UserRole RoleAuth Text Text
+resultHandler = ResourceHandler $ \_ _ word ->
+  pure $ case word of
+    "refused" -> Refused Servant.err403
+    "failed" -> CheckFailed Servant.err500
+    _ -> Granted word
+
+-- | Send @GET /result/:word@ as an HTMX request with the given headers.
+resultProbe :: HSQL.Pool -> ByteString -> [Header] -> IO SResponse
+resultProbe pool word headers =
+  runSession (request (setPath defaultRequest ("/result/" <> word)) {Wai.requestHeaders = htmxHeader : headers}) app
+  where
+    app =
+      Servant.serveWithContext
+        (Servant.Proxy @ResultProbeAPI)
+        ( roleAuthHandler noOpLoggerEnv pool Development
+            :. roleRejectionHandler noOpLoggerEnv
+            :. resultHandler
+            :. Servant.EmptyContext
+        )
+        resultProbeServer
+
+-- | Make a host of one show, and a second show with the given slug that they
+-- do not host. Return the cookie header of the host.
+hostOfAnotherShow :: HSQL.Pool -> Text -> IO Header
+hostOfAnotherShow pool otherSlug = do
+  (userId, cookie) <- userWithSessionId pool (otherSlug <> "-host") UserMetadata.Host NotSuspended 3600
+  ownShowId <- insertShow pool (otherSlug <> "-own")
+  addHost pool ownShowId userId
+  void $ insertShow pool otherSlug
+  pure cookie
 
 --------------------------------------------------------------------------------
 -- Helpers
@@ -416,11 +607,15 @@ userWithSessionId pool emailPrefix role suspension expiresIn = do
 
 -- | Make an active show with the given slug, and return its id.
 insertShow :: HSQL.Pool -> Text -> IO Shows.Id
-insertShow pool slug = do
+insertShow pool slug = insertShowWithStatus pool slug Shows.Active
+
+-- | Make a show with the given slug and status, and return its id.
+insertShowWithStatus :: HSQL.Pool -> Text -> Shows.Status -> IO Shows.Id
+insertShowWithStatus pool slug status = do
   result <-
     HSQL.use pool $
       TRX.transaction TRX.ReadCommitted TRX.Write $
-        fst <$> insertTestShowWithSchedule (Shows.Insert slug (Slug slug) Nothing Nothing Shows.Active) defaultScheduleInsert
+        fst <$> insertTestShowWithSchedule (Shows.Insert slug (Slug slug) Nothing Nothing status) defaultScheduleInsert
   expectSetupRight result
 
 -- | Make the user a host of the show.

@@ -5,13 +5,12 @@ module API.Dashboard.Shows.Slug.Blog.Id.Delete.Handler where
 --------------------------------------------------------------------------------
 
 import App.Auth.Roles (RoleAuth, Satisfies)
-import App.Handler.Combinators (AuthorizedShow, authorizeShow, getAuthorizedShow)
+import App.Auth.ShowGate (AuthorizedShow, getAuthorizedShow)
 import App.Handler.Error (HandlerError, handleBannerErrors, throwDatabaseError, throwNotFound)
 import App.Monad (AppM)
 import Component.Banner (BannerType (..), renderBanner)
 import Control.Monad.Trans.Except (ExceptT)
 import Data.Text (Text)
-import Domain.Types.Slug (Slug)
 import Effects.Database.Execute (execQuery)
 import Effects.Database.Tables.ShowBlogPosts qualified as ShowBlogPosts
 import Effects.Database.Tables.Shows qualified as Shows
@@ -24,13 +23,12 @@ import Utils (fromMaybeM, fromRightM)
 
 -- | Servant handler: thin glue composing action + banner response.
 handler ::
-  Slug ->
-  ShowBlogPosts.Id ->
   Satisfies 'UserMetadata.Host RoleAuth ->
+  AuthorizedShow ->
+  ShowBlogPosts.Id ->
   AppM (Lucid.Html ())
-handler showSlug postId host =
+handler _ authorized postId =
   handleBannerErrors "Show blog post delete" $ do
-    authorized <- authorizeShow host showSlug
     action authorized postId
     pure $ do
       Lucid.toHtmlRaw ("" :: Text)
@@ -38,7 +36,7 @@ handler showSlug postId host =
 
 --------------------------------------------------------------------------------
 
--- | Business logic: delete a blog post of a show that 'authorizeShow' checked.
+-- | Business logic: delete a blog post of a show that the show gate checked.
 -- A post of another show is not found.
 action ::
   AuthorizedShow ->

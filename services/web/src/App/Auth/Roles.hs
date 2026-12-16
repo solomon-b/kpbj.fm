@@ -47,6 +47,7 @@ module App.Auth.Roles
     -- * Servant context entries
     roleAuthHandler,
     roleRejectionHandler,
+    showResourceHandler,
 
     -- * Failure responses
     rendersHtml,
@@ -60,6 +61,8 @@ where
 import API.Links (apiLinks, rootLink)
 import API.Types (Routes (..))
 import App.Auth (CookieAuth, SessionConfig (..), authHandlerFor, defaultSessionConfig)
+import App.Auth.ResourceGate (ResourceHandler (..), ResourceResult (..))
+import App.Auth.ShowGate (AuthorizedShow, authorizeManagedShow, managedShowsStatement)
 import App.Config (Environment)
 import App.Handler.Error (HandlerError (..), errorRedirectParams, notAuthorizedRedirect)
 import Component.Banner (BannerType (..))
@@ -70,10 +73,12 @@ import Data.Aeson ((.=))
 import Data.Aeson qualified as Aeson
 import Data.Bifunctor (second)
 import Data.ByteString qualified as ByteString
+import Data.Text (Text)
 import Data.Text.Display (display)
 import Data.Text.Encoding qualified as Text.Encoding
 import Data.Time (getCurrentTime)
 import Domain.Types.HxRequest (HxRequest (..), hxRequestFromHeaders)
+import Domain.Types.Slug (Slug)
 import Effects.Database.Tables.ServerSessions qualified as ServerSessions
 import Effects.Database.Tables.User qualified as User
 import Effects.Database.Tables.UserMetadata qualified as UserMetadata
@@ -189,6 +194,62 @@ roleRejectionHandler logEnv =
           "path" .= Text.Encoding.decodeUtf8Lenient (Wai.rawPathInfo request)
         ]
     pure (rejectionError request required auth.raMetadata)
+
+--------------------------------------------------------------------------------
+
+-- | The check of a 'ShowGate': load the shows that the user may manage, and
+-- find the slug of the path in them.
+--
+-- The check runs one query, 'managedShowsStatement'. The 'AuthorizedShow'
+-- keeps the shows, and the dashboard frame reads the options of the show
+-- selector from them. Thus a show page runs no other query for the shows of
+-- the user.
+--
+-- A slug that is not there gets the response of 'showRefusalError', as a
+-- 'Refused'. For Staff and Admin, who may manage every show, the slug has no
+-- show. A Host gets "Access Denied", because the shows of a Host do not tell
+-- if the slug has no show or a show of another host. A database error is a
+-- 500, as a 'CheckFailed'.
+showResourceHandler :: Log.LoggerEnv -> HSQL.Pool -> ResourceHandler UserMetadata.UserRole RoleAuth Slug AuthorizedShow
+showResourceHandler logEnv pool =
+  ResourceHandler $ \request (Satisfies _ auth) showSlug ->
+    HSQL.use pool (HSQL.statement () (managedShowsStatement auth.raMetadata)) >>= \case
+      Right managedShows -> case authorizeManagedShow managedShows showSlug of
+        Just authorized -> pure (Granted authorized)
+        Nothing -> do
+          let refusal = refusalFor auth.raMetadata.mUserRole
+          logFailure Log.LogInfo "Show gate refused request" request auth showSlug (Aeson.toJSON (show refusal))
+          pure (Refused (showRefusalError request refusal))
+      Left err -> do
+        logFailure Log.LogAttention "Show gate could not check the show" request auth showSlug (Aeson.toJSON (show err))
+        pure (CheckFailed Servant.err500)
+  where
+    refusalFor :: UserMetadata.UserRole -> HandlerError
+    refusalFor role
+      | UserMetadata.isStaffOrHigher role = NotFound "Show"
+      | otherwise = NotAuthorized "You don't have permission to access this show." (Just role)
+
+    logFailure :: Log.LogLevel -> Text -> Request -> RoleAuth r -> Slug -> Aeson.Value -> IO ()
+    logFailure level message request auth showSlug reason = do
+      now <- getCurrentTime
+      Log.logMessageIO logEnv now level message $
+        Aeson.object
+          [ "user_id" .= display auth.raUser.mId,
+            "show_slug" .= display showSlug,
+            "reason" .= reason,
+            "path" .= Text.Encoding.decodeUtf8Lenient (Wai.rawPathInfo request)
+          ]
+
+-- | The response for a request that a 'ShowGate' refuses. It is the redirect
+-- with the flash that the handlers give for the same error. A client that
+-- does not render HTML gets a plain 404 or 403 (see 'rendersHtml').
+showRefusalError :: Request -> HandlerError -> Servant.ServerError
+showRefusalError request refusal
+  | rendersHtml request =
+      uncurry hxRedirectError (second Just (errorRedirectParams apiLinks.rootGet refusal))
+  | otherwise = case refusal of
+      NotFound _ -> Servant.err404
+      _ -> Servant.err403
 
 --------------------------------------------------------------------------------
 

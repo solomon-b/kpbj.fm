@@ -3,7 +3,7 @@ module API.Dashboard.Shows.Slug.Blog.New.Get.HandlerSpec where
 --------------------------------------------------------------------------------
 
 import API.Dashboard.Shows.Slug.Blog.New.Get.Handler (BlogNewViewData (..), action)
-import App.Handler.Combinators (unsafeAuthorizedShow)
+import App.Auth.ShowGate (unsafeAuthorizedShow)
 import Control.Monad.IO.Class (liftIO)
 import Control.Monad.Trans.Except (runExceptT)
 import Domain.Types.Slug (Slug (..))
@@ -29,7 +29,7 @@ spec =
 
 --------------------------------------------------------------------------------
 
--- | The form data holds the show that 'App.Handler.Combinators.authorizeShow'
+-- | The form data holds the show that 'App.Auth.ShowGate.ShowGate'
 -- checked. The handler checks access before 'action' runs.
 test_returnsFormDataForShow :: TestDBConfig -> IO ()
 test_returnsFormDataForShow cfg = do

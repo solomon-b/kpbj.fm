@@ -8,7 +8,8 @@ import API.Dashboard.Shows.Slug.Blog.Id.Edit.Post.Route (ShowBlogEditForm (..))
 import API.Links (dashboardShowBlogLinks, rootLink)
 import API.Types (DashboardShowBlogRoutes (..))
 import App.Auth.Roles (RoleAuth, Satisfies)
-import App.Handler.Combinators (AuthorizedShow, authorizeShow, getAuthorizedShow, requireJust)
+import App.Auth.ShowGate (AuthorizedShow, getAuthorizedShow)
+import App.Handler.Combinators (requireJust)
 import App.Handler.Error (HandlerError, handleRedirectErrors, throwDatabaseError, throwHandlerFailure, throwNotFound)
 import App.Monad (AppM)
 import Component.Banner (BannerType (..))
@@ -20,7 +21,6 @@ import Control.Monad.Trans.Maybe
 import Data.Foldable (traverse_)
 import Data.Text (Text)
 import Domain.Types.PostStatus (BlogPostStatus (..))
-import Domain.Types.Slug (Slug)
 import Domain.Types.Slug qualified as Slug
 import Effects.ContentSanitization qualified as Sanitize
 import Effects.Database.Execute (execTransaction)
@@ -46,14 +46,13 @@ parseStatus _ = Nothing
 
 -- | Servant handler: thin glue composing action + redirect response.
 handler ::
-  Slug ->
-  ShowBlogPosts.Id ->
   Satisfies 'UserMetadata.Host RoleAuth ->
+  AuthorizedShow ->
+  ShowBlogPosts.Id ->
   ShowBlogEditForm ->
   AppM (Servant.Headers '[Servant.Header "HX-Redirect" Text, Servant.Header "Set-Cookie" Text] Servant.NoContent)
-handler showSlug postId host editForm =
-  handleRedirectErrors "Blog post update" (dashboardShowBlogLinks.editGet showSlug postId) $ do
-    authorized <- authorizeShow host showSlug
+handler _ authorized postId editForm =
+  handleRedirectErrors "Blog post update" (dashboardShowBlogLinks.editGet (Shows.slug (getAuthorizedShow authorized)) postId) $ do
     (showModel, updatedPostId) <- action authorized postId editForm
     let detailUrl = rootLink $ dashboardShowBlogLinks.detail (Shows.slug showModel) updatedPostId
         flash = FlashMessage Success "Blog Post Updated" "Your blog post has been updated successfully."
@@ -61,7 +60,7 @@ handler showSlug postId host editForm =
 
 --------------------------------------------------------------------------------
 
--- | Business logic: update a post of a show that 'authorizeShow' checked, and
+-- | Business logic: update a post of a show that the show gate checked, and
 -- sync its tags.
 -- Returns the show model and post ID needed to build the redirect URL.
 action ::

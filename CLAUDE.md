@@ -31,7 +31,7 @@ See [ARCHITECTURE.md](ARCHITECTURE.md) for system topology and CI/CD. See [READM
 - HTMX swaps HTML fragments (no JSON API + SPA)
 - `renderTemplate hxRequest mFlash mUserInfo content` returns full page or fragment based on `HX-Request` header
 - `renderUnauthTemplate hxRequest mFlash content` for unauthenticated pages
-- `renderDashboardTemplate hxRequest mFlash userMetadata showContext nav content` (in `App.Dashboard.Template`) for a dashboard page that puts nothing in the top bar. Pass `NoShow` for a page that is not about a show, and `ForShow show` for a page about one show. Do not load shows for the top bar in a handler.
+- `renderDashboardTemplate hxRequest mFlash userMetadata showContext nav content` (in `App.Dashboard.Template`) for a dashboard page that puts nothing in the top bar. Pass `NoShow` for a page that is not about a show, and `forShow auth authorized` (`App.Dashboard.Template`) for a page about one show, where `authorized` is the `AuthorizedShow` from the show gate. `forShow` takes the options of the show selector from the shows that the gate loaded. Do not load shows for the top bar in a handler.
 - `renderDashboardPage hxRequest mFlash userMetadata showContext nav page` for a dashboard page that puts a summary, filters, date navigation, or an action button in the top bar. The template of the page builds the `Page` with `Dashboard.page (Dashboard.TopBar leading trailing) body` (`App.Dashboard.Page`). The frame draws the top bar on every page, and adds the show selector and the "Back to Site" link. Do not build a part of the top bar in a handler. Build the two sides only from the parts in `Component.TopBar`.
 - A dashboard list, table, or report has the full width. A dashboard form or detail page has a narrow column in the center (`Component.Column`). For a narrow page with nothing in the top bar, call `renderDashboardNarrowTemplate` in place of `renderDashboardTemplate`. For a narrow page that builds a `Page`, write `Dashboard.narrow $ Dashboard.page ...` in the template.
 - `mFlash` is the flash message of the request. Every page route has the `ReadFlash` combinator (`App.Flash`), which gives the handler a `Maybe FlashMessage`. Pass it to the frame function. A full page renders it as a banner, and `Middleware.Flash` then deletes the `_flash` cookie.
@@ -268,7 +268,22 @@ handler (Satisfies _ auth) mFlash (foldHxReq -> hxRequest) = ...  -- auth.raUser
 - A gate admits its role and every role above it. A suspended user has the effective role `User`.
 - The gate answers a failure before the handler runs: the login redirect for no session, and the "Access Denied" redirect for a role that is too low. A client that does not render HTML gets a plain 401 or 403.
 - `App.Auth.Roles` holds the gate machinery. `RoleAuth` is abstract, so only the auth handler makes one.
-- A show route also calls `authorizeShow` (in `App.Handler.Combinators`) with the slug in the path. It loads the show and checks that the user may manage it: Staff and Admin may manage every show, and a Host needs a `show_hosts` row. A handler that does not call it still compiles.
+- A show route for a Host puts `ShowGate 'Host` (`App.Auth.ShowGate`) in its path, in place of the slug capture and the role gate. The gate checks that the user may manage the show: Staff and Admin may manage every show, and a Host needs a `show_hosts` row. The handler receives the `Satisfies` and an `AuthorizedShow`. Only the gate makes an `AuthorizedShow`, so an `action` that takes one cannot run without the check.
+
+  ```haskell
+  type Route =
+    "dashboard" :> "shows" :> ShowGate 'Host :> "episodes"
+      :> ReadFlash
+      :> Servant.Header "HX-Request" HxRequest
+      :> Servant.Get '[HTML] (Lucid.Html ())
+
+  handler :: Satisfies 'UserMetadata.Host RoleAuth -> AuthorizedShow -> Maybe FlashMessage -> Maybe HxRequest -> AppM (Lucid.Html ())
+  ```
+
+- `ShowGate` is `RequireRoleFor` (`App.Auth.ResourceGate`) with the show check. `RequireRoleFor` is a role gate that also checks one resource in the path, with a `ResourceHandler` from the Servant context. `showResourceHandler` in `App.Auth.Roles` is the show check. For a gate on another resource, add a `ResourceHandler` to the context in `API.hs`.
+- A `ResourceHandler` returns `Granted`, `Refused` when the user may not have the resource, or `CheckFailed` when the check could not decide. After a `Refused`, the router tries the next route. A `CheckFailed` is the response.
+- A check runs its own query, only on the routes that have the gate. Do not load a resource in the auth handler, because the auth handler runs on every gated route.
+- The show check runs one query, `managedShowsStatement` (`App.Auth.ShowGate`). It loads the shows that the user may manage, in title order: the hosted shows for a Host, and every show for Staff and Admin. Each one is a `ManagedShow`, with a flag that is true when the user hosts the show. The check finds the slug in that list. The `AuthorizedShow` keeps the list (`getManagedShows`), so a show page runs no other query for the shows of the user. A rule about which of these shows a page lists is a pure function in the dashboard code, as `selectorShows` in `App.Dashboard.ShowContext` is.
 
 ## File Storage
 

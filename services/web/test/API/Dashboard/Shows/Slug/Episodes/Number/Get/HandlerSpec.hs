@@ -5,7 +5,7 @@ module API.Dashboard.Shows.Slug.Episodes.Number.Get.HandlerSpec where
 --------------------------------------------------------------------------------
 
 import API.Dashboard.Shows.Slug.Episodes.Number.Get.Handler (EpisodeDetailViewData (..), action)
-import App.Handler.Combinators (unsafeAuthorizedShow)
+import App.Auth.ShowGate (unsafeAuthorizedShow)
 import App.Handler.Error (HandlerError (..))
 import Control.Monad.IO.Class (liftIO)
 import Control.Monad.Trans.Except (runExceptT)
@@ -77,7 +77,7 @@ setupFixture showInsert userInsert = do
 --------------------------------------------------------------------------------
 
 -- | An episode number that the show does not have is not found. The handler
--- checks access with 'App.Handler.Combinators.authorizeShow' before 'action'
+-- checks access with 'App.Auth.ShowGate.ShowGate' before 'action'
 -- runs.
 test_notFoundForMissingEpisode :: TestDBConfig -> IO ()
 test_notFoundForMissingEpisode cfg = do

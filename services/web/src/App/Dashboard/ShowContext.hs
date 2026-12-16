@@ -4,6 +4,7 @@
 module App.Dashboard.ShowContext
   ( -- * Show Context
     ShowContext (..),
+    selectorShows,
 
     -- * Show Section
     ShowSection (..),
@@ -19,6 +20,7 @@ where
 
 --------------------------------------------------------------------------------
 
+import App.Auth.ShowGate (ManagedShow, managedIsHost, managedShow)
 import Data.List (find)
 import Data.Text (Text)
 import Data.Text qualified as Text
@@ -26,6 +28,7 @@ import Data.Text.Encoding qualified as Text
 import Domain.Types.Cookie (Cookie (..))
 import Domain.Types.Slug (Slug (..))
 import Effects.Database.Tables.Shows qualified as Shows
+import Effects.Database.Tables.UserMetadata qualified as UserMetadata
 import Network.HTTP.Types.URI (urlDecode)
 import Servant (FromHttpApiData (..), ToHttpApiData (..))
 import Web.Cookie (parseCookies)
@@ -33,7 +36,22 @@ import Web.Cookie (parseCookies)
 --------------------------------------------------------------------------------
 
 -- | The relation of a dashboard page to a show.
-data ShowContext = NoShow | ForShow Shows.Model
+data ShowContext
+  = -- | The page is not about a show.
+    NoShow
+  | -- | The page is about one show. The list holds the options of the show
+    -- selector, from 'selectorShows'. A handler makes this value with
+    -- 'App.Dashboard.Template.forShow'.
+    ForShow Shows.Model [Shows.Model]
+
+-- | The options of the show selector, from the shows that a user may manage.
+--
+-- An Admin gets the active shows. Every other role gets the shows that the
+-- user hosts. The options keep the order of the list.
+selectorShows :: UserMetadata.UserRole -> [ManagedShow] -> [Shows.Model]
+selectorShows role managedShows
+  | UserMetadata.isAdmin role = filter (\showModel -> showModel.status == Shows.Active) (map managedShow managedShows)
+  | otherwise = map managedShow (filter managedIsHost managedShows)
 
 -- | A section of the dashboard that has one page for each show.
 data ShowSection = SectionEpisodes | SectionPromos | SectionSettings

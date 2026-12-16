@@ -221,7 +221,9 @@ import API.Webhooks.Mailchimp.Get.Handler qualified as Webhooks.Mailchimp.Get
 import API.Webhooks.Mailchimp.Post.Handler qualified as Webhooks.Mailchimp.Post
 import API.Webhooks.Stripe.Post.Handler qualified as Webhooks.Stripe.Post
 import App qualified
-import App.Auth.Roles (RoleAuth, SomeRole, roleAuthHandler, roleRejectionHandler)
+import App.Auth.ResourceGate (ResourceHandler)
+import App.Auth.Roles (RoleAuth, SomeRole, roleAuthHandler, roleRejectionHandler, showResourceHandler)
+import App.Auth.ShowGate (AuthorizedShow)
 import App.Context (AppContext (..))
 import App.CustomContext (buildCustomContext, loadCustomConfigs)
 import App.ErrorFormatters (errorFormatters)
@@ -230,6 +232,7 @@ import App.RequestLog (requestLogger)
 import Component.NotFound (notFoundPage)
 import Data.Function ((&))
 import Data.Has (getter)
+import Domain.Types.Slug (Slug)
 import Effects.Database.Tables.UserMetadata qualified as UserMetadata
 import Lucid qualified
 import Middleware.Flash (flashMiddleware)
@@ -250,6 +253,7 @@ import Servant.Server.Experimental.Auth (AuthHandler)
 type ServantContext =
   '[ AuthHandler Request (SomeRole RoleAuth),
      RejectionHandler UserMetadata.UserRole RoleAuth,
+     ResourceHandler UserMetadata.UserRole RoleAuth Slug AuthorizedShow,
      Servant.ErrorFormatters
    ]
 
@@ -283,10 +287,11 @@ runApi = do
               & Warp.setLogger (requestLogger (appLoggerEnv appCtx))
           -- Build the WAI application with 404 middleware. The Servant
           -- context holds the auth handler and the rejection handler of the
-          -- role gates, and the error formatters.
+          -- role gates, the check of the show gate, and the error formatters.
           servantCtx =
             roleAuthHandler (appLoggerEnv appCtx) (appDbPool appCtx) (appEnvironment appCtx)
               :. roleRejectionHandler (appLoggerEnv appCtx)
+              :. showResourceHandler (appLoggerEnv appCtx) (appDbPool appCtx)
               :. errorFormatters
               :. Servant.EmptyContext
           app =

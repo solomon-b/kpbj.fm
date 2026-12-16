@@ -9,9 +9,8 @@ import API.Dashboard.Shows.Slug.Episodes.Number.Get.Templates.Page (template)
 import API.Links (apiLinks)
 import API.Types
 import App.Auth.Roles (RoleAuth, Satisfies (..))
-import App.Dashboard.ShowContext (ShowContext (..))
-import App.Dashboard.Template (renderDashboardNarrowTemplate)
-import App.Handler.Combinators (AuthorizedShow, authorizeShow, getAuthorizedShow)
+import App.Auth.ShowGate (AuthorizedShow, getAuthorizedShow)
+import App.Dashboard.Template (forShow, renderDashboardNarrowTemplate)
 import App.Handler.Error (HandlerError, handleHtmlErrors, throwDatabaseError, throwNotFound)
 import App.Monad (AppM)
 import Component.DashboardFrame (DashboardNav (..))
@@ -46,7 +45,7 @@ data EpisodeDetailViewData = EpisodeDetailViewData
   }
 
 -- | Business logic: fetch the episode, its tracks, and its tags, for a show
--- that 'authorizeShow' checked.
+-- that the show gate checked.
 action ::
   UserMetadata.Model ->
   AuthorizedShow ->
@@ -78,15 +77,14 @@ action userMetadata authorized episodeNumber = do
 
 -- | Servant handler: thin glue composing action + render with dashboard chrome.
 handler ::
-  Slug ->
-  Episodes.EpisodeNumber ->
   Satisfies 'UserMetadata.Host RoleAuth ->
+  AuthorizedShow ->
+  Episodes.EpisodeNumber ->
   Maybe FlashMessage ->
   Maybe HxRequest ->
   AppM (Lucid.Html ())
-handler showSlug episodeNumber host@(Satisfies _ auth) mFlash (foldHxReq -> hxRequest) =
+handler (Satisfies _ auth) authorized episodeNumber mFlash (foldHxReq -> hxRequest) =
   handleHtmlErrors "Episode detail" apiLinks.rootGet $ do
-    authorized <- authorizeShow host showSlug
     vd <- action auth.raMetadata authorized episodeNumber
     let content = template vd.edvBackend vd.edvUserMetadata vd.edvShowModel vd.edvEpisode vd.edvTracks vd.edvTags
     lift $
@@ -94,7 +92,7 @@ handler showSlug episodeNumber host@(Satisfies _ auth) mFlash (foldHxReq -> hxRe
         hxRequest
         mFlash
         vd.edvUserMetadata
-        (ForShow vd.edvShowModel)
+        (forShow auth authorized)
         NavEpisodes
         content
 

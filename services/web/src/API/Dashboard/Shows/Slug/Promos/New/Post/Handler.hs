@@ -16,14 +16,13 @@ import API.Dashboard.AirBreaks.BreakItems.Shared (ClaimedAudio (..), ParsedBreak
 import API.Links (dashboardShowPromosLinks, rootLink)
 import API.Types
 import App.Auth.Roles (RoleAuth, Satisfies (..))
-import App.Handler.Combinators (AuthorizedShow, authorizeShow, getAuthorizedShow)
+import App.Auth.ShowGate (AuthorizedShow, getAuthorizedShow)
 import App.Handler.Error (HandlerError, handleRedirectErrors, throwDatabaseError, throwHandlerFailure)
 import App.Monad (AppM)
 import Component.Banner (BannerType (..))
 import Component.Flash (FlashMessage (..))
 import Control.Monad.Trans.Except (ExceptT)
 import Data.Text (Text)
-import Domain.Types.Slug (Slug)
 import Effects.Database.Execute (execQuery)
 import Effects.Database.Tables.BreakItems qualified as BreakItems
 import Effects.Database.Tables.Shows qualified as Shows
@@ -38,23 +37,22 @@ import Utils (fromMaybeM, fromRightM)
 -- | Servant handler: check access to the show, run the action, and redirect
 -- back to the promos page with a flash.
 handler ::
-  Slug ->
   Satisfies 'UserMetadata.Host RoleAuth ->
+  AuthorizedShow ->
   BreakItemForm ->
   AppM (Servant.Headers '[Servant.Header "HX-Redirect" Text, Servant.Header "Set-Cookie" Text] Servant.NoContent)
-handler showSlug host@(Satisfies _ auth) form =
+handler (Satisfies _ auth) authorized form =
   handleRedirectErrors "Show promo submit" promosLink $ do
-    authorized <- authorizeShow host showSlug
     _ <- action auth.raUser authorized form
     pure $
       redirectTo
         (rootLink promosLink)
         (FlashMessage Success "Promo Submitted" "Staff will review it before it airs.")
   where
-    promosLink = dashboardShowPromosLinks.list showSlug
+    promosLink = dashboardShowPromosLinks.list (Shows.slug (getAuthorizedShow authorized))
 
 -- | Business logic: parse the form, claim the audio, and save a pending promo
--- for a show that 'authorizeShow' checked.
+-- for a show that the show gate checked.
 --
 -- Returns the ID of the new promo.
 action ::

@@ -25,7 +25,7 @@ import API.Dashboard.Shows.Slug.Edit.Post.Route (ScheduleSlotInfo (..), ShowEdit
 import API.Links (dashboardShowsLinks)
 import API.Types
 import App.Auth.Roles (RoleAuth, Satisfies (..))
-import App.Handler.Combinators (AuthorizedShow, authorizeShow, getAuthorizedShow)
+import App.Auth.ShowGate (AuthorizedShow, getAuthorizedShow)
 import App.Handler.Error (HandlerError, handleRedirectErrors, throwDatabaseError, throwHandlerFailure, throwValidationError)
 import App.Monad (AppM)
 import Component.Banner (BannerType (..))
@@ -120,13 +120,12 @@ processShowArtworkUploads showSlug mLogoFile = do
 --------------------------------------------------------------------------------
 
 handler ::
-  Slug ->
   Satisfies 'UserMetadata.Host RoleAuth ->
+  AuthorizedShow ->
   ShowEditForm ->
   AppM (Servant.Headers '[Servant.Header "HX-Redirect" Text, Servant.Header "Set-Cookie" Text] Servant.NoContent)
-handler slug host@(Satisfies _ auth) editForm =
-  handleRedirectErrors "Show edit" (dashboardShowsLinks.editGet slug) $ do
-    authorized <- authorizeShow host slug
+handler (Satisfies _ auth) authorized editForm =
+  handleRedirectErrors "Show edit" (dashboardShowsLinks.editGet (Shows.slug (getAuthorizedShow authorized))) $ do
     (_, newSlug, unscheduledEpisodes) <- action auth.raMetadata authorized editForm
     let showUrl = [i|/#{dashboardShowDetailUrl newSlug}|] :: Text
         flash = scheduleUpdateFlash unscheduledEpisodes
@@ -134,7 +133,7 @@ handler slug host@(Satisfies _ auth) editForm =
 
 --------------------------------------------------------------------------------
 
--- | Business logic: validate and update a show that 'authorizeShow' checked.
+-- | Business logic: validate and update a show that the show gate checked.
 --
 -- Returns the show ID, the (potentially updated) slug for the redirect, and any
 -- upcoming episodes the schedule change unscheduled so the caller can report them.

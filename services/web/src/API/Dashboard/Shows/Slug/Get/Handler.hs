@@ -10,9 +10,9 @@ import API.Dashboard.Shows.Slug.Get.Templates.Page (template)
 import API.Links (apiLinks)
 import API.Types
 import App.Auth.Roles (RoleAuth, Satisfies (..))
-import App.Dashboard.ShowContext (ShowContext (..))
-import App.Dashboard.Template (renderDashboardNarrowTemplate)
-import App.Handler.Combinators (AuthorizedShow, authorizeShow, getAuthorizedShow)
+import App.Auth.ShowGate (AuthorizedShow, getAuthorizedShow)
+import App.Dashboard.ShowContext (ShowContext)
+import App.Dashboard.Template (forShow, renderDashboardNarrowTemplate)
 import App.Handler.Error (HandlerError, handleHtmlErrors)
 import App.Monad (AppM)
 import Component.DashboardFrame (DashboardNav (..))
@@ -27,7 +27,6 @@ import Data.Time (UTCTime)
 import Domain.Types.HxRequest (HxRequest, foldHxReq)
 import Domain.Types.Limit (Limit)
 import Domain.Types.Offset (Offset)
-import Domain.Types.Slug (Slug)
 import Domain.Types.StorageBackend (StorageBackend)
 import Effects.Clock (currentSystemTime)
 import Effects.Database.Class (MonadDB (..))
@@ -58,7 +57,7 @@ data ShowDetailViewData = ShowDetailViewData
     sdvPage :: Int
   }
 
--- | Business logic: gather the view data for a show that 'authorizeShow'
+-- | Business logic: gather the view data for a show that the show gate
 -- loaded by the slug in the path.
 action ::
   UserMetadata.Model ->
@@ -77,17 +76,16 @@ action userMetadata authorized mPage = do
       }
 
 handler ::
-  Slug ->
-  Maybe Int ->
   Satisfies 'UserMetadata.Host RoleAuth ->
+  AuthorizedShow ->
+  Maybe Int ->
   Maybe FlashMessage ->
   Maybe HxRequest ->
   AppM (Lucid.Html ())
-handler showSlug mPage host@(Satisfies _ auth) mFlash (foldHxReq -> hxRequest) =
+handler (Satisfies _ auth) authorized mPage mFlash (foldHxReq -> hxRequest) =
   handleHtmlErrors "Show details" apiLinks.rootGet $ do
-    authorized <- authorizeShow host showSlug
     vd <- action auth.raMetadata authorized mPage
-    lift $ renderShowDetails vd.sdvBackend hxRequest mFlash vd.sdvUserMetadata vd.sdvShowModel (Just vd.sdvPage)
+    lift $ renderShowDetails vd.sdvBackend hxRequest mFlash vd.sdvUserMetadata (forShow auth authorized) vd.sdvShowModel (Just vd.sdvPage)
 
 -- | Render show details page within dashboard frame
 renderShowDetails ::
@@ -95,10 +93,11 @@ renderShowDetails ::
   HxRequest ->
   Maybe FlashMessage ->
   UserMetadata.Model ->
+  ShowContext ->
   Shows.Model ->
   Maybe Int ->
   AppM (Lucid.Html ())
-renderShowDetails backend hxRequest mFlash userMetadata showModel mPage = do
+renderShowDetails backend hxRequest mFlash userMetadata showContext showModel mPage = do
   let page = fromMaybe 1 mPage
       limit = fromIntegral episodesPerPage
       offset = fromIntegral (page - 1) * fromIntegral episodesPerPage
@@ -107,10 +106,10 @@ renderShowDetails backend hxRequest mFlash userMetadata showModel mPage = do
     Left err -> do
       Log.logAttention "Failed to fetch show details from database" (show err)
       let content = template backend showModel [] [] [] [] [] page
-      renderDashboardNarrowTemplate hxRequest mFlash userMetadata (ForShow showModel) NavShows content
+      renderDashboardNarrowTemplate hxRequest mFlash userMetadata showContext NavShows content
     Right (hosts, schedule, episodes, blogPosts, tags) -> do
       let content = template backend showModel episodes hosts schedule blogPosts tags page
-      renderDashboardNarrowTemplate hxRequest mFlash userMetadata (ForShow showModel) NavShows content
+      renderDashboardNarrowTemplate hxRequest mFlash userMetadata showContext NavShows content
 
 fetchShowDetails ::
   UTCTime ->

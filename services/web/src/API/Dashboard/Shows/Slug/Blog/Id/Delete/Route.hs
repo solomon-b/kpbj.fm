@@ -2,13 +2,12 @@ module API.Dashboard.Shows.Slug.Blog.Id.Delete.Route where
 
 --------------------------------------------------------------------------------
 
-import Domain.Types.Slug (Slug)
+import App.Auth.ShowGate (ShowGate)
 import Effects.Database.Tables.ShowBlogPosts qualified as ShowBlogPosts
 import Effects.Database.Tables.UserMetadata (UserRole (..))
 import Lucid qualified
 import Servant ((:>))
 import Servant qualified
-import Servant.Auth.Roles (RequireRole)
 import Text.HTML (HTML)
 
 --------------------------------------------------------------------------------
@@ -17,8 +16,7 @@ import Text.HTML (HTML)
 type Route =
   "dashboard"
     :> "shows"
-    :> Servant.Capture "show_slug" Slug
+    :> ShowGate 'Host
     :> "blog"
     :> Servant.Capture "post_id" ShowBlogPosts.Id
-    :> RequireRole "cookie-auth" 'Host
     :> Servant.Delete '[HTML] (Lucid.Html ())

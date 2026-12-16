@@ -35,6 +35,7 @@ module Effects.Database.Tables.Shows
 
     -- * Show Host Queries
     getShowsForUser,
+    getShowsWithHostFlag,
     getAllActiveShows,
     searchShows,
 
@@ -438,6 +439,22 @@ getShowsForUser userId =
         where_ $ isNull (ShowHost.shmLeftAt sh)
         where_ $ isNull (deletedAt s)
         pure s
+
+-- | Get every show of every status (excludes soft-deleted shows). Each show
+-- has a flag that is true when the user has an active host assignment for it.
+getShowsWithHostFlag :: User.Id -> Hasql.Statement () [(Model, Bool)]
+getShowsWithHostFlag userId =
+  run $
+    select $
+      orderBy ((title . fst) >$< asc) do
+        s <- each showSchema
+        where_ $ isNull (deletedAt s)
+        isHost <- exists do
+          sh <- each ShowHost.showHostSchema
+          where_ $ ShowHost.shmShowId sh ==. id s {- HLINT ignore "Redundant id" -}
+          where_ $ ShowHost.shmUserId sh ==. lit userId
+          where_ $ isNull (ShowHost.shmLeftAt sh)
+        pure (s, isHost)
 
 -- | Get all active shows (for admin dashboard, excludes soft-deleted shows).
 getAllActiveShows :: Hasql.Statement () [Model]

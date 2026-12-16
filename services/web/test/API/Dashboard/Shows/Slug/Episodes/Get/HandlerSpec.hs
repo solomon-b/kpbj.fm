@@ -5,7 +5,7 @@ module API.Dashboard.Shows.Slug.Episodes.Get.HandlerSpec where
 --------------------------------------------------------------------------------
 
 import API.Dashboard.Shows.Slug.Episodes.Get.Handler (EpisodeListViewData (..), action)
-import App.Handler.Combinators (unsafeAuthorizedShow)
+import App.Auth.ShowGate (unsafeAuthorizedShow)
 import Control.Monad.IO.Class (liftIO)
 import Control.Monad.Trans.Except (runExceptT)
 import Data.Time (DayOfWeek (..))
@@ -26,7 +26,7 @@ import Test.Hspec (Spec, describe, expectationFailure, it, shouldBe, shouldSatis
 --------------------------------------------------------------------------------
 
 -- | The handler checks access to the show with
--- 'App.Handler.Combinators.authorizeShow' before 'action' runs.
+-- 'App.Auth.ShowGate.ShowGate' before 'action' runs.
 -- "App.Auth.GateSpec" tests that check.
 spec :: Spec
 spec =

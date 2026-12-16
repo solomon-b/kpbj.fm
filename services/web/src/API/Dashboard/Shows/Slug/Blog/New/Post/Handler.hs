@@ -6,7 +6,8 @@ import API.Dashboard.Shows.Slug.Blog.New.Post.Route (NewShowBlogPostForm (..))
 import API.Links (dashboardShowBlogLinks, rootLink)
 import API.Types (DashboardShowBlogRoutes (..))
 import App.Auth.Roles (RoleAuth, Satisfies (..))
-import App.Handler.Combinators (AuthorizedShow, authorizeShow, getAuthorizedShow, requireRight)
+import App.Auth.ShowGate (AuthorizedShow, getAuthorizedShow)
+import App.Handler.Combinators (requireRight)
 import App.Handler.Error (HandlerError, handleRedirectErrors, throwDatabaseError, throwHandlerFailure)
 import App.Monad (AppM)
 import Component.Banner (BannerType (..))
@@ -19,7 +20,6 @@ import Data.Maybe (fromMaybe)
 import Data.Text (Text)
 import Data.Text qualified as Text
 import Domain.Types.PostStatus (BlogPostStatus (..), decodeBlogPost)
-import Domain.Types.Slug (Slug)
 import Domain.Types.Slug qualified as Slug
 import Effects.ContentSanitization qualified as Sanitize
 import Effects.Database.Execute (execQuery)
@@ -36,13 +36,12 @@ import Utils (fromRightM)
 
 -- | Servant handler: thin glue composing action + redirect response.
 handler ::
-  Slug ->
   Satisfies 'UserMetadata.Host RoleAuth ->
+  AuthorizedShow ->
   NewShowBlogPostForm ->
   AppM (Servant.Headers '[Servant.Header "HX-Redirect" Text, Servant.Header "Set-Cookie" Text] Servant.NoContent)
-handler showSlug host@(Satisfies _ auth) form =
-  handleRedirectErrors "Show blog post creation" (dashboardShowBlogLinks.newGet showSlug) $ do
-    authorized <- authorizeShow host showSlug
+handler (Satisfies _ auth) authorized form =
+  handleRedirectErrors "Show blog post creation" (dashboardShowBlogLinks.newGet (Shows.slug (getAuthorizedShow authorized))) $ do
     (postId, showModel) <- action auth.raMetadata authorized form
     let detailUrl = rootLink $ dashboardShowBlogLinks.detail (Shows.slug showModel) postId
         flash = FlashMessage Success "Blog Post Created" "Your blog post has been created successfully."
@@ -51,7 +50,7 @@ handler showSlug host@(Satisfies _ auth) form =
 --------------------------------------------------------------------------------
 
 -- | Business logic: validation, post creation, and tag creation, for a show
--- that 'authorizeShow' checked.
+-- that the show gate checked.
 -- Returns the new post ID and show model needed to build the redirect URL.
 action ::
   UserMetadata.Model ->

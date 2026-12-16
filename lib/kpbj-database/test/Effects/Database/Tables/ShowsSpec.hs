@@ -71,6 +71,7 @@ spec =
 
       describe "Admin Queries" $ do
         runs 10 . it "getShowsForUser: returns shows where user is host" $ hedgehog . prop_getShowsForUser
+        runs 10 . it "getShowsWithHostFlag: returns every show and flags the hosted ones" $ hedgehog . prop_getShowsWithHostFlag
         runs 10 . it "getAllShowsWithHostInfo: includes host count and names" $ hedgehog . prop_getAllShowsWithHostInfo
         runs 10 . it "getShowsByStatusWithHostInfo: filters by status" $ hedgehog . prop_getShowsByStatusWithHostInfo
         runs 10 . it "searchShowsWithHostInfo: finds shows by title" $ hedgehog . prop_searchShowsWithHostInfo
@@ -582,6 +583,45 @@ prop_getShowsForUser cfg = do
         -- User2 only sees show2
         s2 <- assertSingleton showsForUser2
         UUT.id s2 === id2
+        pure ()
+
+-- | getShowsWithHostFlag: returns the hosted show and the other show, with the
+-- flag only on the hosted show. A soft-deleted show is not in the result.
+prop_getShowsWithHostFlag :: TestDBConfig -> PropertyT IO ()
+prop_getShowsWithHostFlag cfg = do
+  arrange (bracketConn cfg) $ do
+    userWithMetadata <- forAllT userWithMetadataInsertGen
+    template1 <- forAllT showInsertGen
+    template2 <- forAllT showInsertGen
+    template3 <- forAllT showInsertGen
+
+    act $ do
+      result <- runDB $ TRX.transaction TRX.ReadCommitted TRX.Write $ do
+        userId <- insertTestUser userWithMetadata
+
+        let hosted = template1 {UUT.siSlug = UUT.siSlug template1 <> Slug "1"}
+        let other = template2 {UUT.siSlug = UUT.siSlug template2 <> Slug "2"}
+        let deleted = template3 {UUT.siSlug = UUT.siSlug template3 <> Slug "3"}
+
+        hostedId <- unwrapInsert (UUT.insertShow hosted)
+        otherId <- unwrapInsert (UUT.insertShow other)
+        deletedId <- unwrapInsert (UUT.insertShow deleted)
+
+        TRX.statement () $ ShowHost.insertShowHost $ ShowHost.Insert hostedId userId ShowHost.Host
+        TRX.statement () $ ShowHost.insertShowHost $ ShowHost.Insert deletedId userId ShowHost.Host
+        _ <- TRX.statement () (UUT.softDeleteShow deletedId)
+
+        flagged <- TRX.statement () (UUT.getShowsWithHostFlag userId)
+
+        TRX.condemn
+        pure (hostedId, otherId, deletedId, flagged)
+
+      assert $ do
+        (hostedId, otherId, deletedId, flagged) <- assertRight result
+        let flagOf showId = lookup showId [(UUT.id s, isHost) | (s, isHost) <- flagged]
+        flagOf hostedId === Just True
+        flagOf otherId === Just False
+        flagOf deletedId === Nothing
         pure ()
 
 -- | getAllShowsWithHostInfo: includes host count and names.

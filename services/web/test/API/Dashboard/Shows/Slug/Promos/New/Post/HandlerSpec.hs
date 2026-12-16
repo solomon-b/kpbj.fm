@@ -4,7 +4,7 @@ module API.Dashboard.Shows.Slug.Promos.New.Post.HandlerSpec where
 
 import API.Dashboard.AirBreaks.BreakItems.Form (BreakItemForm (..))
 import API.Dashboard.Shows.Slug.Promos.New.Post.Handler (action)
-import App.Handler.Combinators (unsafeAuthorizedShow)
+import App.Auth.ShowGate (unsafeAuthorizedShow)
 import App.Handler.Error (HandlerError (..))
 import Control.Monad.IO.Class (liftIO)
 import Control.Monad.Trans.Except (runExceptT)

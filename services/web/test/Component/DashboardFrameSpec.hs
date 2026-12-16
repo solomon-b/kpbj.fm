@@ -38,28 +38,28 @@ spec :: Spec
 spec = describe "Component.DashboardFrame" $ do
   describe "NoShow" $ do
     it "links each My Show item to the current show route" $ do
-      let html = renderFrame NoShow [] NavEvents
+      let html = renderFrame NoShow NavEvents
       html `shouldSatisfy` Text.isInfixOf (currentShowHref SectionEpisodes)
       html `shouldSatisfy` Text.isInfixOf (currentShowHref SectionPromos)
       html `shouldSatisfy` Text.isInfixOf (currentShowHref SectionSettings)
 
     it "has no show selector" $ do
-      let html = renderFrame NoShow [] NavEvents
+      let html = renderFrame NoShow NavEvents
       html `shouldNotSatisfy` Text.isInfixOf "id=\"show-selector\""
 
     it "has no cookie script" $ do
-      let html = renderFrame NoShow [] NavEvents
+      let html = renderFrame NoShow NavEvents
       html `shouldNotSatisfy` Text.isInfixOf "dashboard_show"
 
     it "has no disabled navigation item" $ do
       -- The Tailwind safelist in the head names the class too, so look only
       -- at the body.
-      let body = snd . Text.breakOn "<body" $ renderFrame NoShow [] NavEpisodes
+      let body = snd . Text.breakOn "<body" $ renderFrame NoShow NavEpisodes
       body `shouldNotSatisfy` Text.isInfixOf "cursor-not-allowed"
 
   describe "ForShow" $ do
     it "shows the selector with the current show selected on a show page" $ do
-      let html = renderFrame (ForShow showB) [showA, showB] NavEpisodes
+      let html = renderFrame (ForShow showB [showA, showB]) NavEpisodes
       html `shouldSatisfy` Text.isInfixOf "id=\"show-selector\""
       html `shouldSatisfy` Text.isInfixOf (showHref SectionEpisodes showB)
       html `shouldSatisfy` Text.isInfixOf "dashboard_show"
@@ -68,76 +68,76 @@ spec = describe "Component.DashboardFrame" $ do
 
     it "adds a current show that is not in the list and selects it" $ do
       let showC = sampleShow 3 "Show C" (Slug "show-c")
-          html = renderFrame (ForShow showC) [showA, showB] NavEpisodes
+          html = renderFrame (ForShow showC [showA, showB]) NavEpisodes
       optionTag "show-c" html `shouldSatisfy` Text.isInfixOf "selected"
       optionTag "show-a" html `shouldNotSatisfy` Text.isInfixOf "selected"
       optionTag "show-b" html `shouldNotSatisfy` Text.isInfixOf "selected"
 
     it "shows the title of a current show when the list is empty" $ do
-      let html = renderFrame (ForShow showA) [] NavEpisodes
+      let html = renderFrame (ForShow showA []) NavEpisodes
       html `shouldSatisfy` Text.isInfixOf "Show A"
 
     it "hides the selector on a page that is not about a show" $ do
-      let html = renderFrame (ForShow showA) [showA] NavShows
+      let html = renderFrame (ForShow showA [showA]) NavShows
       html `shouldNotSatisfy` Text.isInfixOf "id=\"show-selector\""
       html `shouldSatisfy` Text.isInfixOf "dashboard_show"
       html `shouldSatisfy` Text.isInfixOf (showHref SectionSettings showA)
 
     it "keeps a hostile slug inside the cookie script" $ do
       let hostileShow = sampleShow 3 "Hostile" (Slug "x\"</script><b>")
-          html = renderFrame (ForShow hostileShow) [hostileShow] NavShows
+          html = renderFrame (ForShow hostileShow [hostileShow]) NavShows
       html `shouldSatisfy` Text.isInfixOf "dashboard_show"
       html `shouldSatisfy` Text.isInfixOf "<\\/script><b>"
       html `shouldNotSatisfy` Text.isInfixOf "</script><b>"
 
     it "has the frame ids and no out-of-band attribute on a full page" $ do
-      let html = renderFrame NoShow [] NavEvents
+      let html = renderFrame NoShow NavEvents
       html `shouldSatisfy` Text.isInfixOf "id=\"dashboard-nav\""
       html `shouldSatisfy` Text.isInfixOf "id=\"dashboard-top-bar\""
       html `shouldNotSatisfy` Text.isInfixOf "hx-swap-oob"
 
   describe "top bar" $ do
     it "is on a page that supplies no top bar content" $ do
-      let bar = topBarPart (renderFrame NoShow [] NavEvents)
+      let bar = topBarPart (renderFrame NoShow NavEvents)
       bar `shouldSatisfy` Text.isInfixOf "Back to Site"
 
     it "has the show selector on a show page" $
-      topBarPart (renderFrame (ForShow showB) [showA, showB] NavEpisodes)
+      topBarPart (renderFrame (ForShow showB [showA, showB]) NavEpisodes)
         `shouldSatisfy` Text.isInfixOf "id=\"show-selector\""
 
     it "has the content of the page between the selector and the Back to Site link" $ do
-      let bar = topBarPart (renderHtmxResponse (ForShow showB) [showA, showB] NavEpisodes)
+      let bar = topBarPart (renderHtmxResponse (ForShow showB [showA, showB]) NavEpisodes)
           position needle = Text.length . fst $ Text.breakOn needle bar
       position "id=\"show-selector\"" `shouldSatisfy` (< position "the leading part")
       position "the leading part" `shouldSatisfy` (< position "the trailing part")
       position "the trailing part" `shouldSatisfy` (< position "Back to Site")
 
     it "keeps the content of the page out of the body" $ do
-      let html = renderHtmxResponse NoShow [] NavEvents
+      let html = renderHtmxResponse NoShow NavEvents
           (beforeBar, _bar) = Text.breakOn "id=\"dashboard-top-bar\"" html
       beforeBar `shouldSatisfy` Text.isInfixOf "<p>content</p>"
       beforeBar `shouldNotSatisfy` Text.isInfixOf "the leading part"
 
     it "has a divider only between the selector and the content of the page" $ do
-      topBarPart (renderHtmxResponse (ForShow showB) [showA, showB] NavEpisodes)
+      topBarPart (renderHtmxResponse (ForShow showB [showA, showB]) NavEpisodes)
         `shouldSatisfy` Text.isInfixOf "border-l"
-      topBarPart (renderHtmxResponse NoShow [] NavEvents)
+      topBarPart (renderHtmxResponse NoShow NavEvents)
         `shouldNotSatisfy` Text.isInfixOf "border-l"
 
     it "gives the selector the box of the other top bar controls" $ do
-      let tag = openingTag "<select id=\"show-selector\"" (renderFrame (ForShow showB) [showA, showB] NavEpisodes)
+      let tag = openingTag "<select id=\"show-selector\"" (renderFrame (ForShow showB [showA, showB]) NavEpisodes)
       filter (\c -> not (Text.isInfixOf c tag)) TopBar.controlClasses `shouldBe` []
       tag `shouldNotSatisfy` Text.isInfixOf "theme-bg-inverse"
 
     it "has no selector and no Back to Site link in the sidebar" $ do
-      let sidebar = sidebarPart (renderFrame (ForShow showB) [showA, showB] NavEpisodes)
+      let sidebar = sidebarPart (renderFrame (ForShow showB [showA, showB]) NavEpisodes)
       sidebar `shouldNotSatisfy` Text.isInfixOf "id=\"show-selector\""
       sidebar `shouldNotSatisfy` Text.isInfixOf "Back to Site"
 
   describe "sidebar groups" $ do
     let sidebarFor role =
           sidebarPart . LText.toStrict . Lucid.renderText $
-            DashboardFrame.template Nothing sampleUserMetadata {UserMetadata.mUserRole = role} Nothing NoShow [] NavEvents (Dashboard.page mempty mempty)
+            DashboardFrame.template Nothing sampleUserMetadata {UserMetadata.mUserRole = role} Nothing NoShow NavEvents (Dashboard.page mempty mempty)
         -- The labels of the groups and of the items, from top to bottom. A
         -- group label is the text of a @span@, and an item label is the text
         -- of a link.
@@ -204,49 +204,49 @@ spec = describe "Component.DashboardFrame" $ do
 
   describe "sidebar colors" $ do
     it "uses the inverse text color only on the active item" $ do
-      let sidebar = sidebarPart (renderFrame NoShow [] NavEpisodes)
+      let sidebar = sidebarPart (renderFrame NoShow NavEpisodes)
       Text.count "text-[var(--theme-fg-inverse)]" sidebar `shouldBe` 1
 
     it "has no inverse text color on the Profile page" $
-      sidebarPart (renderFrame NoShow [] NavProfile)
+      sidebarPart (renderFrame NoShow NavProfile)
         `shouldNotSatisfy` Text.isInfixOf "text-[var(--theme-fg-inverse)]"
 
   describe "sidebar links" $ do
     it "swaps the main content from a My Show item" $ do
-      let tag = anchorTag (showHref SectionEpisodes showA) (renderFrame (ForShow showA) [showA] NavEvents)
+      let tag = anchorTag (showHref SectionEpisodes showA) (renderFrame (ForShow showA [showA]) NavEvents)
       tag `shouldSatisfy` Text.isInfixOf [i|hx-get="/#{sectionUrl SectionEpisodes showA}"|]
       tag `shouldSatisfy` Text.isInfixOf "hx-target=\"#main-content\""
       tag `shouldSatisfy` Text.isInfixOf "hx-push-url=\"true\""
 
     it "swaps the main content from the current show route" $ do
-      let tag = anchorTag (currentShowHref SectionEpisodes) (renderFrame NoShow [] NavEvents)
+      let tag = anchorTag (currentShowHref SectionEpisodes) (renderFrame NoShow NavEvents)
       tag `shouldSatisfy` Text.isInfixOf "hx-get="
       tag `shouldSatisfy` Text.isInfixOf "hx-target=\"#main-content\""
       tag `shouldSatisfy` Text.isInfixOf "hx-push-url=\"true\""
 
     it "swaps the main content from a staff item" $ do
       let ephemeralUrl = rootLink (dashboardEphemeralUploadsLinks.list Nothing)
-          tag = anchorTag [i|href="#{ephemeralUrl}"|] (renderFrame NoShow [] NavEvents)
+          tag = anchorTag [i|href="#{ephemeralUrl}"|] (renderFrame NoShow NavEvents)
       tag `shouldSatisfy` Text.isInfixOf "hx-get="
       tag `shouldSatisfy` Text.isInfixOf "hx-target=\"#main-content\""
       tag `shouldSatisfy` Text.isInfixOf "hx-push-url=\"true\""
 
     it "swaps the main content from the profile settings link" $ do
       let settingsUrl = rootLink dashboardLinks.profileEditGet
-          tag = anchorTag [i|href="#{settingsUrl}"|] (renderFrame NoShow [] NavEvents)
+          tag = anchorTag [i|href="#{settingsUrl}"|] (renderFrame NoShow NavEvents)
       tag `shouldSatisfy` Text.isInfixOf "hx-get="
       tag `shouldSatisfy` Text.isInfixOf "hx-target=\"#main-content\""
       tag `shouldSatisfy` Text.isInfixOf "hx-push-url=\"true\""
 
     it "starts the new page at the top of the window" $ do
       let ephemeralUrl = rootLink (dashboardEphemeralUploadsLinks.list Nothing)
-          tag = anchorTag [i|href="#{ephemeralUrl}"|] (renderFrame NoShow [] NavEvents)
+          tag = anchorTag [i|href="#{ephemeralUrl}"|] (renderFrame NoShow NavEvents)
       tag `shouldSatisfy` Text.isInfixOf "hx-swap=\"innerHTML show:window:top\""
       DashboardFrame.pageSwap `shouldBe` "innerHTML show:window:top"
 
   describe "show selector" $ do
     it "starts an HTMX request and does not set the location" $ do
-      let html = renderFrame (ForShow showA) [showA, showB] NavEpisodes
+      let html = renderFrame (ForShow showA [showA, showB]) NavEpisodes
           tag = openingTag "<select id=\"show-selector\"" html
       tag `shouldNotSatisfy` Text.isInfixOf "window.location"
       tag `shouldSatisfy` Text.isInfixOf "htmx.ajax"
@@ -254,70 +254,70 @@ spec = describe "Component.DashboardFrame" $ do
       tag `shouldSatisfy` Text.isInfixOf "hx-push-url=\"true\""
 
     it "has no name, so HTMX keeps its value out of the request URL" $ do
-      let html = renderFrame (ForShow showA) [showA, showB] NavEpisodes
+      let html = renderFrame (ForShow showA [showA, showB]) NavEpisodes
       openingTag "<select id=\"show-selector\"" html
         `shouldNotSatisfy` Text.isInfixOf " name="
 
     it "starts the new page at the top of the window" $ do
-      let html = renderFrame (ForShow showA) [showA, showB] NavEpisodes
+      let html = renderFrame (ForShow showA [showA, showB]) NavEpisodes
       openingTag "<select id=\"show-selector\"" html
         `shouldSatisfy` Text.isInfixOf "hx-swap=\"innerHTML show:window:top\""
 
     it "goes back to the show of the page when its request does not succeed" $ do
-      let html = renderFrame (ForShow showA) [showA, showB] NavEpisodes
+      let html = renderFrame (ForShow showA [showA, showB]) NavEpisodes
           tag = openingTag "<select id=\"show-selector\"" html
       tag `shouldSatisfy` Text.isInfixOf "hx-on::after-request="
       tag `shouldSatisfy` Text.isInfixOf "option[selected]"
 
   describe "page requests" $ do
     it "loads the script that aborts an older page request" $ do
-      let (headHtml, _body) = Text.breakOn "</head>" (renderFrame NoShow [] NavEvents)
+      let (headHtml, _body) = Text.breakOn "</head>" (renderFrame NoShow NavEvents)
       headHtml `shouldSatisfy` Text.isInfixOf "htmx:beforeSend"
 
     it "has no hx-sync attribute, because the script covers all page requests" $
-      renderFrame (ForShow showA) [showA, showB] NavEpisodes
+      renderFrame (ForShow showA [showA, showB]) NavEpisodes
         `shouldNotSatisfy` Text.isInfixOf "hx-sync"
 
   describe "banner" $ do
     it "loads the script that clears the banner on a page change" $ do
-      let (headHtml, _body) = Text.breakOn "</head>" (renderFrame NoShow [] NavEvents)
+      let (headHtml, _body) = Text.breakOn "</head>" (renderFrame NoShow NavEvents)
       headHtml `shouldSatisfy` Text.isInfixOf "htmx:beforeRequest"
 
     it "renders the flash message in the banner container" $
-      bannerContainerContent (renderFrameWithFlash (Just created) NoShow [] NavEvents)
+      bannerContainerContent (renderFrameWithFlash (Just created) NoShow NavEvents)
         `shouldSatisfy` (\content -> Text.isInfixOf "Created" content && Text.isInfixOf "Item created successfully." content)
 
     it "renders an empty banner container with no flash message" $
-      bannerContainerContent (renderFrame NoShow [] NavEvents) `shouldBe` ""
+      bannerContainerContent (renderFrame NoShow NavEvents) `shouldBe` ""
 
     it "has a banner template for each banner type" $ do
-      let html = renderFrame NoShow [] NavEvents
+      let html = renderFrame NoShow NavEvents
           hasTemplate name = Text.isInfixOf [i|id="banner-template-#{name}"|] html
       filter (not . hasTemplate) ["success", "error", "warning", "info" :: Text]
         `shouldBe` []
 
     it "does not read the flash cookie in the browser" $
-      renderFrame NoShow [] NavEvents `shouldNotSatisfy` Text.isInfixOf "_flash"
+      renderFrame NoShow NavEvents `shouldNotSatisfy` Text.isInfixOf "_flash"
 
   describe "browser history" $ do
     it "keeps the pages out of the HTMX history cache" $
-      openingTag "<body" (renderFrame NoShow [] NavEvents)
+      openingTag "<body" (renderFrame NoShow NavEvents)
         `shouldSatisfy` Text.isInfixOf "hx-history=\"false\""
 
     it "tells HTMX to load the page again when the history cache has no page" $ do
-      let html = renderFrame NoShow [] NavEvents
+      let html = renderFrame NoShow NavEvents
       openingTag "<meta name=\"htmx-config\"" html
         `shouldSatisfy` Text.isInfixOf "refreshOnHistoryMiss"
 
     it "removes the snapshots that an older dashboard saved" $ do
-      let (headHtml, _body) = Text.breakOn "</head>" (renderFrame NoShow [] NavEvents)
+      let (headHtml, _body) = Text.breakOn "</head>" (renderFrame NoShow NavEvents)
       headHtml `shouldSatisfy` Text.isInfixOf "localStorage.removeItem('htmx-history-cache')"
 
   describe "the width of a page" $ do
     let wide = Dashboard.page mempty (Lucid.p_ "content")
         narrowColumn = LText.toStrict (Lucid.renderText (Column.column Column.Narrow (Lucid.p_ "content")))
-        frameOf = LText.toStrict . Lucid.renderText . DashboardFrame.template Nothing sampleUserMetadata Nothing NoShow [] NavEvents
-        swapOf = LText.toStrict . Lucid.renderText . DashboardFrame.htmxResponse sampleUserMetadata NoShow [] NavEvents
+        frameOf = LText.toStrict . Lucid.renderText . DashboardFrame.template Nothing sampleUserMetadata Nothing NoShow NavEvents
+        swapOf = LText.toStrict . Lucid.renderText . DashboardFrame.htmxResponse sampleUserMetadata NoShow NavEvents
 
     it "puts the body of a narrow page in the narrow column, in the frame and in a swap" $ do
       frameOf (Dashboard.narrow wide) `shouldSatisfy` Text.isInfixOf narrowColumn
@@ -333,51 +333,50 @@ spec = describe "Component.DashboardFrame" $ do
 
   describe "htmxResponse" $ do
     it "puts the cookie script before the content of a show page" $ do
-      let html = renderHtmxResponse (ForShow showA) [showA] NavEpisodes
+      let html = renderHtmxResponse (ForShow showA [showA]) NavEpisodes
           (beforeContent, _content) = Text.breakOn "<p>content</p>" html
       beforeContent `shouldSatisfy` Text.isInfixOf "dashboard_show"
       beforeContent `shouldSatisfy` Text.isInfixOf "show-a"
 
     it "has no cookie script for a page that is not about a show" $
-      renderHtmxResponse NoShow [] NavEvents
+      renderHtmxResponse NoShow NavEvents
         `shouldNotSatisfy` Text.isInfixOf "dashboard_show"
 
     it "has the content" $
-      renderHtmxResponse NoShow [] NavEvents
+      renderHtmxResponse NoShow NavEvents
         `shouldSatisfy` Text.isInfixOf "<p>content</p>"
 
     it "sends the sidebar navigation out of band and keeps the element" $
-      openingTag "<nav id=\"dashboard-nav\"" (renderHtmxResponse NoShow [] NavEvents)
+      openingTag "<nav id=\"dashboard-nav\"" (renderHtmxResponse NoShow NavEvents)
         `shouldSatisfy` Text.isInfixOf "hx-swap-oob=\"innerHTML\""
 
     it "sends the top bar out of band" $
-      openingTag "<header id=\"dashboard-top-bar\"" (renderHtmxResponse NoShow [] NavEvents)
+      openingTag "<header id=\"dashboard-top-bar\"" (renderHtmxResponse NoShow NavEvents)
         `shouldSatisfy` Text.isInfixOf "hx-swap-oob=\"true\""
 
     it "has no document head" $
-      renderHtmxResponse NoShow [] NavEvents
+      renderHtmxResponse NoShow NavEvents
         `shouldNotSatisfy` Text.isInfixOf "<head>"
 
     it "selects a show that the user does not host" $ do
       let showC = sampleShow 3 "Show C" (Slug "show-c")
-          html = renderHtmxResponse (ForShow showC) [showA, showB] NavEpisodes
+          html = renderHtmxResponse (ForShow showC [showA, showB]) NavEpisodes
       optionTag "show-c" html `shouldSatisfy` Text.isInfixOf "selected"
 
     it "keeps a hostile slug inside the cookie script" $ do
       let hostileShow = sampleShow 3 "Hostile" (Slug "x\"</script><b>")
-          html = renderHtmxResponse (ForShow hostileShow) [] NavEpisodes
+          html = renderHtmxResponse (ForShow hostileShow []) NavEpisodes
       html `shouldNotSatisfy` Text.isInfixOf "</script><b>"
 
 --------------------------------------------------------------------------------
 
 -- | Render the HTMX response of a page.
-renderHtmxResponse :: ShowContext -> [Shows.Model] -> DashboardNav -> Text
-renderHtmxResponse showContext selectorShows activeNav =
+renderHtmxResponse :: ShowContext -> DashboardNav -> Text
+renderHtmxResponse showContext activeNav =
   LText.toStrict . Lucid.renderText $
     DashboardFrame.htmxResponse
       sampleUserMetadata
       showContext
-      selectorShows
       activeNav
       ( Dashboard.page
           (Dashboard.TopBar (Lucid.span_ "the leading part") (Lucid.span_ "the trailing part"))
@@ -392,13 +391,13 @@ topBarPart = fst . Text.breakOn "</header>" . snd . Text.breakOn "id=\"dashboard
 sidebarPart :: Text -> Text
 sidebarPart = fst . Text.breakOn "</aside>" . snd . Text.breakOn "<aside"
 
--- | Render the frame with the given context, selector options, and active item.
-renderFrame :: ShowContext -> [Shows.Model] -> DashboardNav -> Text
+-- | Render the frame with the given context and active item.
+renderFrame :: ShowContext -> DashboardNav -> Text
 renderFrame = renderFrameWithFlash Nothing
 
 -- | 'renderFrame' for a request with a flash message.
-renderFrameWithFlash :: Maybe FlashMessage -> ShowContext -> [Shows.Model] -> DashboardNav -> Text
-renderFrameWithFlash mFlash showContext selectorShows activeNav =
+renderFrameWithFlash :: Maybe FlashMessage -> ShowContext -> DashboardNav -> Text
+renderFrameWithFlash mFlash showContext activeNav =
   LText.toStrict $ Lucid.renderText frame
   where
     frame =
@@ -407,7 +406,6 @@ renderFrameWithFlash mFlash showContext selectorShows activeNav =
         sampleUserMetadata
         mFlash
         showContext
-        selectorShows
         activeNav
         (Dashboard.page mempty mempty)
 

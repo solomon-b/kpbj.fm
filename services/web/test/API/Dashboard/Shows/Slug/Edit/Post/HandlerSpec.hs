@@ -6,7 +6,7 @@ module API.Dashboard.Shows.Slug.Edit.Post.HandlerSpec where
 
 import API.Dashboard.Shows.Slug.Edit.Post.Handler (action)
 import API.Dashboard.Shows.Slug.Edit.Post.Route (ShowEditForm (..))
-import App.Handler.Combinators (unsafeAuthorizedShow)
+import App.Auth.ShowGate (unsafeAuthorizedShow)
 import App.Handler.Error (HandlerError (..))
 import Control.Monad.IO.Class (liftIO)
 import Control.Monad.Trans.Except (runExceptT)

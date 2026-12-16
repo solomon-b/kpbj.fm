@@ -5,7 +5,7 @@ module API.Dashboard.Shows.Slug.Episodes.Number.Edit.Get.HandlerSpec where
 --------------------------------------------------------------------------------
 
 import API.Dashboard.Shows.Slug.Episodes.Number.Edit.Get.Handler (EpisodeEditViewData (..), action, fetchEpisodeContext)
-import App.Handler.Combinators (unsafeAuthorizedShow)
+import App.Auth.ShowGate (unsafeAuthorizedShow)
 import App.Handler.Error (HandlerError (..))
 import Control.Monad.IO.Class (liftIO)
 import Control.Monad.Trans.Except (runExceptT)
@@ -119,7 +119,7 @@ test_fetchMissingEpisode cfg = do
       Right _ -> expectationFailure "Expected Left NotFound but got Right"
 
 -- | The action returns the edit form data for an episode of the show. The
--- handler checks access with 'App.Handler.Combinators.authorizeShow' before
+-- handler checks access with 'App.Auth.ShowGate.ShowGate' before
 -- 'action' runs.
 test_actionReturnsEditFormData :: TestDBConfig -> IO ()
 test_actionReturnsEditFormData cfg = do

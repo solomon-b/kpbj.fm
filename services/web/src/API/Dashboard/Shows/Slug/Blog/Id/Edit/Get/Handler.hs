@@ -9,9 +9,8 @@ import API.Dashboard.Shows.Slug.Blog.Id.Edit.Get.Templates.Page (editBlogPostFor
 import API.Links (apiLinks)
 import API.Types (Routes (..))
 import App.Auth.Roles (RoleAuth, Satisfies (..))
-import App.Dashboard.ShowContext (ShowContext (..))
-import App.Dashboard.Template (renderDashboardNarrowTemplate)
-import App.Handler.Combinators (AuthorizedShow, authorizeShow, getAuthorizedShow)
+import App.Auth.ShowGate (AuthorizedShow, getAuthorizedShow)
+import App.Dashboard.Template (forShow, renderDashboardNarrowTemplate)
 import App.Handler.Error (HandlerError, handleHtmlErrors, throwDatabaseError, throwNotFound)
 import App.Monad (AppM)
 import Component.DashboardFrame (DashboardNav (..))
@@ -20,7 +19,6 @@ import Control.Monad.Trans (lift)
 import Control.Monad.Trans.Except (ExceptT)
 import Control.Monad.Trans.Maybe
 import Domain.Types.HxRequest (HxRequest (..), foldHxReq)
-import Domain.Types.Slug (Slug)
 import Effects.Database.Execute (execTransaction)
 import Effects.Database.Tables.ShowBlogPosts qualified as ShowBlogPosts
 import Effects.Database.Tables.ShowBlogTags qualified as ShowBlogTags
@@ -35,17 +33,16 @@ import Utils (fromRightM)
 
 -- | Servant handler: thin glue composing action + render with dashboard chrome.
 handler ::
-  Slug ->
-  ShowBlogPosts.Id ->
   Satisfies 'UserMetadata.Host RoleAuth ->
+  AuthorizedShow ->
+  ShowBlogPosts.Id ->
   Maybe FlashMessage ->
   Maybe HxRequest ->
   AppM (Lucid.Html ())
-handler showSlug postId host@(Satisfies _ auth) mFlash (foldHxReq -> hxRequest) =
+handler (Satisfies _ auth) authorized postId mFlash (foldHxReq -> hxRequest) =
   handleHtmlErrors "Blog post edit form" apiLinks.rootGet $ do
-    authorized <- authorizeShow host showSlug
     vd <- action auth.raMetadata authorized postId
-    lift $ renderDashboardNarrowTemplate hxRequest mFlash vd.bevUserMetadata (ForShow vd.bevShowModel) NavBlog $ editBlogPostForm vd.bevShowModel vd.bevBlogPost vd.bevTags
+    lift $ renderDashboardNarrowTemplate hxRequest mFlash vd.bevUserMetadata (forShow auth authorized) NavBlog $ editBlogPostForm vd.bevShowModel vd.bevBlogPost vd.bevTags
 
 --------------------------------------------------------------------------------
 
@@ -57,7 +54,7 @@ data BlogEditViewData = BlogEditViewData
     bevTags :: [ShowBlogTags.Model]
   }
 
--- | Business logic: fetch a post of a show that 'authorizeShow' checked,
+-- | Business logic: fetch a post of a show that the show gate checked,
 -- with its tags.
 action ::
   UserMetadata.Model ->
