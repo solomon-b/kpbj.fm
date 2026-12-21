@@ -33,6 +33,9 @@ All notable changes to KPBJ 95.9FM are documented in this file.
   The show edit, delete, and restore routes, the new episode routes, and the promo routes were already under this prefix. The capture is `show_slug` in every route. `/dashboard/episodes` still sends the user to the episode list of the current show. The old paths now give 404, and no redirect sends them to the new paths. The episode edit form and the show list built two of these URLs as text. They now use `API.Links`. The e2e tests use the new paths.
 
 ### Fixed
+- **One listener can no longer fill all the stream slots.** On 15 December and 20 December, one Safari listener on the website opened a new stream connection each minute and kept the old ones open. After about 70 minutes, Icecast had 100 clients, its limit. It then refused new listeners, the `listener-snapshots` job, and the metadata updates of Liquidsoap, until Safari closed all its connections. These changes stop it:
+  - nginx now accepts at most 5 open stream connections from one IP (`limit_conn` in `nixos/nginx.nix`). A client over the limit gets a 503.
+  - The Icecast client limit is now 500 in place of 100. The limit counts listeners, status requests, and admin requests.
 - **The analytics page writes no error for a range with no data.** For a range with no listener snapshots or no archive plays, the peak, the average, and the total plays failed with `UnexpectedNull`, and each page load wrote an error to the log. The aggregate returns one row with a NULL value, and the decoder did not accept the NULL. The queries now return `Nothing`, and the page shows 0 as before.
 
 ### Refactoring

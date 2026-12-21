@@ -47,6 +47,14 @@ in
       recommendedTlsSettings = true;
       recommendedProxySettings = true;
 
+      # Limit the open stream connections of each client IP. Safari can
+      # open a new connection to the stream each minute and keep the old
+      # ones open, until the client cap of Icecast is full. The stream
+      # DNS records are DNS-only, so $binary_remote_addr is the real IP.
+      appendHttpConfig = ''
+        limit_conn_zone $binary_remote_addr zone=stream_per_ip:1m;
+      '';
+
       virtualHosts.${cfg.domain} = {
         forceSSL = cfg.enableSSL;
         enableACME = cfg.enableSSL;
@@ -54,6 +62,7 @@ in
         locations."= /" = {
           proxyPass = "http://127.0.0.1:${toString cfg.icecastPort}/stream";
           extraConfig = ''
+            limit_conn stream_per_ip 5;
             proxy_buffering off;
             proxy_read_timeout 24h;
             proxy_send_timeout 24h;
@@ -67,6 +76,7 @@ in
         locations."/" = {
           proxyPass = "http://127.0.0.1:${toString cfg.icecastPort}";
           extraConfig = ''
+            limit_conn stream_per_ip 5;
             proxy_buffering off;
             proxy_read_timeout 24h;
             proxy_send_timeout 24h;
