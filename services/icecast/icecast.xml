@@ -10,7 +10,9 @@
         <header-timeout>15</header-timeout>
         <source-timeout>10</source-timeout>
         <burst-on-connect>1</burst-on-connect>
-        <burst-size>32768</burst-size>
+        <!-- Chrome starts to play an MP3 stream only after it has about
+             134 KB. 144 KB is about 9 s of audio at 128 kbps. -->
+        <burst-size>147456</burst-size>
     </limits>
 
     <authentication>
