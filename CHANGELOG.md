@@ -36,6 +36,7 @@ All notable changes to KPBJ 95.9FM are documented in this file.
 - **One listener can no longer fill all the stream slots.** On 15 December and 20 December, one Safari listener on the website opened a new stream connection each minute and kept the old ones open. After about 70 minutes, Icecast had 100 clients, its limit. It then refused new listeners, the `listener-snapshots` job, and the metadata updates of Liquidsoap, until Safari closed all its connections. These changes stop it:
   - nginx now accepts at most 5 open stream connections from one IP (`limit_conn` in `nixos/nginx.nix`). A client over the limit gets a 503.
   - The Icecast client limit is now 500 in place of 100. The limit counts listeners, status requests, and admin requests.
+  - The navbar player now closes the stream connection when the listener pauses the live stream. Before, it only paused the audio element. Safari then kept the connection open, and in both events the leak started hours after the page stopped its metadata polls. `play()` already opens the stream with a new URL.
 - **The analytics page writes no error for a range with no data.** For a range with no listener snapshots or no archive plays, the peak, the average, and the total plays failed with `UnexpectedNull`, and each page load wrote an error to the log. The aggregate returns one row with a NULL value, and the decoder did not accept the NULL. The queries now return `Nothing`, and the page shows 0 as before.
 
 ### Refactoring
