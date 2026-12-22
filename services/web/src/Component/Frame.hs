@@ -268,6 +268,13 @@ musicPlayerWrapper cfg content =
         console.log('Navbar player: Pausing');
         const audio = this.$refs.audio;
         audio.pause();
+        // A paused live stream keeps its connection open in Safari, and
+        // Safari can later open more connections to it. Remove the source to
+        // close the connection. play() sets a new source for the stream.
+        if (this.mode === 'stream') {
+          audio.removeAttribute('src');
+          audio.load();
+        }
         this.isPlaying = false;
         this.stopMetadataPolling();
       },
