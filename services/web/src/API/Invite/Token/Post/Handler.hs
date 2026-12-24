@@ -11,6 +11,7 @@ import API.Links (dashboardShowsLinks, userLinks)
 import API.Types (DashboardShowsRoutes (..), UserRoutes (..))
 import App.AccountForm (checkNewPassword, hashNewPassword, termsNotAccepted)
 import App.Auth qualified as Auth
+import App.ClientIp (clientIpAddress)
 import App.Config (Environment)
 import App.Domains qualified as Domains
 import App.Handler.Error (HandlerError (..), inlineBannerError, logHandlerError, throwDatabaseError, throwHandlerFailure, throwValidationError)
@@ -83,13 +84,15 @@ handler ::
   Maybe Cookie ->
   SockAddr ->
   Maybe Text ->
+  -- | The IP address of the visitor, from 'App.ClientIp.ClientIpHeader'
+  Maybe Text ->
   InviteOnboardingForm ->
   AppM
     ( Servant.Headers
         '[Servant.Header "Set-Cookie" Text, Servant.Header "HX-Redirect" Text]
         (Lucid.Html ())
     )
-handler token _cookie remoteHost mUserAgent form = do
+handler token _cookie remoteHost mUserAgent mRealIp form = do
   result <- runExceptT $ action token form
   case result of
     Left err -> do
@@ -99,7 +102,7 @@ handler token _cookie remoteHost mUserAgent form = do
       throwM (inlineBannerError err)
     Right onboardResult -> do
       env <- asks (getter @Environment)
-      sessionResult <- Auth.login onboardResult.orUserId remoteHost mUserAgent
+      sessionResult <- Auth.login onboardResult.orUserId (clientIpAddress mRealIp remoteHost) mUserAgent
       case sessionResult of
         Left loginErr -> do
           -- Session creation failed -- redirect to login without cookie

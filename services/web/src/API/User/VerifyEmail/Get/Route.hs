@@ -2,6 +2,7 @@ module API.User.VerifyEmail.Get.Route where
 
 --------------------------------------------------------------------------------
 
+import App.ClientIp (ClientIpHeader)
 import Data.Text (Text)
 import Lucid qualified
 import Servant ((:>))
@@ -21,6 +22,7 @@ type Route =
     :> "verify-email"
     :> Servant.RemoteHost
     :> Servant.Header "User-Agent" Text
+    :> ClientIpHeader
     :> Servant.Header "HX-Request" Text
     :> Servant.QueryParam "token" Text
     :> Servant.Get '[HTML] (Lucid.Html ())

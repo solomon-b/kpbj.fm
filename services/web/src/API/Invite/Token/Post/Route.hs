@@ -2,6 +2,7 @@ module API.Invite.Token.Post.Route where
 
 --------------------------------------------------------------------------------
 
+import App.ClientIp (ClientIpHeader)
 import App.FormField (checkboxField, emailField)
 import Data.Bifunctor (first)
 import Data.Either (fromRight)
@@ -86,6 +87,7 @@ type Route =
     :> Servant.Header "Cookie" Cookie
     :> Servant.RemoteHost
     :> Servant.Header "User-Agent" Text
+    :> ClientIpHeader
     :> MultipartForm Mem InviteOnboardingForm
     :> Servant.Post
          '[HTML]

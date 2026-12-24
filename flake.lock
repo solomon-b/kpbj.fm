@@ -207,11 +207,11 @@
         "tmp-postgres-src": "tmp-postgres-src"
       },
       "locked": {
-        "lastModified": 1795142936,
-        "narHash": "sha256-8ti4bIGF+jMlpEY9KUS7cHx4VbKmj+uqjagDa52ZWHw=",
+        "lastModified": 1797899087,
+        "narHash": "sha256-IuyjA83khToo7v/bM5/6Jl+lPLDw5DF7Y4PVk7iJQZw=",
         "owner": "solomon-b",
         "repo": "web-server",
-        "rev": "27d2cbde2d2a9dd0c6d5bec0664ccb5e5e60f215",
+        "rev": "297e799e209a4d2b68b70bd78704ff358c18026c",
         "type": "github"
       },
       "original": {

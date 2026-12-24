@@ -6,6 +6,7 @@ import API.Links (apiLinks, userLinks)
 import API.Types (Routes (..), UserRoutes (..))
 import API.User.Login.Post.Route (Login (..))
 import App.Auth qualified as Auth
+import App.ClientIp (clientIpAddress)
 import App.Config (Environment)
 import App.Domains qualified as Domains
 import App.Handler.Error (HandlerError, logHandlerError, throwHandlerFailure)
@@ -18,6 +19,7 @@ import Control.Monad.Trans.Except (ExceptT, runExceptT)
 import Data.Aeson ((.=))
 import Data.Aeson qualified as Aeson
 import Data.Has qualified as Has
+import Data.IP (IP)
 import Data.Password.Argon2 (PasswordCheck (..), checkPassword)
 import Data.Text (Text)
 import Data.Text qualified as Text
@@ -27,7 +29,7 @@ import Effects.Database.Execute (execQuery, execQueryThrow)
 import Effects.Database.Tables.EmailVerificationTokens qualified as VerificationTokens
 import Effects.Database.Tables.User qualified as User
 import Log qualified
-import Network.Socket
+import Network.Socket (SockAddr)
 import Servant qualified
 import Web.HttpApiData qualified as Http
 
@@ -50,12 +52,13 @@ data LoginResult
 -- session or reuses an existing one. Returns a 'LoginResult' describing how
 -- the handler should respond.
 action ::
-  SockAddr ->
+  -- | The IP address of the client, from 'clientIpAddress'
+  Maybe IP ->
   Maybe Text ->
   Login ->
   Maybe Text ->
   ExceptT HandlerError AppM LoginResult
-action sockAddr mUserAgent Login {..} redirectQueryParam = do
+action mClientIp mUserAgent Login {..} redirectQueryParam = do
   mUser <- execQueryThrow (User.getUserByEmail ulEmail)
   case mUser of
     Just user
@@ -68,7 +71,7 @@ action sockAddr mUserAgent Login {..} redirectQueryParam = do
               let redirectLink = case redirectQueryParam of
                     Just url | isRelative url -> url
                     _ -> "/" <> Http.toUrlPiece apiLinks.rootGet
-              buildLoginSuccess sockAddr mUserAgent redirectLink user ulRememberMe
+              buildLoginSuccess mClientIp mUserAgent redirectLink user ulRememberMe
             _ -> do
               Log.logInfo "Login blocked - email not verified" ulEmail
               pure $ LoginEmailNotVerified ("/" <> Http.toUrlPiece (userLinks.verifyEmailSentGet $ Just ulEmail))
@@ -91,18 +94,19 @@ loginPageUrl redirectQueryParam email =
 -- persistent cookie with a matching @Max-Age@. Otherwise the upstream
 -- 1-day default applies and the cookie is a browser-session cookie.
 buildLoginSuccess ::
-  SockAddr ->
+  -- | The IP address of the client
+  Maybe IP ->
   Maybe Text ->
   Text ->
   User.Model ->
   Bool ->
   ExceptT HandlerError AppM LoginResult
-buildLoginSuccess sockAddr mUserAgent redirectLink user rememberMe = do
+buildLoginSuccess mClientIp mUserAgent redirectLink user rememberMe = do
   env <- asks (Has.getter @Environment)
   let duration = if rememberMe then rememberMeDuration else nominalDay
   -- Always create a fresh session (upstream insertServerSession caps at 5 per user)
   result <-
-    lift (Auth.loginWithExpiry duration (User.mId user) sockAddr mUserAgent) >>= \case
+    lift (Auth.loginWithExpiry duration (User.mId user) mClientIp mUserAgent) >>= \case
       Left err -> throwHandlerFailure $ Text.pack $ show err
       Right r -> pure r
   let sessionId = Auth.loginResultSessionId result
@@ -119,6 +123,8 @@ rememberMeDuration = 30 * nominalDay
 handler ::
   SockAddr ->
   Maybe Text ->
+  -- | The IP address of the visitor, from 'App.ClientIp.ClientIpHeader'
+  Maybe Text ->
   Login ->
   Maybe Text ->
   AppM
@@ -128,8 +134,9 @@ handler ::
          ]
         Servant.NoContent
     )
-handler sockAddr mUserAgent loginForm redirectQueryParam = do
-  result <- runExceptT $ action sockAddr mUserAgent loginForm redirectQueryParam
+handler sockAddr mUserAgent mRealIp loginForm redirectQueryParam = do
+  let mClientIp = clientIpAddress mRealIp sockAddr
+  result <- runExceptT $ action mClientIp mUserAgent loginForm redirectQueryParam
   case result of
     Left err -> do
       logHandlerError "Login" err
