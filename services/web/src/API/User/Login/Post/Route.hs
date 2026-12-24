@@ -2,6 +2,7 @@ module API.User.Login.Post.Route where
 
 --------------------------------------------------------------------------------
 
+import App.ClientIp (ClientIpHeader)
 import App.FormField (emailField)
 import Data.Aeson (FromJSON, ToJSON)
 import Data.Maybe (isJust)
@@ -46,6 +47,7 @@ type Route =
     :> "login"
     :> Servant.RemoteHost
     :> Servant.Header "User-Agent" Text
+    :> ClientIpHeader
     :> Servant.ReqBody '[Servant.FormUrlEncoded] Login
     :> Servant.QueryParam "redirect" Text
     :> Servant.PostAccepted '[HTML] (Servant.Headers '[Servant.Header "Set-Cookie" Text, Servant.Header "HX-Redirect" Text] Servant.NoContent)

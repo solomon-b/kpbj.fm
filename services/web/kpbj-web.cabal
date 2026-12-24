@@ -88,6 +88,7 @@ library
                   , http-conduit
                   , http-media
                   , http-types
+                  , iproute
                   , lens
                   , log-base
                   , lucid2

@@ -17,19 +17,24 @@ module App.ClientIp
   ( ClientIpHeader,
     clientIpHeader,
     clientIp,
+    clientIpAddress,
   )
 where
 
 --------------------------------------------------------------------------------
 
+import App.Auth qualified as Auth
 import Data.ByteString (ByteString)
 import Data.ByteString.Char8 qualified as BS8
+import Data.IP (IP)
 import Data.Maybe (fromMaybe)
 import Data.Text (Text)
+import Data.Text qualified as Text
 import Network.HTTP.Types.Header (HeaderName)
 import Network.Socket (SockAddr (..))
 import Network.Wai qualified as Wai
 import Servant qualified
+import Text.Read (readMaybe)
 
 --------------------------------------------------------------------------------
 
@@ -57,3 +62,18 @@ clientIp req =
       SockAddrInet _ host -> SockAddrInet 0 host
       SockAddrInet6 _ flow host scope -> SockAddrInet6 0 flow host scope
       addr -> addr
+
+-- | The IP address of the client, as the session row stores it.
+--
+-- The value of 'ClientIpHeader' comes first. With no header, as in
+-- development, the address is the socket peer. A header value that is not an
+-- IP address gives 'Nothing'. The socket peer is then nginx, not the client.
+clientIpAddress ::
+  -- | The value of 'ClientIpHeader'
+  Maybe Text ->
+  -- | The socket peer, from 'Servant.RemoteHost'
+  SockAddr ->
+  Maybe IP
+clientIpAddress mRealIp sockAddr = case mRealIp of
+  Nothing -> Auth.sockAddrIp sockAddr
+  Just realIp -> readMaybe (Text.unpack realIp)

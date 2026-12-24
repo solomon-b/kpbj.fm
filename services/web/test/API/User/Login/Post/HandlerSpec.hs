@@ -9,6 +9,7 @@ import API.User.Login.Post.Route (Login (..))
 import Control.Monad (when)
 import Control.Monad.IO.Class (liftIO)
 import Control.Monad.Trans.Except (runExceptT)
+import Data.IP (IP (..), toIPv4)
 import Data.Password.Argon2 (mkPassword)
 import Data.Text qualified as Text
 import Data.Time (NominalDiffTime, UTCTime, diffUTCTime, getCurrentTime)
@@ -19,7 +20,6 @@ import Effects.Database.Tables.UserMetadata qualified as UserMetadata
 import Hasql.Interpolate (getOneColumn, interp, sql)
 import Hasql.Statement qualified as Hasql
 import Hasql.Transaction.Sessions qualified as TRX
-import Network.Socket (SockAddr (..))
 import Test.Database.Helpers (insertTestUser, verifyTestUserEmail)
 import Test.Database.Monad (TestDBConfig, withTestDB)
 import Test.Gen.EmailAddress (mkEmailAddressUnsafe)
@@ -43,8 +43,8 @@ spec =
 
 --------------------------------------------------------------------------------
 
-testSockAddr :: SockAddr
-testSockAddr = SockAddrUnix "test"
+testClientIp :: Maybe IP
+testClientIp = Just (IPv4 (toIPv4 [203, 0, 113, 7]))
 
 -- | Display a LoginResult for test failure messages.
 showLoginResult :: LoginResult -> String
@@ -67,7 +67,7 @@ test_successfulLogin cfg = do
     _ <- liftIO $ expectSetupRight dbResult
 
     let loginForm = Login (mkEmailAddressUnsafe "login-success@test.example.com") (mkPassword "testpassword") False
-    result <- runExceptT $ action testSockAddr Nothing loginForm Nothing
+    result <- runExceptT $ action testClientIp Nothing loginForm Nothing
     liftIO $ case result of
       Right (LoginSuccess {}) -> pure ()
       Right other -> expectationFailure $ "Expected LoginSuccess but got: " <> showLoginResult other
@@ -78,7 +78,7 @@ test_invalidCredentialsNoUser :: TestDBConfig -> IO ()
 test_invalidCredentialsNoUser cfg = do
   let loginForm = Login (mkEmailAddressUnsafe "nobody@test.example.com") (mkPassword "somepassword") False
   bracketAppM cfg $ do
-    result <- runExceptT $ action testSockAddr Nothing loginForm Nothing
+    result <- runExceptT $ action testClientIp Nothing loginForm Nothing
     liftIO $ case result of
       Right (LoginInvalidCredentials _) -> pure ()
       Right other -> expectationFailure $ "Expected LoginInvalidCredentials but got: " <> showLoginResult other
@@ -96,7 +96,7 @@ test_invalidCredentialsWrongPassword cfg = do
     _ <- liftIO $ expectSetupRight dbResult
 
     let loginForm = Login (mkEmailAddressUnsafe "login-wrong-pass@test.example.com") (mkPassword "wrongpassword") False
-    result <- runExceptT $ action testSockAddr Nothing loginForm (Just "/dashboard/episodes")
+    result <- runExceptT $ action testClientIp Nothing loginForm (Just "/dashboard/episodes")
     liftIO $ case result of
       Right (LoginInvalidCredentials url) ->
         url `shouldBe` "/user/login?redirect=%2Fdashboard%2Fepisodes&email=login-wrong-pass%40test.example.com"
@@ -119,7 +119,7 @@ test_rememberMePersistsSession cfg = do
     userId <- liftIO $ expectSetupRight dbResult
 
     let loginForm = Login (mkEmailAddressUnsafe "login-remember-me@test.example.com") (mkPassword "testpassword") True
-    result <- runExceptT $ action testSockAddr Nothing loginForm Nothing
+    result <- runExceptT $ action testClientIp Nothing loginForm Nothing
     case result of
       Right (LoginSuccess cookie _) -> do
         liftIO $
@@ -145,7 +145,7 @@ test_noRememberMeBrowserSessionCookie cfg = do
     _ <- liftIO $ expectSetupRight dbResult
 
     let loginForm = Login (mkEmailAddressUnsafe "login-no-remember-me@test.example.com") (mkPassword "testpassword") False
-    result <- runExceptT $ action testSockAddr Nothing loginForm Nothing
+    result <- runExceptT $ action testClientIp Nothing loginForm Nothing
     liftIO $ case result of
       Right (LoginSuccess cookie _) ->
         when ("Max-Age" `Text.isInfixOf` cookie) $
@@ -208,7 +208,7 @@ test_emailNotVerified cfg = do
 
     -- "testpassword" is the password set by mkUserInsert
     let loginForm = Login (mkEmailAddressUnsafe "login-unverified@test.example.com") (mkPassword "testpassword") False
-    result <- runExceptT $ action testSockAddr Nothing loginForm Nothing
+    result <- runExceptT $ action testClientIp Nothing loginForm Nothing
     liftIO $ case result of
       Right (LoginEmailNotVerified _) -> pure ()
       Right other -> expectationFailure $ "Expected LoginEmailNotVerified but got: " <> showLoginResult other

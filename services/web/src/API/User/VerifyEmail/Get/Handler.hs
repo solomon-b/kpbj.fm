@@ -5,6 +5,7 @@ module API.User.VerifyEmail.Get.Handler where
 import API.Links (apiLinks, userLinks)
 import API.Types
 import App.Auth qualified as Auth
+import App.ClientIp (clientIpAddress)
 import App.Config (Environment)
 import App.Domains qualified as Domains
 import App.Monad (AppM)
@@ -13,6 +14,7 @@ import Component.Flash (FlashMessage (..), flashCookie, jsRedirectBody)
 import Control.Monad.Catch (throwM)
 import Control.Monad.Reader (asks)
 import Data.Has qualified as Has
+import Data.IP (IP)
 import Data.Text (Text)
 import Data.Text qualified as Text
 import Data.Text.Encoding qualified as Text.Encoding
@@ -48,10 +50,12 @@ rootUrl = "/" <> Http.toUrlPiece apiLinks.rootGet
 handler ::
   SockAddr ->
   Maybe Text ->
+  -- | The IP address of the visitor, from 'App.ClientIp.ClientIpHeader'
+  Maybe Text ->
   Maybe Text ->
   Maybe Text ->
   AppM (Lucid.Html ())
-handler sockAddr mUserAgent _hxRequest mToken = do
+handler sockAddr mUserAgent mRealIp _hxRequest mToken = do
   case mToken of
     Nothing ->
       redirectWithFlash verifyEmailSentUrl [] $
@@ -65,7 +69,7 @@ handler sockAddr mUserAgent _hxRequest mToken = do
         Right (userId, email) -> do
           -- Auto-login: Create session for the verified user
           Log.logInfo "Email verified, creating session for auto-login" email
-          loginResult <- attemptAutoLogin userId sockAddr mUserAgent
+          loginResult <- attemptAutoLogin userId (clientIpAddress mRealIp sockAddr) mUserAgent
           case loginResult of
             Left errMsg -> do
               -- Session creation failed, but email is verified
@@ -99,13 +103,14 @@ redirectWithFlash url extraHeaders flash =
 -- | Attempt to create a session for auto-login after email verification.
 attemptAutoLogin ::
   User.Id ->
-  SockAddr ->
+  -- | The IP address of the client
+  Maybe IP ->
   Maybe Text ->
   AppM (Either Text Text)
-attemptAutoLogin userId sockAddr mUserAgent = do
+attemptAutoLogin userId mClientIp mUserAgent = do
   env <- asks (Has.getter @Environment)
   -- Always create a fresh session (upstream insertServerSession caps at 5 per user)
-  Auth.login userId sockAddr mUserAgent >>= \case
+  Auth.login userId mClientIp mUserAgent >>= \case
     Left err -> do
       pure $ Left $ Text.pack $ show err
     Right loginResult -> do
