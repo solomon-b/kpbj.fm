@@ -259,7 +259,18 @@ action userMetadata authorized editForm = do
           Log.logInfo "Schedule update committed" (scheduleUpdateLog showModel.id update)
           newlyAddedHosts <- updateHostsForShow showModel.id (sefHosts editForm)
           let mTimeslot = buildTimeslotDescription schedules
-          HostNotifications.sendHostAssignmentNotifications showModel mTimeslot newlyAddedHosts
+          -- Read the show again. The edit can change the title and the slug, and
+          -- the notification must have the new values.
+          updatedShow <-
+            execQuery (Shows.getShowById showModel.id) >>= \case
+              Right (Just updated) -> pure updated
+              Right Nothing -> do
+                Log.logAttention "Show not found after update" showModel.id
+                pure showModel
+              Left err -> do
+                Log.logAttention "Failed to read show after update" (Text.pack $ show err)
+                pure showModel
+          HostNotifications.sendHostAssignmentNotifications updatedShow mTimeslot newlyAddedHosts
           pure update.suUnscheduled
       else pure []
 

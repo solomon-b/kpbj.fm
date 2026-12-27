@@ -18,15 +18,18 @@ import Domain.Types.Slug (Slug (..))
 import Domain.Types.Timezone (pacificDay)
 import Effects.Database.Class (MonadDB (..))
 import Effects.Database.Tables.Episodes qualified as Episodes
+import Effects.Database.Tables.Notifications qualified as Notifications
 import Effects.Database.Tables.ShowSchedule qualified as ShowSchedule
 import Effects.Database.Tables.Shows qualified as Shows
 import Effects.Database.Tables.UserMetadata qualified as UserMetadata
+import Effects.Notifications (HostAssignedData (..), Notification (..), decode)
 import Hasql.Transaction qualified as TRX
 import Hasql.Transaction.Sessions qualified as TRX
 import Test.Database.Helpers (insertTestEpisode, insertTestShowWithSchedule, insertTestUser)
 import Test.Database.Monad (TestDBConfig, withTestDB)
 import Test.Handler.Fixtures (defaultScheduleInsert, expectSetupRight, mkUserInsert)
 import Test.Handler.Monad (bracketAppM)
+import Test.Handler.NotificationFixtures (inbox, setupHost)
 import Test.Hspec (Spec, describe, expectationFailure, it, shouldBe, shouldNotSatisfy, shouldSatisfy)
 
 --------------------------------------------------------------------------------
@@ -50,6 +53,7 @@ spec =
         it "moves the episodes onto the new template when a replay change is deferred" test_deferredReplayChangeMigratesEpisodes
         it "reports the episodes detached when a pending schedule is cancelled" test_cancelPendingScheduleReportsDetachedEpisodes
         it "keeps the covered episodes when the weeks narrow" test_weeksNarrowKeepsCoveredEpisodes
+        it "sends the new title and the new slug to a host added in a rename" test_renameNotifiesNewHostWithNewShow
 
 --------------------------------------------------------------------------------
 
@@ -1321,3 +1325,50 @@ test_weeksNarrowKeepsCoveredEpisodes cfg = do
           -- No date left to air on, so it holds no slot at all.
           episode.scheduleTemplateId `shouldBe` Nothing
           episode.airDate `shouldBe` Nothing
+
+--------------------------------------------------------------------------------
+
+-- | Staff rename a show and add a host in one save. The notification of the
+-- new host has the title and the slug after the edit, so its link opens the
+-- show.
+test_renameNotifiesNewHostWithNewShow :: TestDBConfig -> IO ()
+test_renameNotifiesNewHostWithNewShow cfg = do
+  userInsert <- mkUserInsert "edit-rename-host" UserMetadata.Staff
+  newHost <- setupHost cfg "rename-new-host"
+
+  let showInsert =
+        Shows.Insert
+          { Shows.siTitle = "Old Name",
+            Shows.siSlug = Slug "old-name",
+            Shows.siDescription = Nothing,
+            Shows.siLogoUrl = Nothing,
+            Shows.siStatus = Shows.Active
+          }
+      form = (editForm "Renamed Show" "active") {sefHosts = [newHost]}
+
+  bracketAppM cfg $ do
+    dbResult <- runDB $ TRX.transaction TRX.ReadCommitted TRX.Write $ do
+      userId <- insertTestUser userInsert
+      userMetaModel <-
+        TRX.statement () (UserMetadata.getUserMetadata userId)
+          >>= maybe (error "metadata not found") pure
+      (showId, _templateId) <- insertTestShowWithSchedule showInsert defaultScheduleInsert
+      showModel <-
+        TRX.statement () (Shows.getShowById showId)
+          >>= maybe (error "show not found") pure
+      pure (userMetaModel, showModel)
+
+    (userMetaModel, showModel) <- liftIO $ expectSetupRight dbResult
+
+    result <- runExceptT $ action userMetaModel (unsafeAuthorizedShow showModel) form
+
+    liftIO $ case result of
+      Left err -> expectationFailure $ "Expected the edit to succeed but got Left: " <> show err
+      Right _ -> pure ()
+
+  rows <- inbox cfg newHost
+  case [decode (Notifications.mKind row) (Notifications.mPayload row) | row <- rows] of
+    [Right (HostAssigned payload)] -> do
+      hadShowTitle payload `shouldBe` "Renamed Show"
+      hadShowSlug payload `shouldBe` Slug "renamed-show"
+    other -> expectationFailure $ "Expected one HostAssigned notification, got " <> show other
