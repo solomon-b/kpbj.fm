@@ -27,6 +27,7 @@ import Effects.Database.Tables.EventsSpec qualified as Events
 import Effects.Database.Tables.HostInvitationSpec qualified as HostInvitation
 import Effects.Database.Tables.ListenerSnapshotsSpec qualified as ListenerSnapshots
 import Effects.Database.Tables.NewsletterSubscribersSpec qualified as NewsletterSubscribers
+import Effects.Database.Tables.NotificationsSpec qualified as Notifications
 import Effects.Database.Tables.OrderItemsSpec qualified as OrderItems
 import Effects.Database.Tables.OrdersSpec qualified as Orders
 import Effects.Database.Tables.PasswordResetTokensSpec qualified as PasswordResetTokens
@@ -51,6 +52,7 @@ import Effects.Database.Tables.StationIdsSpec qualified as StationIds
 import Effects.Database.Tables.StoreSettingsSpec qualified as StoreSettings
 import Effects.Database.Tables.UserMetadataSpec qualified as UserMetadata
 import Effects.Database.Tables.UserRoleSpec qualified as UserRole
+import Effects.NotificationsSpec qualified as NotificationsEffect
 import System.Directory (getCurrentDirectory, makeAbsolute)
 import System.Environment (lookupEnv, setEnv)
 import System.FilePath ((</>))
@@ -135,6 +137,8 @@ main = do
     ListenerSnapshots.spec
     NewsletterSubscribers.spec
     EmailSends.spec
+    Notifications.spec
+    NotificationsEffect.spec
     HostInvitation.spec
 
     -- DB Models - Special Tables

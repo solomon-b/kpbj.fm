@@ -1237,7 +1237,8 @@ instance Display ShowMissingEpisode where
 -- Unlike 'ShowMissingEpisode' which aggregates host names, this returns one row per host
 -- with their email address, suitable for sending individual notification emails.
 data HostMissingEpisode = HostMissingEpisode
-  { hmeHostEmail :: Text,
+  { hmeUserId :: User.Id,
+    hmeHostEmail :: Text,
     hmeHostDisplayName :: Text,
     hmeShowTitle :: Text,
     hmeShowSlug :: Slug,
@@ -1359,6 +1360,7 @@ getHostsMissingEpisodesOnDay days =
         AND recurrence_airs_on(day_of_week_num(st.day_of_week), st.weeks_of_month, td.date)
     )
     SELECT
+      u.id,
       u.email,
       COALESCE(um.display_name, um.full_name, u.email) as host_display_name,
       si.show_title,
