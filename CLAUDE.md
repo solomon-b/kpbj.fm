@@ -106,7 +106,7 @@ import API.Links (rootLink, userLinks)
 Lucid.href_ (rootLink $ userLinks.loginGet Nothing Nothing)
 ```
 
-Available link structures: `apiLinks`, `blogLinks`, `eventsLinks`, `showsLinks`, `showBlogLinks`, `showEpisodesLinks`, `userLinks`, `dashboardLinks`, `dashboardShowsLinks`, `dashboardShowEpisodesLinks`, `dashboardShowBlogLinks`, `dashboardAdminLinks`, `dashboardStoreLinks`, `dashboardStoreProductsLinks`, `dashboardStoreSettingsLinks`, `dashboardStoreOrdersLinks`, `storeLinks`, `storeApiLinks`, etc. See `API.Links` for the full list.
+Available link structures: `apiLinks`, `blogLinks`, `eventsLinks`, `showsLinks`, `showBlogLinks`, `showEpisodesLinks`, `userLinks`, `dashboardLinks`, `dashboardShowsLinks`, `dashboardShowEpisodesLinks`, `dashboardShowBlogLinks`, `dashboardAdminLinks`, `dashboardStoreLinks`, `dashboardStoreProductsLinks`, `dashboardStoreSettingsLinks`, `dashboardStoreOrdersLinks`, `dashboardNotificationsLinks`, `storeLinks`, `storeApiLinks`, etc. See `API.Links` for the full list.
 
 ### Concrete AppM Monad
 
@@ -223,6 +223,7 @@ A public page reads the optional user with `getUserInfo`, as above. A route that
 - **Events**: `events`
 - **Uploads**: `staged_uploads`, `ephemeral_uploads`
 - **Content**: `site_pages`, `site_page_revisions`, `station_ids`
+- **Notifications**: `notifications`, `notification_recipients`
 - **Streaming**: `playback_history`, `break_items`
 - **Store**: `products`, `product_images`, `product_option_types`, `product_option_values`, `product_variants`, `product_variant_options`, `orders`, `order_items`, `store_settings`
 
@@ -354,6 +355,15 @@ just staging-logs / staging-logs-web / staging-logs-liquidsoap / etc.
 2. Write SQL migration
 3. Create `src/Effects/Database/Tables/TableName.hs`
 4. Add to cabal exposed-modules
+
+### Notifications
+1. In `Effects.Notifications`, add a payload record with JSON instances from `payloadOptions`.
+2. Add one constructor to `Notification`. The codec comes from the `Generic` instance. The kind text is the constructor name in snake case, such as `host_assigned`.
+3. Add a generator for the constructor to `notificationGen` in `Test.Gen.Notifications`. Nothing checks this step.
+4. Build. The compiler then asks for the new cases in `render` and `destination` in `App.Notifications`.
+5. Call `notify` with an `Audience` at the place where the event happens.
+
+A rename of a constructor changes its stored kind text. Do not rename a constructor that is in use. An event payload holds data. It holds no finished text and no URL, because `App.Notifications` builds both when the page renders. The staff message is the exception, because its text is its data. A new kind needs no migration. `notify` never fails its caller. It logs a database error and returns.
 
 ## Environment
 
