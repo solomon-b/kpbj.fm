@@ -48,6 +48,14 @@ spec = describe "Component.Tailwind" $ do
   it "keeps max-h-64 in the safelist" $
     Tailwind.safelist `shouldContain` ["max-h-64"]
 
+  it "keeps the classes of the unread marker of the notification inbox" $
+    for_ ["inline-block", "w-2", "h-2", "w-4"] $
+      \c -> Tailwind.safelist `shouldContain` [c]
+
+  it "keeps the classes of the rows and the empty state of the notification inbox" $
+    for_ ["font-normal", "hover:underline", "text-xl"] $
+      \c -> Tailwind.safelist `shouldContain` [c]
+
   it "renders the safelist as JSON in the config script" $ do
     let html = render Tailwind.configScript
     html `shouldSatisfy` Text.isInfixOf "tailwind.config = { darkMode: 'class', safelist: [\""
