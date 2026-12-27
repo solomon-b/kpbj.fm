@@ -18,6 +18,7 @@ module API
     DashboardAdminRoutes (..),
     DashboardAirBreaksRoutes (..),
     DashboardInvitationsRoutes (..),
+    DashboardNotificationsRoutes (..),
     DashboardEventsRoutes (..),
     DashboardStationBlogRoutes (..),
     DashboardStationIdsRoutes (..),
@@ -103,6 +104,14 @@ import API.Dashboard.NewsletterSubscribers.Bulk.Get.Handler qualified as Dashboa
 import API.Dashboard.NewsletterSubscribers.Bulk.Post.Handler qualified as Dashboard.NewsletterSubscribers.Bulk.Post
 import API.Dashboard.NewsletterSubscribers.Delete.Handler qualified as Dashboard.NewsletterSubscribers.Delete
 import API.Dashboard.NewsletterSubscribers.Get.Handler qualified as Dashboard.NewsletterSubscribers.Get
+import API.Dashboard.Notifications.Get.Handler qualified as Dashboard.Notifications.Get
+import API.Dashboard.Notifications.Id.Close.Post.Handler qualified as Dashboard.Notifications.Id.Close.Post
+import API.Dashboard.Notifications.Id.Get.Handler qualified as Dashboard.Notifications.Id.Get
+import API.Dashboard.Notifications.Id.Read.Post.Handler qualified as Dashboard.Notifications.Id.Read.Post
+import API.Dashboard.Notifications.New.Get.Handler qualified as Dashboard.Notifications.New.Get
+import API.Dashboard.Notifications.New.Post.Handler qualified as Dashboard.Notifications.New.Post
+import API.Dashboard.Notifications.ReadAll.Post.Handler qualified as Dashboard.Notifications.ReadAll.Post
+import API.Dashboard.Notifications.Status.Get.Handler qualified as Dashboard.Notifications.Status.Get
 import API.Dashboard.Profile.Edit.Get.Handler qualified as Dashboard.Profile.Edit.Get
 import API.Dashboard.Profile.Edit.Post.Handler qualified as Dashboard.Profile.Edit.Post
 import API.Dashboard.Shows.Get.Handler qualified as Dashboard.Shows.Get
@@ -404,7 +413,20 @@ server =
           shows = dashboardShowsRoutes,
           ephemeralUploads = dashboardEphemeralUploadsRoutes,
           admin = dashboardAdminRoutes,
-          airBreaks = dashboardAirBreaksRoutes
+          airBreaks = dashboardAirBreaksRoutes,
+          notifications = dashboardNotificationsRoutes
+        }
+
+    dashboardNotificationsRoutes =
+      DashboardNotificationsRoutes
+        { list = Dashboard.Notifications.Get.handler,
+          status = Dashboard.Notifications.Status.Get.handler,
+          newGet = Dashboard.Notifications.New.Get.handler,
+          newPost = Dashboard.Notifications.New.Post.handler,
+          open = Dashboard.Notifications.Id.Get.handler,
+          close = Dashboard.Notifications.Id.Close.Post.handler,
+          markRead = Dashboard.Notifications.Id.Read.Post.handler,
+          readAll = Dashboard.Notifications.ReadAll.Post.handler
         }
 
     dashboardStationIdsRoutes =

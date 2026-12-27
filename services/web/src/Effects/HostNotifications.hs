@@ -3,9 +3,10 @@
 
 -- | Host notification effects.
 --
--- Provides functionality for notifying hosts when they are assigned to shows.
+-- Notifies hosts when they are assigned to shows. A host gets a notification
+-- in the dashboard and an email.
 module Effects.HostNotifications
-  ( -- * Email Notifications
+  ( -- * Notifications
     sendHostAssignmentNotifications,
     formatTimeslotDescription,
   )
@@ -31,15 +32,22 @@ import Effects.Database.Tables.Shows qualified as Shows
 import Effects.Database.Tables.User qualified as User
 import Effects.Database.Tables.UserMetadata qualified as UserMetadata
 import Effects.Email.Send qualified as Email
+import Effects.Notifications (HostAssignedData (..), Notification (..), notify, toUsers)
 import Log qualified
 import Servant.Links qualified as Links
 
 --------------------------------------------------------------------------------
 
--- | Send host assignment notification emails to a list of user IDs.
+-- | Tell a list of users that they are now hosts of a show.
 --
--- Fetches each user's email and display name, then sends the notification.
--- This is fire-and-forget (async) to avoid blocking the request handler.
+-- First, the function creates one 'HostAssigned' notification with one
+-- recipient row for each user. A user whose effective role is below @Host@
+-- gets no row. A database failure writes a log line and does not stop the
+-- function.
+--
+-- Then the function fetches the email and the display name of each user and
+-- sends the email. The email is fire-and-forget (async), so the request
+-- handler does not wait for it.
 sendHostAssignmentNotifications ::
   -- | Show information
   Shows.Model ->
@@ -48,7 +56,14 @@ sendHostAssignmentNotifications ::
   -- | User IDs to notify
   [User.Id] ->
   AppM ()
-sendHostAssignmentNotifications showModel mTimeslot hostIds =
+sendHostAssignmentNotifications showModel mTimeslot hostIds = do
+  notify (toUsers hostIds) $
+    HostAssigned
+      HostAssignedData
+        { hadShowTitle = Shows.title showModel,
+          hadShowSlug = Shows.slug showModel,
+          hadTimeslot = mTimeslot
+        }
   forM_ hostIds $ \userId ->
     sendHostAssignmentEmail showModel mTimeslot userId
 

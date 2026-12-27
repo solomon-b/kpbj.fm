@@ -16,6 +16,7 @@ import Component.Column qualified as Column
 import Component.DashboardFrame (DashboardNav (..), sectionUrl)
 import Component.DashboardFrame qualified as DashboardFrame
 import Component.Flash (FlashMessage (..))
+import Component.Frame qualified as Frame
 import Component.TopBar qualified as TopBar
 import Data.Int (Int64)
 import Data.String.Interpolate (i)
@@ -287,8 +288,8 @@ spec = describe "Component.DashboardFrame" $ do
       bannerContainerContent (renderFrameWithFlash (Just created) NoShow NavEvents)
         `shouldSatisfy` (\content -> Text.isInfixOf "Created" content && Text.isInfixOf "Item created successfully." content)
 
-    it "renders an empty banner container with no flash message" $
-      bannerContainerContent (renderFrame NoShow NavEvents) `shouldBe` ""
+    it "renders no banner in the banner container with no flash message" $
+      bannerContainerContent (renderFrame NoShow NavEvents) `shouldNotSatisfy` Text.isInfixOf "data-banner"
 
     it "has a banner template for each banner type" $ do
       let html = renderFrame NoShow NavEvents
@@ -330,6 +331,52 @@ spec = describe "Component.DashboardFrame" $ do
 
     it "sets no maximum width on the main element, so a swap can change the width" $
       openingTag "<main" (frameOf wide) `shouldNotSatisfy` Text.isInfixOf "max-w-"
+
+  describe "notifications" $ do
+    let frameFor meta =
+          LText.toStrict . Lucid.renderText $
+            DashboardFrame.template Nothing meta Nothing NoShow NavEvents (Dashboard.page mempty mempty)
+        userMeta = sampleUserMetadata {UserMetadata.mUserRole = UserMetadata.User}
+        suspendedHost = sampleUserMetadata {UserMetadata.mSuspensionStatus = UserMetadata.Suspended}
+
+    it "the top bar of a Host has the notification link before Back to Site" $ do
+      let bar = topBarPart (renderFrame NoShow NavEvents)
+          wrapper = openingTag "<div id=\"notification-link\"" bar
+          position needle = Text.length . fst $ Text.breakOn needle bar
+      wrapper `shouldSatisfy` Text.isInfixOf "hx-get=\"/dashboard/notifications/status\""
+      wrapper `shouldSatisfy` Text.isInfixOf "hx-trigger=\"load, every 60s, notifications-changed from:body\""
+      wrapper `shouldSatisfy` Text.isInfixOf "hx-swap=\"innerHTML\""
+      wrapper `shouldSatisfy` Text.isInfixOf "hx-target=\"this\""
+      wrapper `shouldSatisfy` Text.isInfixOf "data-quiet"
+      position "id=\"notification-link\"" `shouldSatisfy` (< position "Back to Site")
+      bar `shouldSatisfy` Text.isInfixOf "hx-get=\"/dashboard/notifications\""
+
+    it "the top bar of a user with the role User has no notification link" $
+      topBarPart (frameFor userMeta) `shouldNotSatisfy` Text.isInfixOf "notification-link"
+
+    it "the top bar of a suspended Host has no notification link" $
+      topBarPart (frameFor suspendedHost) `shouldNotSatisfy` Text.isInfixOf "notification-link"
+
+    it "the frame of a Host has the floats element inside the banner container" $
+      bannerContainerContent (renderFrame NoShow NavEvents)
+        `shouldSatisfy` Text.isInfixOf "id=\"notification-floats\""
+
+    it "the frame of a user with the role User has no floats element" $ do
+      frameFor userMeta `shouldNotSatisfy` Text.isInfixOf "id=\"notification-floats\""
+      bannerContainerContent (frameFor userMeta) `shouldBe` ""
+      frameFor suspendedHost `shouldNotSatisfy` Text.isInfixOf "id=\"notification-floats\""
+
+    it "the out of band top bar of an HTMX response has the notification link too" $
+      topBarPart (renderHtmxResponse NoShow NavEvents)
+        `shouldSatisfy` Text.isInfixOf "id=\"notification-link\""
+
+  describe "Frame scripts" $ do
+    it "the error banner script skips an element with data-quiet" $
+      Frame.htmxErrorBannerScript `shouldSatisfy` Text.isInfixOf "data-quiet"
+
+    it "the clear script removes only the banners" $ do
+      Frame.clearBannerOnNavScript `shouldSatisfy` Text.isInfixOf "[data-banner]"
+      Frame.clearBannerOnNavScript `shouldNotSatisfy` Text.isInfixOf "innerHTML = ''"
 
   describe "htmxResponse" $ do
     it "puts the cookie script before the content of a show page" $ do

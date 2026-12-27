@@ -636,22 +636,31 @@ showBannerScript =
 -- HTMX does not swap a 4xx or 5xx response, and it shows nothing when the
 -- request cannot reach the server. Without this script the user gets no
 -- feedback in both cases. Needs 'showBannerScript'.
+--
+-- An element with the attribute @data-quiet@ makes requests on a timer, with
+-- no action from the user. The script shows no banner when such a request
+-- fails. The next request of the timer tries again.
 htmxErrorBannerScript :: Text
 htmxErrorBannerScript =
   [i|
     document.addEventListener('htmx:responseError', function(event) {
+      if (event.detail.elt && event.detail.elt.hasAttribute('data-quiet')) return;
       const status = event.detail.xhr ? event.detail.xhr.status : 'unknown';
       window.showBanner('error', 'Request failed', 'The server returned status ' + status + '. Try again.');
     });
-    document.addEventListener('htmx:sendError', function() {
+    document.addEventListener('htmx:sendError', function(event) {
+      if (event.detail.elt && event.detail.elt.hasAttribute('data-quiet')) return;
       window.showBanner('error', 'Connection failed', 'The server did not answer. Check your connection and try again.');
     });
   |]
 
--- | JavaScript to clear banner when navigating to a new page via HTMX
+-- | JavaScript that removes the banners when an HTMX request changes the
+-- page.
 --
--- When HTMX swaps #main-content (navigation), the banner should be cleared.
--- OOB banner swaps will repopulate the container if needed.
+-- A page change is a request with the target @#main-content@. The script
+-- removes each child of the banner container that has the attribute
+-- @data-banner@. It leaves the other children, such as the floats element of
+-- the dashboard. An out of band banner in the response adds a banner again.
 clearBannerOnNavScript :: Text
 clearBannerOnNavScript =
   [i|
@@ -659,7 +668,7 @@ clearBannerOnNavScript =
       const target = event.detail.target;
       if (target && target.id === 'main-content') {
         const container = document.getElementById('banner-container');
-        if (container) container.innerHTML = '';
+        if (container) container.querySelectorAll(':scope > [data-banner]').forEach(function(banner) { banner.remove(); });
       }
     });
   |]

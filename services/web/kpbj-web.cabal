@@ -217,6 +217,27 @@ library
     API.Dashboard.NewsletterSubscribers.Bulk.Post.Handler
     API.Dashboard.NewsletterSubscribers.Delete.Route
     API.Dashboard.NewsletterSubscribers.Delete.Handler
+    API.Dashboard.Notifications.Get.Handler
+    API.Dashboard.Notifications.Get.Route
+    API.Dashboard.Notifications.Get.Templates.ItemsFragment
+    API.Dashboard.Notifications.Get.Templates.Page
+    API.Dashboard.Notifications.Id.Close.Post.Handler
+    API.Dashboard.Notifications.Id.Close.Post.Route
+    API.Dashboard.Notifications.Id.Get.Handler
+    API.Dashboard.Notifications.Id.Get.Route
+    API.Dashboard.Notifications.Id.Get.Templates
+    API.Dashboard.Notifications.Id.Read.Post.Handler
+    API.Dashboard.Notifications.Id.Read.Post.Route
+    API.Dashboard.Notifications.New.Get.Handler
+    API.Dashboard.Notifications.New.Get.Route
+    API.Dashboard.Notifications.New.Get.Templates
+    API.Dashboard.Notifications.New.Post.Handler
+    API.Dashboard.Notifications.New.Post.Route
+    API.Dashboard.Notifications.ReadAll.Post.Handler
+    API.Dashboard.Notifications.ReadAll.Post.Route
+    API.Dashboard.Notifications.Status.Get.Handler
+    API.Dashboard.Notifications.Status.Get.Route
+    API.Dashboard.Notifications.Status.Get.Templates
     API.Dashboard.Events.Get.Handler
     API.Dashboard.Events.Get.Route
     API.Dashboard.Events.Get.Templates.Page
@@ -622,6 +643,7 @@ library
     App.FormField
     App.Handler.Combinators
     App.Monad
+    App.Notifications
     App.Pagination
     App.RequestLog
     App.Smtp
@@ -767,6 +789,7 @@ test-suite kpbj-web-test
        App.FormFieldSpec
        App.Handler.CombinatorsSpec
        App.Handler.ErrorSpec
+       App.NotificationsSpec
        API.Archive.Get.HandlerSpec
        API.Blog.Get.HandlerSpec
        API.Dashboard.Analytics.Get.HandlerSpec
@@ -848,6 +871,16 @@ test-suite kpbj-web-test
        API.Dashboard.Shows.Slug.Blog.Id.Get.TemplatesSpec
        API.Dashboard.EmailSends.Get.TemplatesSpec
        API.Dashboard.EmptyStatesSpec
+       API.Dashboard.Notifications.Get.HandlerSpec
+       API.Dashboard.Notifications.Get.TemplatesSpec
+       API.Dashboard.Notifications.Id.Close.Post.HandlerSpec
+       API.Dashboard.Notifications.Id.Get.HandlerSpec
+       API.Dashboard.Notifications.Id.Get.TemplatesSpec
+       API.Dashboard.Notifications.Id.Read.Post.HandlerSpec
+       API.Dashboard.Notifications.New.Get.TemplatesSpec
+       API.Dashboard.Notifications.New.Post.HandlerSpec
+       API.Dashboard.Notifications.Status.Get.HandlerSpec
+       API.Dashboard.Notifications.Status.Get.TemplatesSpec
        API.Dashboard.Shows.Slug.Episodes.Number.Edit.Get.TemplatesSpec
        API.Dashboard.Shows.Slug.Episodes.Number.Get.TemplatesSpec
        API.Dashboard.Shows.Slug.Episodes.New.Get.TemplatesSpec
@@ -917,6 +950,7 @@ test-suite kpbj-web-test
        Effects.Database.UnderwritersSpec
        Effects.DiffSpec
        Effects.Email.SendSpec
+       Effects.HostNotificationsSpec
        Effects.MarkdownSpec
        Effects.MimeTypeValidationSpec
        Effects.StagedUploadsSpec
@@ -927,3 +961,4 @@ test-suite kpbj-web-test
        Test.Handler.Fixtures
        Test.Samples
        Test.Handler.Monad
+       Test.Handler.NotificationFixtures
