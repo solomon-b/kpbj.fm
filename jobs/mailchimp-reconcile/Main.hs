@@ -149,11 +149,10 @@ runReconcile :: MailchimpClient -> JobM ()
 runReconcile client = do
   Log.logInfo_ "Reconcile: fetching Mailchimp members"
   mcMembers <- fetchAllMembers client
-  -- 'EmailAddress' is not in 'Ord', so we key by the displayed Text.
-  let mcByEmail :: Map Text (EmailAddress, Text, MemberStatus)
+  let mcByEmail :: Map EmailAddress (Text, MemberStatus)
       mcByEmail =
         Map.fromList
-          [ (display mEmailAddress, (mEmailAddress, mId, mStatus))
+          [ (mEmailAddress, (mId, mStatus))
           | Member {mEmailAddress, mId, mStatus} <- mcMembers
           ]
   Log.logInfo "Reconcile: Mailchimp side ready" $
@@ -166,9 +165,9 @@ runReconcile client = do
 
   -- Walk PG rows: push any that are missing or stale, delete any whose MC
   -- record now reports unsubscribed or cleaned.
-  let pgEmails :: Set.Set Text
+  let pgEmails :: Set.Set EmailAddress
       pgEmails =
-        Set.fromList (map (display . NewsletterSubscribers.mEmail) pgRows)
+        Set.fromList (map NewsletterSubscribers.mEmail pgRows)
 
   (pushedN, removedN, errorsN) <-
     foldPgRows client mcByEmail pgRows
@@ -176,9 +175,9 @@ runReconcile client = do
   -- Walk MC: log MC-only memberships.
   let mcOnly =
         [ email
-        | (key, (email, _, status)) <- Map.toList mcByEmail,
+        | (email, (_, status)) <- Map.toList mcByEmail,
           status == Subscribed,
-          not (Set.member key pgEmails)
+          not (Set.member email pgEmails)
         ]
   forM_ mcOnly $ \email ->
     Log.logAttention "Reconcile: MC-only signup; manual review required" $
@@ -196,7 +195,7 @@ runReconcile client = do
 -- | Walk the Postgres rows and apply each divergence rule.
 foldPgRows ::
   MailchimpClient ->
-  Map Text (EmailAddress, Text, MemberStatus) ->
+  Map EmailAddress (Text, MemberStatus) ->
   [NewsletterSubscribers.Model] ->
   JobM (Int, Int, Int)
 foldPgRows client mcByEmail = go (0, 0, 0)
@@ -205,7 +204,7 @@ foldPgRows client mcByEmail = go (0, 0, 0)
     go (!pushed, !removed, !errors) (row : rest) =
       let email = NewsletterSubscribers.mEmail row
           subId = NewsletterSubscribers.mId row
-          mcEntry = Map.lookup (display email) mcByEmail
+          mcEntry = Map.lookup email mcByEmail
           rowStatus = NewsletterSubscribers.mMailchimpStatus row
           rowMemberId = NewsletterSubscribers.mMailchimpMemberId row
        in case mcEntry of
@@ -218,7 +217,7 @@ foldPgRows client mcByEmail = go (0, 0, 0)
                   if didPush then errors else errors + 1
                 )
                 rest
-            Just (_, _, Unsubscribed) -> do
+            Just (_, Unsubscribed) -> do
               -- MC says opted out: hard-delete the local row.
               didDelete <- deletePgRow email subId
               go
@@ -227,7 +226,7 @@ foldPgRows client mcByEmail = go (0, 0, 0)
                   if didDelete then errors else errors + 1
                 )
                 rest
-            Just (_, _, Cleaned) -> do
+            Just (_, Cleaned) -> do
               -- Hard bounce: same handling as Unsubscribed.
               didDelete <- deletePgRow email subId
               go
@@ -236,7 +235,7 @@ foldPgRows client mcByEmail = go (0, 0, 0)
                   if didDelete then errors else errors + 1
                 )
                 rest
-            Just (_, mcId, _otherStatus)
+            Just (mcId, _otherStatus)
               | rowStatus == Just "error"
                   || isNothing rowStatus
                   || rowMemberId /= Just mcId -> do
