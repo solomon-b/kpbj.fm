@@ -77,10 +77,10 @@ Nine small Haskell programs in `jobs/` do the periodic work. Each one is its own
 | `listener-snapshots`    | Every minute       | Reads the listener count from Icecast, adds a row to `listener_snapshots`, and updates the hour in `listener_snapshot_hours`. | Icecast, PostgreSQL          |
 | `sync-schedule-calendar` | Every 5 minutes   | Makes the station Google Calendar match the broadcast schedule. See "Schedule calendar sync" below. | PostgreSQL, Google Calendar  |
 | `order-cleanup`         | Every 30 minutes   | Cancels pending orders older than 30 minutes and restores their inventory.                     | PostgreSQL                   |
-| `token-cleanup`         | Hourly             | Deletes expired email verification and password reset tokens, and all tokens older than 90 days. | PostgreSQL                 |
+| `token-cleanup`         | Hourly             | Deletes expired email verification and password reset tokens, all tokens older than 90 days, and all notifications older than 90 days. | PostgreSQL                 |
 | `staged-upload-cleanup` | Hourly             | Deletes expired staged uploads: the file first, then the row.                                  | PostgreSQL, storage          |
 | `sync-google-groups`    | Hourly             | Makes the Staff and Hosts Google Groups match the database and the Workspace. See "Google Groups sync" below. | PostgreSQL, Google Groups, Google Workspace |
-| `episode-check`         | Daily              | Emails each host whose show airs in 5, 3, or 1 days and has no episode audio.                  | PostgreSQL, SMTP             |
+| `episode-check`         | Daily              | Adds a dashboard notification for each host whose show airs in 5, 3, or 1 days and has no episode audio, and emails the host. With no SMTP config, it adds the notifications, sends no email, and exits with failure. | PostgreSQL, SMTP             |
 | `ga-poller`             | Daily at 01:30     | Copies the top session sources, countries, and cities of the previous day from Google Analytics into `ga_snapshots`. The first run fills the past 90 days. | PostgreSQL, Google Analytics |
 | `mailchimp-reconcile`   | Daily at 02:30     | Compares `newsletter_subscribers` with the Mailchimp audience and repairs the differences.     | PostgreSQL, Mailchimp        |
 
@@ -193,7 +193,7 @@ nixos/
   nginx.nix               # Reverse proxy + ACME (Let's Encrypt)
   sync-google-groups.nix  # Staff and Hosts Google Groups sync job
   sync-schedule-calendar.nix  # Schedule sync job (Google Calendar)
-  token-cleanup.nix       # Expired token cleanup job
+  token-cleanup.nix       # Expired token and old notification cleanup job
   order-cleanup.nix       # Stale pending order cleanup job
   staged-upload-cleanup.nix  # Expired staged upload cleanup job
   episode-check.nix       # Missing episode reminder job

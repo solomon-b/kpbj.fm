@@ -21,6 +21,7 @@ import Effects.Database.Execute (execQuery)
 import Effects.Database.Tables.ShowSchedule qualified as ShowSchedule
 import Effects.Email.Config (SmtpConfig, loadSmtpConfig)
 import Effects.Email.Send qualified as Email
+import Effects.Notifications (EpisodeMissingData (..), Notification (..), notify, toUser)
 import Job (JobM, runJob)
 import Log qualified
 import Options.Applicative
@@ -51,12 +52,12 @@ optionsParser =
         )
     <*> switch
       ( long "dry-run"
-          <> help "Print what would be sent without sending emails"
+          <> help "Print what would be sent without sending emails or creating notifications"
       )
 
 main :: IO ()
 main = do
-  opts <- execParser (info (optionsParser <**> helper) (fullDesc <> progDesc "Check for shows with upcoming episodes missing audio"))
+  opts <- execParser (info (optionsParser <**> helper) (fullDesc <> progDesc "Check for shows with upcoming episodes missing audio. Send an email and create a dashboard notification for each host"))
   runJob "episode-check" $
     if optDryRun opts
       then mapM_ runDryRun (optDays opts)
@@ -82,7 +83,7 @@ queryHosts days =
 
 runDryRun :: Int32 -> JobM ()
 runDryRun days = do
-  Log.logInfo "DRY RUN — no emails will be sent" ()
+  Log.logInfo "DRY RUN. The job sends no email and creates no notification." ()
   queryHosts days >>= \case
     Nothing -> pure ()
     Just hosts -> do
@@ -98,38 +99,53 @@ printHostNotification ep =
         "date" .= formatTime defaultTimeLocale "%Y-%m-%d" (ShowSchedule.hmeShowDate ep),
         "day" .= display (ShowSchedule.hmeDayOfWeek ep),
         "start" .= formatTime defaultTimeLocale "%l:%M %p" (ShowSchedule.hmeStartTime ep),
-        "end" .= formatTime defaultTimeLocale "%l:%M %p" (ShowSchedule.hmeEndTime ep)
+        "end" .= formatTime defaultTimeLocale "%l:%M %p" (ShowSchedule.hmeEndTime ep),
+        "notification" .= True
       ]
 
 --------------------------------------------------------------------------------
--- Notify (send emails)
+-- Notify (create notifications and send emails)
 
+-- | Create the dashboard notifications, and send the emails when SMTP is
+-- configured. The notifications do not need SMTP. With no SMTP config, the
+-- job creates the notifications and then exits with failure.
 runNotify :: [Int32] -> JobM ()
 runNotify daysList = do
   mSmtpConfig <- liftIO loadSmtpConfig
+  totalFailures <- sum <$> mapM (runNotifyForDay mSmtpConfig) daysList
   case mSmtpConfig of
     Nothing -> do
-      Log.logAttention "SMTP not configured. Set APP_SMTP_* env vars or use --dry-run." ()
+      Log.logAttention "SMTP not configured. The job created the notifications and sent no email." ()
       liftIO exitFailure
-    Just smtpConfig -> do
-      totalFailures <- sum <$> mapM (runNotifyForDay smtpConfig) daysList
-      if totalFailures > 0
-        then do
+    Just _
+      | totalFailures > 0 -> do
           Log.logAttention "Some notifications failed" $ Aeson.object ["failed" .= totalFailures]
           liftIO exitFailure
-        else Log.logInfo "All notifications sent successfully" ()
+      | otherwise -> Log.logInfo "All notifications sent successfully" ()
 
-runNotifyForDay :: SmtpConfig -> Int32 -> JobM Int
-runNotifyForDay smtpConfig days =
+-- | Notify the hosts for one day. The result is the number of emails that
+-- failed.
+runNotifyForDay :: Maybe SmtpConfig -> Int32 -> JobM Int
+runNotifyForDay mSmtpConfig days =
   queryHosts days >>= \case
     Nothing -> pure 0
     Just hosts -> do
       Log.logInfo "Sending notifications" $ Aeson.object ["days" .= days, "count" .= length hosts]
-      results <- mapM (sendHostNotification smtpConfig days) hosts
-      pure $ length (filter not results)
+      mapM_ notifyHost hosts
+      case mSmtpConfig of
+        Nothing -> pure 0
+        Just smtpConfig -> do
+          results <- mapM (sendHostEmail smtpConfig days) hosts
+          pure $ length (filter not results)
 
-sendHostNotification :: SmtpConfig -> Int32 -> ShowSchedule.HostMissingEpisode -> JobM Bool
-sendHostNotification config days ep = do
+-- | Create the dashboard notification for one host.
+notifyHost :: ShowSchedule.HostMissingEpisode -> JobM ()
+notifyHost ep = notify (toUser (ShowSchedule.hmeUserId ep)) (episodeMissing ep)
+
+-- | Send the reminder email to one host. The result is false when the email
+-- failed.
+sendHostEmail :: SmtpConfig -> Int32 -> ShowSchedule.HostMissingEpisode -> JobM Bool
+sendHostEmail config days ep = do
   let email = buildEpisodeReminderEmail days ep
   result <- Catch.try (Email.send config email)
   case result of
@@ -147,6 +163,17 @@ sendHostNotification config days ep = do
             "show" .= ShowSchedule.hmeShowTitle ep
           ]
       pure True
+
+-- | The dashboard notification for one reminder.
+episodeMissing :: ShowSchedule.HostMissingEpisode -> Notification
+episodeMissing ep =
+  EpisodeMissing
+    EpisodeMissingData
+      { emdShowTitle = ShowSchedule.hmeShowTitle ep,
+        emdShowSlug = ShowSchedule.hmeShowSlug ep,
+        emdShowDate = ShowSchedule.hmeShowDate ep,
+        emdStartTime = ShowSchedule.hmeStartTime ep
+      }
 
 --------------------------------------------------------------------------------
 -- Email template

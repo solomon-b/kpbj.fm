@@ -20,7 +20,7 @@ your primary value.
 - kpbj-liquidsoap — Liquidsoap audio automation. Polls the web API for the playlist schedule, fetches audio files, and streams to Icecast. Should be active and running.
 - kpbj-webhook — Webhook listener for service restarts triggered by deployments. Should be active and running. Occasional restart commands are normal during deploys.
 - postgresql — PostgreSQL database. Should be active and running.
-- kpbj-token-cleanup — Oneshot timer job. Deletes expired auth tokens. Runs hourly. Normal to be inactive between runs.
+- kpbj-token-cleanup — Oneshot timer job. Deletes expired auth tokens and old notifications. Runs hourly. Normal to be inactive between runs.
 - kpbj-sync-google-groups — Oneshot timer job. Syncs the Staff and Hosts Google Groups. Runs hourly. Normal to be inactive between runs.
 - kpbj-backup-full — Oneshot timer job. Runs pgBackRest full PostgreSQL backup. Runs daily. Normal to be inactive between runs.
 - kpbj-episode-check — Oneshot timer job. Checks for upcoming episodes missing audio. Normal to be inactive between runs.

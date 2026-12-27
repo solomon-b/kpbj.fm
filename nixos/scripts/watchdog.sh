@@ -71,7 +71,7 @@ You are a watchdog for KPBJ 95.9FM community radio infrastructure running on a N
 - **kpbj-liquidsoap.service** — Liquidsoap audio automation. Polls the web API for the playlist schedule, fetches audio files, and streams to Icecast. Should be active and running. Routine polling and track changes are normal.
 - **kpbj-webhook.service** — Webhook listener for service restarts triggered by deployments. Should be active and running. Occasional restart commands are normal during deploys.
 - **postgresql.service** — PostgreSQL database. Should be active and running. Routine autovacuum, checkpoints, and connection handling are normal.
-- **kpbj-token-cleanup.service** — Oneshot timer job. Deletes expired auth tokens. Runs hourly. It is normal for this to be inactive (dead) between runs.
+- **kpbj-token-cleanup.service** — Oneshot timer job. Deletes expired auth tokens and old notifications. Runs hourly. It is normal for this to be inactive (dead) between runs.
 - **kpbj-sync-google-groups.service** — Oneshot timer job. Syncs the Staff and Hosts Google Groups. Runs hourly. It is normal for this to be inactive (dead) between runs.
 - **kpbj-backup-full.service** — Oneshot timer job. Runs pgBackRest full PostgreSQL backup. Runs daily. It is normal for this to be inactive (dead) between runs.
 
