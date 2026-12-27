@@ -5,6 +5,7 @@ All notable changes to KPBJ 95.9FM are documented in this file.
 ## [Unreleased]
 
 ### Fixed
+- **The Google Group job changes and removes a member by its ID.** The `sync-google-groups` job put the email of the member in the URL of a role change and of a removal. The Directory API answered 404 for a member whose email is not the primary email of its Google account, although the member list showed that email. The job then logged "Failed to change member role" on each run. The job now reads the `id` of each member from the member list and puts it in the URL as the `memberKey`. The job still matches the members to the website accounts by email, and it still adds a member by email. The log lines and the dry-run output are the same as before.
 - **A new session stores the IP address of the visitor.** The pin of `web-server-core` moves from commit `27d2cbd` to commit `297e799`. In that release, `Auth.login` and `Auth.loginWithExpiry` take the client address as a `Maybe IP` in place of the `SockAddr`, and `server_sessions.ip_address` holds a `/32` or a `/128`. Before, every row held `0.0.0.0/0` or `::/0`. The old rows cannot be repaired. The login, the email verification, and the host onboarding routes now read the `X-Real-IP` header with `ClientIpHeader`. The new function `clientIpAddress` in `App.ClientIp` parses the header. With no header, as in development, it uses the socket peer. A header value that is not an IP address gives no address, because the socket peer is then nginx.
 
 ---
