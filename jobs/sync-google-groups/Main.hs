@@ -7,11 +7,15 @@ import Control.Monad.IO.Class (MonadIO, liftIO)
 import Data.Aeson ((.=))
 import Data.Aeson qualified as Aeson
 import Data.Bifunctor (first)
+import Data.Foldable (for_)
+import Data.Set (Set)
 import Data.String.Interpolate (i)
 import Data.Text (Text)
 import Data.Text qualified as Text
+import Data.Text.Display (display)
 import Data.Text.IO qualified as Text
 import Database qualified
+import Domain.Types.EmailAddress (EmailAddress)
 import Effects.Database.Execute (execQuery)
 import GoogleGroups
 import Hasql.Statement qualified as Hasql
@@ -76,22 +80,21 @@ main = do
     -- Read every source before the first write, so a failed read changes
     -- nothing.
     Log.logInfo "Fetching Workspace users" ()
-    workspaceEmails <- orDie displayWorkspaceError =<< liftIO (listActiveUserEmails token)
-    -- The delegated admin is a Workspace user, so an empty list means that
+    workspaceEmails <- keepValid "workspace" =<< orDie displayWorkspaceError =<< liftIO (listActiveUserEmails token)
+    -- The delegated admin is a Workspace user, so an empty set means that
     -- the response is wrong. Stop before the plan removes every staff member.
     when (null workspaceEmails) $ do
       Log.logAttention "Workspace user list is empty" ()
       liftIO exitFailure
     Log.logInfo "Found Workspace users" $ Aeson.object ["count" .= length workspaceEmails]
 
-    staffEmails <- fetchEmails "staff" Database.fetchStaffEmails
-    hostEmails <- fetchEmails "hosts" Database.fetchHostEmails
+    staffEmails <- keepValid "staff" =<< fetchEmails "staff" Database.fetchStaffEmails
+    hosts <- keepValid "hosts" =<< fetchEmails "hosts" Database.fetchHostEmails
 
     staffMembers <- fetchMembers token "staff" staffGroup
     hostsMembers <- fetchMembers token "hosts" hostsGroup
 
-    let staff = normalizeEmails (workspaceEmails <> staffEmails)
-        hosts = normalizeEmails hostEmails
+    let staff = workspaceEmails <> staffEmails
         runs =
           [ GroupRun "STAFF" staffGroup (computePlan staffGroupManaged (staffGroupDesired staff) staffMembers),
             GroupRun "HOSTS" hostsGroup (computePlan hostsGroupManaged (hostsGroupDesired staff hosts) hostsMembers)
@@ -121,11 +124,28 @@ fetchEmails name statement = do
       Log.logInfo "Found emails in database" $ Aeson.object ["set" .= name, "count" .= length es]
       pure es
 
--- | List the members of a group, or die.
+-- | Keep the valid emails of a source. The job reports each value that is
+-- not a valid email and continues without it, so one bad value does not stop
+-- the sync of the other emails.
+keepValid ::
+  -- | The name of the source in the log
+  Text ->
+  [Text] ->
+  JobM (Set EmailAddress)
+keepValid source texts = do
+  let (invalid, valid) = validEmails texts
+  for_ invalid $ \t ->
+    Log.logAttention "Skipped an invalid email" $ Aeson.object ["source" .= source, "email" .= t]
+  pure valid
+
+-- | List the members of a group, or die. The job reports each member whose
+-- email is not valid and leaves that member alone.
 fetchMembers :: AccessToken -> Text -> Text -> JobM [GroupMember]
 fetchMembers token name groupEmail = do
   Log.logInfo "Fetching Google Group members" $ Aeson.object ["group" .= name]
-  members <- orDie displayError =<< liftIO (listGroupMembers token groupEmail)
+  (invalid, members) <- orDie displayError =<< liftIO (listGroupMembers token groupEmail)
+  for_ invalid $ \t ->
+    Log.logAttention "Skipped a member with an invalid email" $ Aeson.object ["group" .= name, "email" .= t]
   Log.logInfo "Found Google Group members" $ Aeson.object ["group" .= name, "count" .= length members]
   pure members
 
@@ -147,13 +167,13 @@ logDiff GroupRun {..} =
 -- | Print the plan of a group to stdout for dry-run output.
 printRun :: GroupRun -> IO ()
 printRun GroupRun {..} = do
-  printSection [i|WOULD REMOVE FROM #{grLabel} GROUP|] (map mrEmail (planRemove grPlan))
+  printSection [i|WOULD REMOVE FROM #{grLabel} GROUP|] (map (display . mrEmail) (planRemove grPlan))
   printSection [i|WOULD CHANGE ROLE IN #{grLabel} GROUP|] (map (withRole . first mrEmail) (planChangeRole grPlan))
   printSection [i|WOULD ADD TO #{grLabel} GROUP|] (map withRole (planAdd grPlan))
-  printSection [i|SKIPPED IN #{grLabel} GROUP|] (planSkipped grPlan)
+  printSection [i|SKIPPED IN #{grLabel} GROUP|] (map display (planSkipped grPlan))
   where
-    withRole :: (Text, Role) -> Text
-    withRole (email, role) = [i|#{email} (#{roleText role})|]
+    withRole :: (EmailAddress, Role) -> Text
+    withRole (email, role) = [i|#{display email} (#{roleText role})|]
 
 -- | Print a titled section of emails to stdout for dry-run output.
 printSection :: Text -> [Text] -> IO ()
@@ -195,7 +215,7 @@ changeRole token groupEmail member role = do
     Right () -> Log.logInfo "Changed role" $ Aeson.object ["group" .= groupEmail, "email" .= email, "role" .= roleText role]
     Left err -> Log.logAttention "Failed to change member role" $ Aeson.object ["group" .= groupEmail, "email" .= email, "error" .= displayError err]
 
-addMember :: (MonadIO m, Log.MonadLog m) => AccessToken -> Text -> Text -> Role -> m ()
+addMember :: (MonadIO m, Log.MonadLog m) => AccessToken -> Text -> EmailAddress -> Role -> m ()
 addMember token groupEmail email role = do
   Log.logInfo "Adding member" $ Aeson.object ["group" .= groupEmail, "email" .= email, "role" .= roleText role]
   result <- liftIO $ addGroupMember token groupEmail email role
@@ -210,6 +230,6 @@ addMember token groupEmail email role = do
 -- | Unwrap an error or die.
 orDie :: (MonadIO m, Log.MonadLog m) => (e -> Text) -> Either e a -> m a
 orDie _ (Right a) = pure a
-orDie display (Left err) = do
-  Log.logAttention "Google API error" $ Aeson.object ["error" .= display err]
+orDie render (Left err) = do
+  Log.logAttention "Google API error" $ Aeson.object ["error" .= render err]
   liftIO exitFailure

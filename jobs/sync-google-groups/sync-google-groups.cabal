@@ -38,8 +38,10 @@ library
                   , rel8
                   , string-interpolate
                   , text
+                  , text-display
                   , time
                   , transformers
+                  , web-server-core
   hs-source-dirs:   src
   ghc-options:      -Wall -fwrite-ide-info
 
@@ -48,6 +50,7 @@ executable sync-google-groups
   main-is:          Main.hs
   build-depends:    base
                   , aeson
+                  , containers
                   , hasql
                   , kpbj-job
                   , log-base
@@ -55,6 +58,7 @@ executable sync-google-groups
                   , string-interpolate
                   , sync-google-groups
                   , text
+                  , text-display
                   , web-server-core
   hs-source-dirs:   .
   ghc-options:      -Wall -threaded -fwrite-ide-info
@@ -77,4 +81,6 @@ test-suite sync-google-groups-spec
                     , hspec-hedgehog
                     , sync-google-groups
                     , text
+                    , text-display
+                    , web-server-core
   ghc-options:        -Wall -fwrite-ide-info
