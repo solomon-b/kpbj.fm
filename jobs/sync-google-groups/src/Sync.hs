@@ -20,7 +20,7 @@ import Data.Set (Set)
 import Data.Set qualified as Set
 import Data.Text (Text)
 import Data.Text qualified as Text
-import GoogleGroups (GroupMember (..), Role (..), settableRole)
+import GoogleGroups (GroupMember (..), MemberRef (..), Role (..), settableRole)
 
 --------------------------------------------------------------------------------
 -- Plan
@@ -31,9 +31,9 @@ data Plan = Plan
   { -- | Emails to add, with their roles.
     planAdd :: [(Text, Role)],
     -- | Members whose role changes, with their new roles.
-    planChangeRole :: [(Text, Role)],
+    planChangeRole :: [(MemberRef, Role)],
     -- | Members to remove.
-    planRemove :: [Text],
+    planRemove :: [MemberRef],
     -- | Members with a role that the sync does not manage, and that are not
     -- desired. The sync reports them and leaves them alone.
     planSkipped :: [Text]
@@ -55,22 +55,23 @@ computePlan ::
   Plan
 computePlan managed desired current =
   Plan
-    { planAdd = Map.toAscList (Map.difference desired currentRoles),
+    { planAdd = Map.toAscList (Map.difference desired currentMembers),
       planChangeRole =
-        [ (e, d)
-        | (e, r) <- Map.toAscList currentRoles,
-          isManaged r,
+        [ (ref e m, d)
+        | (e, m) <- Map.toAscList currentMembers,
+          isManaged m,
           Just d <- [Map.lookup e desired],
-          settableRole r /= Just d
+          settableRole (gmRole m) /= Just d
         ],
       planRemove =
-        [e | (e, r) <- Map.toAscList currentRoles, isManaged r, Map.notMember e desired],
+        [ref e m | (e, m) <- Map.toAscList currentMembers, isManaged m, Map.notMember e desired],
       planSkipped =
-        [e | (e, r) <- Map.toAscList currentRoles, not (isManaged r), Map.notMember e desired]
+        [e | (e, m) <- Map.toAscList currentMembers, not (isManaged m), Map.notMember e desired]
     }
   where
-    currentRoles = Map.fromList [(Text.toLower (gmEmail m), gmRole m) | m <- current]
-    isManaged r = maybe False (`Set.member` managed) (settableRole r)
+    currentMembers = Map.fromList [(Text.toLower (gmEmail m), m) | m <- current]
+    isManaged m = maybe False (`Set.member` managed) (settableRole (gmRole m))
+    ref e m = MemberRef {mrId = gmId m, mrEmail = e}
 
 -- | Lowercase each email and remove duplicates.
 normalizeEmails :: [Text] -> Set Text

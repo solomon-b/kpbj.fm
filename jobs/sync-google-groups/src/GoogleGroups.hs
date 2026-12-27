@@ -2,6 +2,8 @@ module GoogleGroups
   ( -- * Types
     GoogleGroupsConfig (..),
     GroupMember (..),
+    MemberId (..),
+    MemberRef (..),
     GroupMemberRole (..),
     Role (..),
     settableRole,
@@ -18,6 +20,10 @@ module GoogleGroups
     addGroupMember,
     setMemberRole,
     removeGroupMember,
+
+    -- * Parsing and URLs
+    parseMembersResponse,
+    memberUrl,
   )
 where
 
@@ -77,9 +83,25 @@ roleText = \case
   Member -> "MEMBER"
   Manager -> "MANAGER"
 
+-- | The unique ID that the Directory API gives to a member of a group.
+newtype MemberId = MemberId {getMemberId :: Text}
+  deriving stock (Show, Eq, Ord)
+
+-- | A member that is in a group now. A write to the member uses the ID as
+-- the @memberKey@, because the Directory API does not find every member by
+-- its email. It answers 404 for an email that is not the primary email of
+-- the account of the member. The email is for the output.
+data MemberRef = MemberRef
+  { mrId :: MemberId,
+    -- | The email of the member, in lowercase
+    mrEmail :: Text
+  }
+  deriving stock (Show, Eq)
+
 -- | A member of a Google Group.
 data GroupMember = GroupMember
-  { gmEmail :: Text,
+  { gmId :: MemberId,
+    gmEmail :: Text,
     gmRole :: GroupMemberRole,
     gmType :: Text,
     gmStatus :: Text
@@ -165,9 +187,9 @@ addGroupMember token groupEmail memberEmail role = runExceptT $ do
     throwE (AddMemberHttpStatus (HTTP.statusCode status) memberEmail)
 
 -- | Change the role of a member of a Google Group.
-setMemberRole :: AccessToken -> Text -> Text -> Role -> IO (Either GoogleGroupsError ())
-setMemberRole token groupEmail memberEmail role = runExceptT $ do
-  let url = [i|https://admin.googleapis.com/admin/directory/v1/groups/#{groupEmail}/members/#{memberEmail}|] :: String
+setMemberRole :: AccessToken -> Text -> MemberRef -> Role -> IO (Either GoogleGroupsError ())
+setMemberRole token groupEmail MemberRef {..} role = runExceptT $ do
+  let url = memberUrl groupEmail mrId
   response <-
     tryHttp SetRoleHttpError $ do
       request <- HTTP.parseRequest url
@@ -179,12 +201,12 @@ setMemberRole token groupEmail memberEmail role = runExceptT $ do
       HTTP.httpNoBody req
   let status = HTTP.getResponseStatus response
   unless (HTTP.statusIsSuccessful status) $
-    throwE (SetRoleHttpStatus (HTTP.statusCode status) memberEmail)
+    throwE (SetRoleHttpStatus (HTTP.statusCode status) mrEmail)
 
--- | Remove an email address from a Google Group.
-removeGroupMember :: AccessToken -> Text -> Text -> IO (Either GoogleGroupsError ())
-removeGroupMember token groupEmail memberEmail = runExceptT $ do
-  let url = [i|https://admin.googleapis.com/admin/directory/v1/groups/#{groupEmail}/members/#{memberEmail}|] :: String
+-- | Remove a member from a Google Group.
+removeGroupMember :: AccessToken -> Text -> MemberRef -> IO (Either GoogleGroupsError ())
+removeGroupMember token groupEmail MemberRef {..} = runExceptT $ do
+  let url = memberUrl groupEmail mrId
   response <-
     tryHttp RemoveMemberHttpError $ do
       request <- HTTP.parseRequest url
@@ -195,11 +217,21 @@ removeGroupMember token groupEmail memberEmail = runExceptT $ do
       HTTP.httpNoBody req
   let status = HTTP.getResponseStatus response
   unless (HTTP.statusIsSuccessful status) $
-    throwE (RemoveMemberHttpStatus (HTTP.statusCode status) memberEmail)
+    throwE (RemoveMemberHttpStatus (HTTP.statusCode status) mrEmail)
 
 --------------------------------------------------------------------------------
 -- Google Directory API
 --------------------------------------------------------------------------------
+
+-- | The URL of one member of a group, with the ID of the member as the
+-- @memberKey@.
+memberUrl ::
+  -- | The email of the group
+  Text ->
+  MemberId ->
+  String
+memberUrl groupEmail (MemberId memberId) =
+  [i|https://admin.googleapis.com/admin/directory/v1/groups/#{groupEmail}/members/#{memberId}|]
 
 -- | Fetch all members of a group, following pagination.
 fetchAllMembers :: AccessToken -> Text -> ExceptT GoogleGroupsError IO [GroupMember]
@@ -246,6 +278,7 @@ parseMembersResponse = Aeson.withObject "MembersResponse" $ \o -> do
 -- | Parse a single group member from the API response.
 parseMember :: Aeson.Value -> Parser GroupMember
 parseMember = Aeson.withObject "Member" $ \o -> do
+  memberId <- MemberId <$> o .: "id"
   email <- o .: "email"
   role <- o .: "role" >>= parseRole
   memberType <- o .: "type"
@@ -255,7 +288,8 @@ parseMember = Aeson.withObject "Member" $ \o -> do
       Just s -> pure s
   pure
     GroupMember
-      { gmEmail = email,
+      { gmId = memberId,
+        gmEmail = email,
         gmRole = role,
         gmType = memberType,
         gmStatus = status

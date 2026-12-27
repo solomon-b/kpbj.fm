@@ -63,7 +63,8 @@ test-suite sync-google-groups-spec
   import:             extensions
   type:               exitcode-stdio-1.0
   main-is:            Spec.hs
-  other-modules:      PlanSpec
+  other-modules:      GoogleGroupsSpec
+                    , PlanSpec
                     , WorkspaceSpec
   hs-source-dirs:     test
   build-tool-depends: hspec-discover:hspec-discover

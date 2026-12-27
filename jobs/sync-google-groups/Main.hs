@@ -6,6 +6,7 @@ import Control.Monad (when)
 import Control.Monad.IO.Class (MonadIO, liftIO)
 import Data.Aeson ((.=))
 import Data.Aeson qualified as Aeson
+import Data.Bifunctor (first)
 import Data.String.Interpolate (i)
 import Data.Text (Text)
 import Data.Text qualified as Text
@@ -146,8 +147,8 @@ logDiff GroupRun {..} =
 -- | Print the plan of a group to stdout for dry-run output.
 printRun :: GroupRun -> IO ()
 printRun GroupRun {..} = do
-  printSection [i|WOULD REMOVE FROM #{grLabel} GROUP|] (planRemove grPlan)
-  printSection [i|WOULD CHANGE ROLE IN #{grLabel} GROUP|] (map withRole (planChangeRole grPlan))
+  printSection [i|WOULD REMOVE FROM #{grLabel} GROUP|] (map mrEmail (planRemove grPlan))
+  printSection [i|WOULD CHANGE ROLE IN #{grLabel} GROUP|] (map (withRole . first mrEmail) (planChangeRole grPlan))
   printSection [i|WOULD ADD TO #{grLabel} GROUP|] (map withRole (planAdd grPlan))
   printSection [i|SKIPPED IN #{grLabel} GROUP|] (planSkipped grPlan)
   where
@@ -176,18 +177,20 @@ applyRun token GroupRun {..} = do
   mapM_ (uncurry (changeRole token grEmail)) (planChangeRole grPlan)
   mapM_ (uncurry (addMember token grEmail)) (planAdd grPlan)
 
-removeMember :: (MonadIO m, Log.MonadLog m) => AccessToken -> Text -> Text -> m ()
-removeMember token groupEmail email = do
+removeMember :: (MonadIO m, Log.MonadLog m) => AccessToken -> Text -> MemberRef -> m ()
+removeMember token groupEmail member = do
+  let email = mrEmail member
   Log.logInfo "Removing member" $ Aeson.object ["group" .= groupEmail, "email" .= email]
-  result <- liftIO $ removeGroupMember token groupEmail email
+  result <- liftIO $ removeGroupMember token groupEmail member
   case result of
     Right () -> Log.logInfo "Removed" $ Aeson.object ["group" .= groupEmail, "email" .= email]
     Left err -> Log.logAttention "Failed to remove member" $ Aeson.object ["group" .= groupEmail, "email" .= email, "error" .= displayError err]
 
-changeRole :: (MonadIO m, Log.MonadLog m) => AccessToken -> Text -> Text -> Role -> m ()
-changeRole token groupEmail email role = do
+changeRole :: (MonadIO m, Log.MonadLog m) => AccessToken -> Text -> MemberRef -> Role -> m ()
+changeRole token groupEmail member role = do
+  let email = mrEmail member
   Log.logInfo "Changing member role" $ Aeson.object ["group" .= groupEmail, "email" .= email, "role" .= roleText role]
-  result <- liftIO $ setMemberRole token groupEmail email role
+  result <- liftIO $ setMemberRole token groupEmail member role
   case result of
     Right () -> Log.logInfo "Changed role" $ Aeson.object ["group" .= groupEmail, "email" .= email, "role" .= roleText role]
     Left err -> Log.logAttention "Failed to change member role" $ Aeson.object ["group" .= groupEmail, "email" .= email, "error" .= displayError err]
