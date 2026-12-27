@@ -357,7 +357,7 @@ just staging-logs / staging-logs-web / staging-logs-liquidsoap / etc.
 4. Add to cabal exposed-modules
 
 ### Notifications
-1. In `Effects.Notifications`, add a payload record with JSON instances from `payloadOptions`.
+1. In `Effects.Notifications`, add a payload record that derives its JSON instances `via Payload`.
 2. Add one constructor to `Notification`. The codec comes from the `Generic` instance. The kind text is the constructor name in snake case, such as `host_assigned`.
 3. Add a generator for the constructor to `notificationGen` in `Test.Gen.Notifications`. Nothing checks this step.
 4. Build. The compiler then asks for the new cases in `render` and `destination` in `App.Notifications`.

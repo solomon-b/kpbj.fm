@@ -1,3 +1,5 @@
+{-# LANGUAGE UndecidableInstances #-}
+
 -- | The notifications of the dashboard.
 --
 -- A 'Notification' is one event. Every source of an event builds a
@@ -20,8 +22,8 @@
 --
 -- To add a kind of notification, follow these steps.
 --
---   1. Add a record for the payload, with a @FromJSON@ instance and a @ToJSON@
---      instance from 'payloadOptions'.
+--   1. Add a record for the payload. Derive its @FromJSON@ instance and its
+--      @ToJSON@ instance through 'Payload'.
 --   2. Add one constructor to 'Notification'.
 --   3. Add a generator for the constructor in @Test.Gen.Notifications@.
 --      Nothing checks this step.
@@ -65,7 +67,7 @@ import Data.Aeson ((.=))
 import Data.Aeson qualified as Aeson
 import Data.Aeson.Types qualified as Aeson
 import Data.Bifunctor (first)
-import Data.Char (toLower)
+import Data.Char (isLower, toLower)
 import Data.Int (Int64)
 import Data.Maybe (catMaybes)
 import Data.Set (Set)
@@ -101,6 +103,7 @@ data HostAssignedData = HostAssignedData
     hadTimeslot :: Maybe Text
   }
   deriving stock (Eq, Show, Generic)
+  deriving (Aeson.ToJSON, Aeson.FromJSON) via Payload HostAssignedData
 
 -- | A show has no episode for a slot that comes soon.
 data EpisodeMissingData = EpisodeMissingData
@@ -110,6 +113,7 @@ data EpisodeMissingData = EpisodeMissingData
     emdStartTime :: TimeOfDay
   }
   deriving stock (Eq, Show, Generic)
+  deriving (Aeson.ToJSON, Aeson.FromJSON) via Payload EpisodeMissingData
 
 -- | A message from a staff member. This is the only kind with finished text.
 data StaffMessageData = StaffMessageData
@@ -118,33 +122,33 @@ data StaffMessageData = StaffMessageData
     smdSenderName :: Text
   }
   deriving stock (Eq, Show, Generic)
+  deriving (Aeson.ToJSON, Aeson.FromJSON) via Payload StaffMessageData
 
--- | The JSON options of every payload. The field prefix is dropped, and the
--- next letter is in lower case. For example, @hadShowTitle@ is @showTitle@.
+-- | The JSON form of a payload record. A payload record derives its JSON
+-- instances through this wrapper:
+--
+-- > deriving (Aeson.ToJSON, Aeson.FromJSON) via Payload HostAssignedData
+--
+-- A key is the field name with no prefix. The prefix is the lower case
+-- letters before the first capital letter, and the capital letter becomes
+-- lower case. For example, @hadShowTitle@ is @showTitle@.
+newtype Payload a = Payload a
+
+instance (Generic a, Aeson.GToJSON' Aeson.Value Aeson.Zero (Rep a)) => Aeson.ToJSON (Payload a) where
+  toJSON :: Payload a -> Aeson.Value
+  toJSON (Payload payload) = Aeson.genericToJSON payloadOptions payload
+
+instance (Generic a, Aeson.GFromJSON Aeson.Zero (Rep a)) => Aeson.FromJSON (Payload a) where
+  parseJSON :: Aeson.Value -> Aeson.Parser (Payload a)
+  parseJSON = fmap Payload . Aeson.genericParseJSON payloadOptions
+
+-- | The JSON options of every payload.
 payloadOptions :: Aeson.Options
 payloadOptions = Aeson.defaultOptions {Aeson.fieldLabelModifier = dropPrefix}
   where
-    dropPrefix field = case drop 3 field of
+    dropPrefix field = case dropWhile isLower field of
       first' : rest -> toLower first' : rest
       [] -> []
-
-instance Aeson.ToJSON HostAssignedData where
-  toJSON = Aeson.genericToJSON payloadOptions
-
-instance Aeson.FromJSON HostAssignedData where
-  parseJSON = Aeson.genericParseJSON payloadOptions
-
-instance Aeson.ToJSON EpisodeMissingData where
-  toJSON = Aeson.genericToJSON payloadOptions
-
-instance Aeson.FromJSON EpisodeMissingData where
-  parseJSON = Aeson.genericParseJSON payloadOptions
-
-instance Aeson.ToJSON StaffMessageData where
-  toJSON = Aeson.genericToJSON payloadOptions
-
-instance Aeson.FromJSON StaffMessageData where
-  parseJSON = Aeson.genericParseJSON payloadOptions
 
 --------------------------------------------------------------------------------
 -- Codec
