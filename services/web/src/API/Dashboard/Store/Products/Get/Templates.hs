@@ -66,8 +66,7 @@ template products = Dashboard.page (Dashboard.TopBar mempty newProductButton) $ 
               ColumnHeader "Inventory" AlignLeft,
               ColumnHeader "Status" AlignLeft
             ],
-          itcNextPageUrl = Nothing,
-          itcPaginationConfig = Nothing
+          itcPager = Nothing
         }
       ( do
           if null products

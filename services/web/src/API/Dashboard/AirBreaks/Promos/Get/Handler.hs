@@ -11,7 +11,7 @@ where
 
 --------------------------------------------------------------------------------
 
-import API.Dashboard.AirBreaks.Promos.Get.Templates (renderItemsFragment, template)
+import API.Dashboard.AirBreaks.Promos.Get.Templates (itemsFragment, template)
 import API.Links (apiLinks)
 import API.Types
 import App.Auth.Roles (RoleAuth, Satisfies (..))
@@ -19,6 +19,7 @@ import App.Dashboard.ShowContext (ShowContext (..))
 import App.Dashboard.Template (renderDashboardTemplate)
 import App.Handler.Error (HandlerError, handleHtmlErrors, throwDatabaseError)
 import App.Monad (AppM)
+import App.Pagination (isAppendRequest)
 import Component.DashboardFrame (DashboardNav (..))
 import Component.Flash (FlashMessage)
 import Control.Monad (forM)
@@ -30,10 +31,10 @@ import Data.Map.Strict (Map)
 import Data.Map.Strict qualified as Map
 import Data.Maybe (catMaybes, fromMaybe, mapMaybe)
 import Data.Set qualified as Set
-import Domain.Types.HxRequest (HxRequest (..), foldHxReq)
+import Domain.Types.HxRequest (HxRequest, foldHxReq)
 import Domain.Types.Limit (Limit)
-import Domain.Types.Offset (Offset)
-import Domain.Types.PageNumber (PageNumber (..))
+import Domain.Types.Page (Page (..), pageWindow, paginate)
+import Domain.Types.PageNumber (PageNumber)
 import Domain.Types.StorageBackend (StorageBackend)
 import Effects.Database.Execute (execQuery)
 import Effects.Database.Tables.BreakItems qualified as BreakItems
@@ -46,10 +47,8 @@ import Utils (fromRightM)
 
 -- | Everything the review page needs.
 data PromoListViewData = PromoListViewData
-  { plvPromos :: [BreakItems.Model],
-    plvShowsById :: Map Shows.Id Shows.Model,
-    plvPage :: PageNumber,
-    plvHasMore :: Bool
+  { plvPage :: Page BreakItems.Model,
+    plvShowsById :: Map Shows.Id Shows.Model
   }
 
 -- | Servant handler: run the action, and render.
@@ -58,9 +57,8 @@ handler maybePage (Satisfies _ auth) mFlash (foldHxReq -> hxRequest) =
   handleHtmlErrors "Show promo review list" apiLinks.rootGet $ do
     vd <- action maybePage
     backend <- asks (Has.getter @StorageBackend)
-    let PageNumber pageNum = vd.plvPage
-    if hxRequest == IsHxRequest && pageNum > 1
-      then pure $ renderItemsFragment backend vd.plvShowsById vd.plvPromos vd.plvPage vd.plvHasMore
+    if isAppendRequest hxRequest vd.plvPage.pageNumber
+      then pure $ itemsFragment backend vd.plvShowsById vd.plvPage
       else
         lift $
           renderDashboardTemplate
@@ -69,7 +67,7 @@ handler maybePage (Satisfies _ auth) mFlash (foldHxReq -> hxRequest) =
             auth.raMetadata
             NoShow
             NavPromos
-            (template backend vd.plvShowsById vd.plvPromos vd.plvPage vd.plvHasMore)
+            (template backend vd.plvShowsById vd.plvPage)
 
 -- | Business logic: load one page of promos and their shows.
 --
@@ -79,31 +77,28 @@ handler maybePage (Satisfies _ auth) mFlash (foldHxReq -> hxRequest) =
 -- OFFSET would skip the pending rows that moved up into the loaded page.
 action :: Maybe PageNumber -> ExceptT HandlerError AppM PromoListViewData
 action maybePage = do
-  let page@(PageNumber pageNum) = fromMaybe (PageNumber 1) maybePage
-      limit = 20 :: Limit
-      offset = fromIntegral ((pageNum - 1) * fromIntegral limit) :: Offset
+  let page = fromMaybe 1 maybePage
+      pageSize = 20 :: Limit
+      (limit, offset) = pageWindow pageSize page
 
   pending <-
-    if pageNum == 1
+    if page == 1
       then fromRightM throwDatabaseError $ execQuery BreakItems.getPendingPromos
       else pure []
 
-  -- One row past the page, so the handler can tell whether another page
-  -- exists without a second count query.
   fetched <-
     fromRightM throwDatabaseError $
-      execQuery (BreakItems.getReviewedPromos (limit + 1) offset)
-  let promos = pending <> take (fromIntegral limit) fetched
-      hasMore = length fetched > fromIntegral limit
+      execQuery (BreakItems.getReviewedPromos limit offset)
+  -- The reviewed promos set the next page. The pending promos go before them.
+  let reviewed = paginate pageSize page fetched
+      promos = reviewed {pageItems = pending <> pageItems reviewed}
 
-  showsById <- fetchShowsById promos
+  showsById <- fetchShowsById (pageItems promos)
 
   pure
     PromoListViewData
-      { plvPromos = promos,
-        plvShowsById = showsById,
-        plvPage = page,
-        plvHasMore = hasMore
+      { plvPage = promos,
+        plvShowsById = showsById
       }
 
 -- | Load the show of each promo, by id.

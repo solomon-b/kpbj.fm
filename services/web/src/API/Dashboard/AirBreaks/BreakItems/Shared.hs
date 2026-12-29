@@ -66,6 +66,7 @@ import App.Handler.Error
     throwValidationError,
   )
 import App.Monad (AppM)
+import App.Pagination (isAppendRequest)
 import Component.Banner (BannerType (..), renderBanner)
 import Component.BreakItems qualified as BreakItemsUI
 import Component.DashboardFrame (DashboardNav (..))
@@ -85,10 +86,10 @@ import Data.Text qualified as Text
 import Data.Time (Day, getCurrentTime)
 import Domain.BreakPlanner (categoryMaxSeconds)
 import Domain.Types.FileStorage (BucketType (..), ResourceType (..))
-import Domain.Types.HxRequest (HxRequest (..), foldHxReq)
+import Domain.Types.HxRequest (HxRequest, foldHxReq)
 import Domain.Types.Limit (Limit)
-import Domain.Types.Offset (Offset)
-import Domain.Types.PageNumber (PageNumber (..))
+import Domain.Types.Page (pageWindow, paginate)
+import Domain.Types.PageNumber (PageNumber)
 import Domain.Types.StorageBackend (StorageBackend)
 import Domain.Types.Timezone (pacificDay, parseDateYMD)
 import Effects.BreakPlan qualified as BreakPlan
@@ -141,7 +142,7 @@ psaSection =
           { suCategory = BreakItems.Psa,
             suNoun = "PSA",
             suNounPlural = "PSAs",
-            suListUrl = Links.linkURI . dashboardPsasLinks.list . Just,
+            suListUrl = dashboardPsasLinks.list . Just,
             suNewGetUrl = Links.linkURI dashboardPsasLinks.newGet,
             suNewPostUrl = Links.linkURI dashboardPsasLinks.newPost,
             suEditGetUrl = Links.linkURI . dashboardPsasLinks.editGet,
@@ -166,7 +167,7 @@ underwritingSection =
           { suCategory = BreakItems.Underwriting,
             suNoun = "Underwriting Announcement",
             suNounPlural = "Underwriting",
-            suListUrl = Links.linkURI . dashboardUnderwritingLinks.list . Just,
+            suListUrl = dashboardUnderwritingLinks.list . Just,
             suNewGetUrl = Links.linkURI dashboardUnderwritingLinks.newGet,
             suNewPostUrl = Links.linkURI dashboardUnderwritingLinks.newPost,
             suEditGetUrl = Links.linkURI . dashboardUnderwritingLinks.editGet,
@@ -191,7 +192,7 @@ announcementSection =
           { suCategory = BreakItems.Announcement,
             suNoun = "Announcement",
             suNounPlural = "Announcements",
-            suListUrl = Links.linkURI . dashboardAnnouncementsLinks.list . Just,
+            suListUrl = dashboardAnnouncementsLinks.list . Just,
             suNewGetUrl = Links.linkURI dashboardAnnouncementsLinks.newGet,
             suNewPostUrl = Links.linkURI dashboardAnnouncementsLinks.newPost,
             suEditGetUrl = Links.linkURI . dashboardAnnouncementsLinks.editGet,
@@ -209,17 +210,14 @@ announcementSection =
 listHandler :: Section -> Maybe PageNumber -> Satisfies 'UserMetadata.Staff RoleAuth -> Maybe FlashMessage -> Maybe HxRequest -> AppM (Lucid.Html ())
 listHandler sec maybePage (Satisfies _ auth) mFlash (foldHxReq -> hxRequest) =
   handleHtmlErrors (sec.secLogName <> " list") apiLinks.rootGet $ do
-    let page@(PageNumber pageNum) = fromMaybe (PageNumber 1) maybePage
-        limit = 20 :: Limit
-        offset = fromIntegral ((pageNum - 1) * fromIntegral limit) :: Offset
+    let number = fromMaybe 1 maybePage
+        pageSize = 20 :: Limit
+        (limit, offset) = pageWindow pageSize number
 
-    -- One row past the page, so the caller can tell whether another page exists
-    -- without a second count query.
     fetched <-
       fromRightM throwDatabaseError $
-        execQuery (BreakItems.getByCategory sec.secCategory (limit + 1) offset)
-    let items = take (fromIntegral limit) fetched
-        hasMore = length fetched > fromIntegral limit
+        execQuery (BreakItems.getByCategory sec.secCategory limit offset)
+    let page = paginate pageSize number fetched
 
     mNames <- case sec.secCategory of
       BreakItems.Psa -> pure Nothing
@@ -231,8 +229,8 @@ listHandler sec maybePage (Satisfies _ auth) mFlash (foldHxReq -> hxRequest) =
 
     backend <- asks (Has.getter @StorageBackend)
 
-    if hxRequest == IsHxRequest && pageNum > 1
-      then pure $ BreakItemsUI.renderItemsFragment backend sec.secUrls mNames items page hasMore
+    if isAppendRequest hxRequest number
+      then pure $ BreakItemsUI.renderItemsFragment backend sec.secUrls mNames page
       else
         lift $
           renderDashboardPage
@@ -241,7 +239,7 @@ listHandler sec maybePage (Satisfies _ auth) mFlash (foldHxReq -> hxRequest) =
             auth.raMetadata
             NoShow
             sec.secNav
-            (BreakItemsUI.renderListPage backend sec.secUrls mNames items page hasMore)
+            (BreakItemsUI.renderListPage backend sec.secUrls mNames page)
 
 --------------------------------------------------------------------------------
 -- Upload

@@ -5,8 +5,7 @@ module API.Dashboard.EphemeralUploads.Get.Handler (handler, action, UploadListVi
 
 --------------------------------------------------------------------------------
 
-import API.Dashboard.EphemeralUploads.Get.Templates.ItemsFragment (renderItemsFragment)
-import API.Dashboard.EphemeralUploads.Get.Templates.Page (template)
+import API.Dashboard.EphemeralUploads.Get.Templates.Page (itemsFragment, template)
 import API.Links (apiLinks)
 import API.Types
 import App.Auth.Roles (RoleAuth, Satisfies (..))
@@ -14,6 +13,7 @@ import App.Dashboard.ShowContext (ShowContext (..))
 import App.Dashboard.Template (renderDashboardPage)
 import App.Handler.Error (HandlerError, handleHtmlErrors, throwDatabaseError)
 import App.Monad (AppM)
+import App.Pagination (isAppendRequest)
 import Component.DashboardFrame (DashboardNav (..))
 import Component.Flash (FlashMessage)
 import Control.Monad.Reader (asks)
@@ -21,10 +21,11 @@ import Control.Monad.Trans (lift)
 import Control.Monad.Trans.Except (ExceptT)
 import Data.Has (getter)
 import Data.Maybe (fromMaybe)
-import Domain.Types.HxRequest (HxRequest (..), foldHxReq)
+import Domain.Types.HxRequest (HxRequest, foldHxReq)
 import Domain.Types.Limit (Limit)
 import Domain.Types.Offset (Offset)
-import Domain.Types.PageNumber (PageNumber (..))
+import Domain.Types.Page (Page (..), pageWindow, paginate)
+import Domain.Types.PageNumber (PageNumber)
 import Domain.Types.StorageBackend (StorageBackend)
 import Effects.Database.Execute (execQuery)
 import Effects.Database.Tables.EphemeralUploads qualified as EphemeralUploads
@@ -39,9 +40,7 @@ data UploadListViewData = UploadListViewData
   { ulvUserMetadata :: UserMetadata.Model,
     ulvBackend :: StorageBackend,
     ulvIsStaffOrAdmin :: Bool,
-    ulvEphemeralUploads :: [EphemeralUploads.EphemeralUploadWithCreator],
-    ulvPage :: PageNumber,
-    ulvHasMore :: Bool
+    ulvPage :: Page EphemeralUploads.EphemeralUploadWithCreator
   }
 
 -- | Business logic: pagination setup and upload fetching.
@@ -54,26 +53,20 @@ action userMetadata maybePage = do
   backend <- asks getter
 
   -- 2. Set up pagination
-  let page@(PageNumber pageNum) = fromMaybe (PageNumber 1) maybePage
-      limit = 20 :: Limit
-      offset = fromIntegral $ (pageNum - 1) * fromIntegral limit :: Offset
+  let page = fromMaybe 1 maybePage
+      pageSize = 20 :: Limit
+      (limit, offset) = pageWindow pageSize page
 
   -- 3. Fetch ephemeral uploads (staff/admin see flagged uploads too)
   let isStaffOrAdmin = UserMetadata.isStaffOrHigher userMetadata.mUserRole
   allEphemeralUploads <- fetchEphemeralUploads isStaffOrAdmin limit offset
-
-  -- 4. Paginate results
-  let ephemeralUploads = take (fromIntegral limit) allEphemeralUploads
-      hasMore = length allEphemeralUploads > fromIntegral limit
 
   pure
     UploadListViewData
       { ulvUserMetadata = userMetadata,
         ulvBackend = backend,
         ulvIsStaffOrAdmin = isStaffOrAdmin,
-        ulvEphemeralUploads = ephemeralUploads,
-        ulvPage = page,
-        ulvHasMore = hasMore
+        ulvPage = paginate pageSize page allEphemeralUploads
       }
 
 -- | Servant handler: thin glue composing action + render with dashboard chrome.
@@ -86,15 +79,13 @@ handler ::
 handler maybePage (Satisfies _ auth) mFlash (foldHxReq -> hxRequest) =
   handleHtmlErrors "Ephemeral uploads list" apiLinks.rootGet $ do
     vd <- action auth.raMetadata maybePage
-    let PageNumber pageNum = vd.ulvPage
-        isAppendRequest = hxRequest == IsHxRequest && pageNum > 1
-    if isAppendRequest
-      then pure $ renderItemsFragment vd.ulvBackend vd.ulvIsStaffOrAdmin vd.ulvEphemeralUploads vd.ulvPage vd.ulvHasMore
+    if isAppendRequest hxRequest vd.ulvPage.pageNumber
+      then pure $ itemsFragment vd.ulvBackend vd.ulvIsStaffOrAdmin vd.ulvPage
       else do
-        let ephemeralUploadsTemplate = template vd.ulvBackend vd.ulvEphemeralUploads vd.ulvPage vd.ulvHasMore vd.ulvUserMetadata
+        let ephemeralUploadsTemplate = template vd.ulvBackend vd.ulvPage vd.ulvUserMetadata
         lift $ renderDashboardPage hxRequest mFlash vd.ulvUserMetadata NoShow NavEphemeralUploads ephemeralUploadsTemplate
 
 fetchEphemeralUploads :: Bool -> Limit -> Offset -> ExceptT HandlerError AppM [EphemeralUploads.EphemeralUploadWithCreator]
 fetchEphemeralUploads includeFlagged limit offset =
   fromRightM throwDatabaseError $
-    execQuery (EphemeralUploads.getAllEphemeralUploads includeFlagged (limit + 1) offset)
+    execQuery (EphemeralUploads.getAllEphemeralUploads includeFlagged limit offset)

@@ -7,7 +7,7 @@
 -- with 'renderPromoRow'.
 module API.Dashboard.AirBreaks.Promos.Get.Templates
   ( template,
-    renderItemsFragment,
+    itemsFragment,
     renderPromoRow,
   )
 where
@@ -16,6 +16,7 @@ where
 
 import API.Links (dashboardPromosLinks, dashboardShowsLinks)
 import API.Types
+import App.Pagination (pager)
 import Component.BreakItems (formatDuration, formatRange, reviewStatusBadge)
 import Component.Button ((&))
 import Component.Button qualified as Button
@@ -23,16 +24,15 @@ import Component.Card qualified as Card
 import Component.Field qualified as Field
 import Component.InlineAudioPlayer (renderInlineAudioPlayer)
 import Component.Input qualified as Input
+import Component.Pager (Pager)
 import Component.Table
   ( ColumnAlign (..),
     ColumnHeader (..),
     IndexTableConfig (..),
-    PaginationConfig (..),
     renderIndexTable,
     renderTableFragment,
     rowAttrs,
   )
-import Data.Int (Int64)
 import Data.Map.Strict (Map)
 import Data.Map.Strict qualified as Map
 import Data.String.Interpolate (i)
@@ -41,7 +41,7 @@ import Data.Text.Display (display)
 import Design (base, class_)
 import Design.Theme qualified as Theme
 import Design.Tokens qualified as Tokens
-import Domain.Types.PageNumber (PageNumber (..))
+import Domain.Types.Page (Page (..))
 import Domain.Types.StorageBackend (StorageBackend, buildMediaUrl)
 import Effects.Database.Tables.BreakItems qualified as BreakItems
 import Effects.Database.Tables.Shows qualified as Shows
@@ -52,59 +52,45 @@ import Servant.Links qualified as Links
 
 --------------------------------------------------------------------------------
 
--- | DOM id of the table body, which the infinite scroll appends into.
-tableBodyId :: Text
-tableBodyId = "promos-table-body"
-
 -- | The review page.
 template ::
   -- | Builds the audio URL of each promo
   StorageBackend ->
   -- | The shows the promos name, by id
   Map Shows.Id Shows.Model ->
-  [BreakItems.Model] ->
-  PageNumber ->
-  -- | Whether a further page exists
-  Bool ->
+  Page BreakItems.Model ->
   Lucid.Html ()
-template backend showsById promos (PageNumber pageNum) hasMore =
+template backend showsById page =
   Card.section Card.TablePanel [Tokens.mb8] $
-    if null promos
+    if null (pageItems page)
       then renderEmptyState
       else
         renderIndexTable
           IndexTableConfig
-            { itcBodyId = tableBodyId,
+            { itcBodyId = "promos-table-body",
               itcHeaders = columnHeaders,
-              itcNextPageUrl = nextPageUrl,
-              itcPaginationConfig =
-                Just
-                  PaginationConfig
-                    { pcPrevPageUrl = if pageNum > 1 then Just (pageUrl (pageNum - 1)) else Nothing,
-                      pcNextPageUrl = nextPageUrl,
-                      pcCurrentPage = pageNum
-                    }
+              itcPager = Just (promosPager page)
             }
-          (mapM_ (renderPromoRow backend showsById) promos)
-  where
-    nextPageUrl = if hasMore then Just (pageUrl (pageNum + 1)) else Nothing
+          (promoRows backend showsById page)
 
--- | The new rows alone, for an infinite scroll append.
-renderItemsFragment ::
+-- | The response to a scroll request: the promo rows of one page, then the
+-- sentinel row or the end row.
+itemsFragment ::
   -- | Builds the audio URL of each promo
   StorageBackend ->
   Map Shows.Id Shows.Model ->
-  [BreakItems.Model] ->
-  PageNumber ->
-  -- | Whether a further page exists
-  Bool ->
+  Page BreakItems.Model ->
   Lucid.Html ()
-renderItemsFragment backend showsById promos (PageNumber pageNum) hasMore =
-  renderTableFragment
-    (length columnHeaders)
-    ("#" <> tableBodyId)
-    (if hasMore then Just (pageUrl (pageNum + 1)) else Nothing)
-    (mapM_ (renderPromoRow backend showsById) promos)
+itemsFragment backend showsById page =
+  renderTableFragment (length columnHeaders) (promosPager page) (promoRows backend showsById page)
+
+-- | The rows of the promos on the page.
+promoRows :: StorageBackend -> Map Shows.Id Shows.Model -> Page BreakItems.Model -> Lucid.Html ()
+promoRows backend showsById = mapM_ (renderPromoRow backend showsById)
+
+-- | The pager of the promo list.
+promosPager :: Page a -> Pager
+promosPager = pager (dashboardPromosLinks.list . Just)
 
 columnHeaders :: [ColumnHeader]
 columnHeaders =
@@ -118,11 +104,6 @@ columnHeaders =
   ]
 
 -- | The review page URL for one page number.
-pageUrl :: Int64 -> Text
-pageUrl pageNum =
-  let uri = Links.linkURI $ dashboardPromosLinks.list (Just (PageNumber pageNum))
-   in [i|/#{uri}|]
-
 renderEmptyState :: Lucid.Html ()
 renderEmptyState =
   Card.card Card.EmptyState [] $ do

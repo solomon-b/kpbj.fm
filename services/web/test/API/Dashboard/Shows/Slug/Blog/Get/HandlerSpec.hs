@@ -9,7 +9,8 @@ import App.Auth.ShowGate (unsafeAuthorizedShow)
 import App.Handler.Error ()
 import Control.Monad.IO.Class (liftIO)
 import Control.Monad.Trans.Except (runExceptT)
-import Data.Int (Int64)
+import Domain.Types.Page (Page (..))
+import Domain.Types.PageNumber (PageNumber)
 import Domain.Types.PostStatus (BlogPostStatus (..))
 import Domain.Types.Slug (Slug (..))
 import Domain.Types.Slug qualified as Slug
@@ -61,8 +62,8 @@ test_emptyBlogListForShowWithNoPosts cfg =
       Left err -> expectationFailure $ "Expected Right but got Left: " <> show err
       Right vd -> do
         Shows.id (blvCurrentShow vd) `shouldBe` Shows.id showModel
-        blvPosts vd `shouldBe` []
-        blvHasMore vd `shouldBe` False
+        pageItems (blvPage vd) `shouldBe` []
+        pageNext (blvPage vd) `shouldBe` Nothing
 
 -- | Inserts a show blog post and verifies it appears.
 test_returnsBlogPostsForShow :: TestDBConfig -> IO ()
@@ -97,8 +98,8 @@ test_returnsBlogPostsForShow cfg = do
     liftIO $ case result of
       Left err -> expectationFailure $ "Expected Right but got Left: " <> show err
       Right vd -> do
-        length (blvPosts vd) `shouldBe` 1
-        blvHasMore vd `shouldBe` False
+        length (pageItems (blvPage vd)) `shouldBe` 1
+        pageNext (blvPage vd) `shouldBe` Nothing
 
 -- | Calling action with Nothing for maybePage yields blvPage = 1.
 test_paginationDefaultsToPageOne :: TestDBConfig -> IO ()
@@ -113,8 +114,8 @@ test_paginationDefaultsToPageOne cfg =
     showModel <- liftIO $ expectSetupRight dbResult
 
     -- maybePage = Nothing should default to page 1
-    result <- runExceptT $ action (unsafeAuthorizedShow showModel) (Nothing :: Maybe Int64)
+    result <- runExceptT $ action (unsafeAuthorizedShow showModel) (Nothing :: Maybe PageNumber)
 
     liftIO $ case result of
       Left err -> expectationFailure $ "Expected Right but got Left: " <> show err
-      Right vd -> blvPage vd `shouldBe` 1
+      Right vd -> pageNumber (blvPage vd) `shouldBe` 1

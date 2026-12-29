@@ -3,6 +3,7 @@
 
 module API.Dashboard.EphemeralUploads.Get.Templates.Page
   ( template,
+    itemsFragment,
     renderEphemeralUploadRow,
   )
 where
@@ -12,18 +13,20 @@ where
 import API.Links (dashboardEphemeralUploadsLinks, rootLink)
 import API.Types
 import App.Dashboard.Page qualified as Dashboard
+import App.Pagination (pager)
 import Component.Badge qualified as Badge
 import Component.Button ((&))
 import Component.Button qualified as Button
 import Component.Card qualified as Card
 import Component.Choice qualified as Choice
 import Component.InlineAudioPlayer (renderInlineAudioPlayer)
+import Component.Pager (Pager)
 import Component.Table
   ( ColumnAlign (..),
     ColumnHeader (..),
     IndexTableConfig (..),
-    PaginationConfig (..),
     renderIndexTable,
+    renderTableFragment,
     rowAttrs,
   )
 import Component.TopBar qualified as TopBar
@@ -37,7 +40,7 @@ import Data.Time (UTCTime, defaultTimeLocale, formatTime)
 import Design (base, class_)
 import Design.Theme qualified as Theme
 import Design.Tokens qualified as Tokens
-import Domain.Types.PageNumber (PageNumber (..))
+import Domain.Types.Page (Page (..))
 import Domain.Types.StorageBackend (StorageBackend, buildMediaUrl)
 import Effects.Database.Tables.EphemeralUploads qualified as EphemeralUploads
 import Effects.Database.Tables.UserMetadata qualified as UserMetadata
@@ -56,43 +59,57 @@ uploadButton =
 -- | Ephemeral uploads list template
 template ::
   StorageBackend ->
-  [EphemeralUploads.EphemeralUploadWithCreator] ->
-  PageNumber ->
-  Bool ->
+  Page EphemeralUploads.EphemeralUploadWithCreator ->
   UserMetadata.Model ->
   Dashboard.Page
-template backend ephemeralUploads (PageNumber pageNum) hasMore userMeta = Dashboard.page (Dashboard.TopBar mempty uploadButton) $ do
+template backend page userMeta = Dashboard.page (Dashboard.TopBar mempty uploadButton) $ do
   let isStaffOrAdmin = UserMetadata.isStaffOrHigher userMeta.mUserRole
   -- Ephemeral uploads table or empty state
   Card.section Card.TablePanel [Tokens.mb8] $
-    if null ephemeralUploads
+    if null (pageItems page)
       then renderEmptyState
       else
         renderIndexTable
           IndexTableConfig
             { itcBodyId = "ephemeral-uploads-table-body",
-              itcHeaders =
-                [ ColumnHeader "Title" AlignLeft,
-                  ColumnHeader "Creator" AlignLeft,
-                  ColumnHeader "Created" AlignLeft,
-                  ColumnHeader "Play" AlignCenter,
-                  ColumnHeader "" AlignCenter
-                ],
-              itcNextPageUrl = if hasMore then Just [i|/#{nextPageUrl}|] else Nothing,
-              itcPaginationConfig =
-                Just
-                  PaginationConfig
-                    { pcPrevPageUrl = if pageNum > 1 then Just [i|/#{prevPageUrl}|] else Nothing,
-                      pcNextPageUrl = if hasMore then Just [i|/#{nextPageUrl}|] else Nothing,
-                      pcCurrentPage = pageNum
-                    }
+              itcHeaders = ephemeralUploadsHeaders,
+              itcPager = Just (ephemeralUploadsPager page)
             }
-          (mapM_ (renderEphemeralUploadRow backend isStaffOrAdmin) ephemeralUploads)
-  where
-    nextPageUrl :: Links.URI
-    nextPageUrl = Links.linkURI $ dashboardEphemeralUploadsLinks.list (Just (PageNumber (pageNum + 1)))
-    prevPageUrl :: Links.URI
-    prevPageUrl = Links.linkURI $ dashboardEphemeralUploadsLinks.list (Just (PageNumber (pageNum - 1)))
+          (ephemeralUploadRows backend isStaffOrAdmin page)
+
+-- | The response to a scroll request: the upload rows of one page, then the
+-- sentinel row or the end row.
+itemsFragment ::
+  StorageBackend ->
+  -- | Whether the current user is staff or admin (can edit)
+  Bool ->
+  Page EphemeralUploads.EphemeralUploadWithCreator ->
+  Lucid.Html ()
+itemsFragment backend isStaffOrAdmin page =
+  renderTableFragment
+    (length ephemeralUploadsHeaders)
+    (ephemeralUploadsPager page)
+    (ephemeralUploadRows backend isStaffOrAdmin page)
+
+-- | The column headers of the ephemeral uploads table.
+ephemeralUploadsHeaders :: [ColumnHeader]
+ephemeralUploadsHeaders =
+  [ ColumnHeader "Title" AlignLeft,
+    ColumnHeader "Creator" AlignLeft,
+    ColumnHeader "Created" AlignLeft,
+    ColumnHeader "Play" AlignCenter,
+    ColumnHeader "" AlignCenter
+  ]
+
+-- | The rows of the ephemeral uploads on the page.
+ephemeralUploadRows :: StorageBackend -> Bool -> Page EphemeralUploads.EphemeralUploadWithCreator -> Lucid.Html ()
+ephemeralUploadRows backend isStaffOrAdmin = mapM_ (renderEphemeralUploadRow backend isStaffOrAdmin)
+
+-- | The pager of the ephemeral uploads list. The list has no filters.
+ephemeralUploadsPager :: Page a -> Pager
+ephemeralUploadsPager =
+  pager $ \number ->
+    dashboardEphemeralUploadsLinks.list (Just number)
 
 -- | Render a single ephemeral upload row with audio player
 renderEphemeralUploadRow ::
