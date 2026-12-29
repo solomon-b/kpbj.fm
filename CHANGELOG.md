@@ -5,6 +5,15 @@ All notable changes to KPBJ 95.9FM are documented in this file.
 ## [Unreleased]
 
 ### Changed
+- **The Shows, Archive, and Blog list pages share one infinite scroll.** Each page built its own list, its own scroll response, and its own page links. The three pages now call `feed` and `feedItems` in `Component.InfiniteScroll`. `feed` holds exactly the output of `feedItems`, so the first page and each later page have the same markup.
+  - The Archive page now has "Previous" and "Next" links for a browser without JavaScript, as the Shows and Blog pages have. Before, such a browser showed only the first 12 episodes.
+  - Each scroll response now replaces the sentinel that made the request. Before, each used sentinel stayed in the list, and it put an extra gap of 28px between two batches of cards from the third page on.
+  - The empty message of the three pages is `emptyFeed`, with 32px of padding and a `text-xl` title. The Archive and Blog messages had no padding and a smaller title on mobile.
+  - The Shows grid has no bottom margin, as the Archive grid has. The space below the last row of shows is 8px smaller.
+  - The page links for a browser without JavaScript are plain links (`Component.Pager.publicLinks`). The HTMX attributes on them did nothing.
+  - The new type `Page` in `Domain.Types.Page` holds the items of one page and the number of the next page. `pageWindow` gives the limit and the offset of the query, and `paginate` builds the page from the rows. `pager` in `App.Pagination` builds the URLs of the previous and next pages from one link function, so each page writes its route and its filters once.
+  - The `page` query parameter of `/archive` and `/blog` is a `PageNumber`, as on `/shows`.
+  - The modules `Templates.ItemsFragment` and `Templates.Pagination` of the three pages are removed.
 - **The Google Group job holds each email as an `EmailAddress`.** The `sync-google-groups` job held each email as `Text` and made it lowercase by hand. It now makes an `EmailAddress` with `mkEmailAddress` for each email from the Workspace, the database, and the member lists. The pin of `web-server-core` moves from commit `297e799` to commit `af94339`, which adds the `Ord` instance of `EmailAddress` that the plan needs. The job skips a value that is not a valid email, and it logs "Skipped an invalid email" or "Skipped a member with an invalid email" at the ATTENTION level. Before, such a value went into the plan. A group member with an invalid email stays in the group as it is. The dry-run output now sorts emails by the local part and then by the domain.
 - **The Mailchimp reconcile job keys its members by `EmailAddress`.** The `mailchimp-reconcile` job keyed its map of Mailchimp members and its set of subscriber emails by the displayed text, because `EmailAddress` had no `Ord` instance. It now keys both by the `EmailAddress`. The job makes the same changes as before. It logs the "MC-only signup" lines in the order of the local part and then the domain.
 

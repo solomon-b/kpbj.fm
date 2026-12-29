@@ -5,8 +5,7 @@ module API.Shows.Get.Handler where
 --------------------------------------------------------------------------------
 
 import API.Links (apiLinks)
-import API.Shows.Get.Templates.ItemsFragment (renderItemsFragment)
-import API.Shows.Get.Templates.Page (ShowsViewData (..), template)
+import API.Shows.Get.Templates.Page (ShowsViewData (..), itemsFragment, template)
 import API.Types
 import App.Common (getUserInfo, renderTemplate)
 import App.Handler.Error (HandlerError, handleHtmlErrors, throwDatabaseError)
@@ -18,7 +17,6 @@ import Control.Monad.Trans.Except (ExceptT)
 import Data.Coerce (coerce)
 import Data.Functor ((<&>))
 import Data.Has (getter)
-import Data.Int (Int64)
 import Data.Maybe (fromMaybe)
 import Data.Text qualified as Text
 import Domain.Types.Cookie (Cookie (..))
@@ -26,6 +24,7 @@ import Domain.Types.Filter (Filter (..))
 import Domain.Types.HxRequest (HxRequest (..))
 import Domain.Types.Limit (Limit)
 import Domain.Types.Offset (Offset)
+import Domain.Types.Page (pageWindow, paginate)
 import Domain.Types.PageNumber (PageNumber (..))
 import Domain.Types.Search (Search (..))
 import Domain.Types.ShowSortBy (ShowSortBy (..))
@@ -55,7 +54,7 @@ handler mPage mTag mStatus mSearch mSort (coerce -> cookie) mFlash (fromMaybe Is
     let isAppendRequest = hxRequest == IsHxRequest && fromMaybe 1 mPage > 1
     viewData <- action mPage mTag mStatus mSearch mSort
     if isAppendRequest
-      then pure (renderItemsFragment viewData)
+      then pure (itemsFragment viewData)
       else lift $ renderTemplate hxRequest mFlash mUserInfo (template viewData)
 
 --------------------------------------------------------------------------------
@@ -74,24 +73,19 @@ action (fromMaybe 1 -> page) maybeTagIdFilter maybeStatusFilter maybeSearchFilte
       maybeStatus = maybeStatusFilter >>= getFilter
       maybeSearch = maybeSearchFilter >>= getFilter
       maybeSortBy = maybeSortByFilter >>= getFilter
-      limit = 12 :: Limit
-      offset = fromIntegral $ ((coerce page :: Int64) - 1) * fromIntegral limit :: Offset
+      pageSize = 12 :: Limit
+      (limit, offset) = pageWindow pageSize page
       sortBy = fromMaybe NameAZ maybeSortBy
 
   allTags <- fromRightM throwDatabaseError $ execQuery ShowTags.getShowTagsWithCounts
 
-  allShows <- fromRightM throwDatabaseError $ lift $ getShows (limit + 1) offset maybeSearch maybeTagId maybeStatus sortBy
-
-  let someShows = take (fromIntegral limit) allShows
-      hasMore = length allShows > fromIntegral limit
+  allShows <- fromRightM throwDatabaseError $ lift $ getShows limit offset maybeSearch maybeTagId maybeStatus sortBy
 
   pure
     ShowsViewData
       { svStorageBackend = storageBackend,
-        svShows = someShows,
+        svPage = paginate pageSize page allShows,
         svTags = allTags,
-        svCurrentPage = page,
-        svHasMore = hasMore,
         svTagFilter = maybeTagId,
         svStatusFilter = maybeStatus,
         svSearchFilter = maybeSearch,

@@ -145,6 +145,7 @@ import Domain.DayTimelineSpec qualified as DayTimeline
 import Domain.EpisodeLengthSpec qualified as EpisodeLength
 import Domain.Icecast.StatusSpec qualified as IcecastStatus
 import Domain.TimelineSpec qualified as Timeline
+import Domain.Types.PageSpec qualified as Page
 import Effects.BreakPlanSpec qualified as BreakPlanEffects
 import Effects.ContentSanitizationSpec qualified as ContentSanitization
 import Effects.Database.UnderwritersSpec qualified as UnderwritersTable
@@ -230,6 +231,7 @@ main = do
     DayTimeline.spec
     EpisodeLength.spec
     Timeline.spec
+    Page.spec
     StoreCheckoutEmails.spec
     StoreCheckoutLogic.spec
     StoreCheckoutShippingErrors.spec

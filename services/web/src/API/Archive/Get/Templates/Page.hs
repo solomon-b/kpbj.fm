@@ -1,62 +1,54 @@
-{-# LANGUAGE OverloadedRecordDot #-}
-{-# LANGUAGE QuasiQuotes #-}
-
 module API.Archive.Get.Templates.Page
   ( template,
+    itemsFragment,
   )
 where
 
 --------------------------------------------------------------------------------
 
 import API.Links (archiveLink)
+import App.Pagination (pager)
 import Component.Card.Episode (renderEpisodeCard)
-import Component.InfiniteScroll (renderEndOfContent, renderLoadingIndicator, renderSentinel)
+import Component.InfiniteScroll qualified as InfiniteScroll
 import Component.PageHeader (pageHeader)
-import Control.Monad (unless)
+import Component.Pager (Pager)
 import Data.Foldable (traverse_)
-import Data.Int (Int64)
-import Data.String.Interpolate (i)
-import Design (base, class_, desktop, tablet)
+import Design (base, class_)
 import Design.Tokens qualified as Tokens
+import Domain.Types.Page (Page (..))
 import Domain.Types.StorageBackend (StorageBackend)
 import Effects.Database.Tables.Episodes qualified as Episodes
 import Effects.Database.Tables.Shows qualified as Shows
 import Lucid qualified
-import Servant.Links qualified as Links
 
 --------------------------------------------------------------------------------
 
 -- | Archive page: a grid of published episodes across all shows with
--- infinite scroll, mirroring the blog list page.
+-- infinite scroll.
 template ::
   StorageBackend ->
-  [(Episodes.Model, Shows.Model)] ->
-  Int64 ->
-  Bool ->
+  Page (Episodes.Model, Shows.Model) ->
   Lucid.Html ()
-template backend episodes currentPage hasMore = do
+template backend page = do
   pageHeader "ARCHIVE"
 
-  Lucid.section_ [Lucid.id_ "archive-episodes-content-container", class_ $ base [Tokens.fullWidth]] $ do
-    -- Grid container with stable ID for HTMX appending
-    Lucid.div_
-      [ Lucid.id_ "archive-episodes-list",
-        class_ $ do base ["grid", "grid-cols-1", Tokens.gap6]; tablet ["grid-cols-2"]; desktop ["grid-cols-3"]
-      ]
-      $ if null episodes
-        then Lucid.div_ [class_ $ base [Tokens.cardBase, "col-span-full", "text-center"]] $ do
-          Lucid.h2_ [class_ $ base [Tokens.headingLg, Tokens.mb4]] "No Episodes Yet"
-          Lucid.p_ [class_ $ base [Tokens.fgMuted]] "Check back soon for new episodes from the KPBJ community!"
-        else traverse_ (\(ep, s) -> renderEpisodeCard backend True s ep) episodes
+  Lucid.section_ [Lucid.id_ "archive-episodes-content-container", class_ $ base [Tokens.fullWidth]] $
+    if null (pageItems page)
+      then InfiniteScroll.emptyFeed "No Episodes Yet" "Check back soon for new episodes from the KPBJ community!"
+      else InfiniteScroll.feed (archivePager page) [Lucid.id_ "archive-episodes-list", InfiniteScroll.cardGrid] (episodeCards backend page)
 
-    -- Loading indicator (hidden by default, shown during HTMX requests)
-    renderLoadingIndicator
+-- | The response to a scroll request: the episode cards of one page, then the
+-- sentinel or the end marker.
+itemsFragment ::
+  StorageBackend ->
+  Page (Episodes.Model, Shows.Model) ->
+  Lucid.Html ()
+itemsFragment backend page = InfiniteScroll.feedItems (archivePager page) (episodeCards backend page)
 
-    -- Sentinel for infinite scroll or end indicator
-    unless (null episodes) $
-      if hasMore
-        then renderSentinel [i|/#{nextPageUrl}|] "#archive-episodes-list"
-        else renderEndOfContent
-  where
-    nextPageUrl :: Links.URI
-    nextPageUrl = Links.linkURI $ archiveLink (Just (currentPage + 1))
+-- | The cards of the episodes on the page.
+episodeCards :: StorageBackend -> Page (Episodes.Model, Shows.Model) -> Lucid.Html ()
+episodeCards backend = traverse_ (\(episode, show') -> renderEpisodeCard backend True show' episode)
+
+-- | The pager of the archive.
+archivePager :: Page a -> Pager
+archivePager = pager (archiveLink . Just)
