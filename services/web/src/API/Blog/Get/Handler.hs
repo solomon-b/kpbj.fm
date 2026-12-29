@@ -5,8 +5,7 @@ module API.Blog.Get.Handler where
 
 --------------------------------------------------------------------------------
 
-import API.Blog.Get.Templates.ItemsFragment (renderItemsFragment)
-import API.Blog.Get.Templates.Page (template)
+import API.Blog.Get.Templates.Page (itemsFragment, template)
 import API.Links (apiLinks)
 import API.Types (Routes (..))
 import App.Common (getUserInfo, renderTemplate)
@@ -20,7 +19,6 @@ import Control.Monad.Trans (lift)
 import Control.Monad.Trans.Except (ExceptT)
 import Data.Functor ((<&>))
 import Data.Has (getter)
-import Data.Int (Int64)
 import Data.Maybe (fromMaybe)
 import Data.Text (Text)
 import Data.Time (UTCTime, getCurrentTime)
@@ -30,6 +28,8 @@ import Domain.Types.FullName (mkFullNameUnsafe)
 import Domain.Types.HxRequest (HxRequest (..), foldHxReq)
 import Domain.Types.Limit (Limit)
 import Domain.Types.Offset (Offset)
+import Domain.Types.Page (Page, pageWindow, paginate)
+import Domain.Types.PageNumber (PageNumber)
 import Domain.Types.StorageBackend (StorageBackend)
 import Effects.Database.Execute (execQuery, execTransaction)
 import Effects.Database.Tables.BlogPosts qualified as BlogPosts
@@ -44,17 +44,15 @@ import Utils (fromRightM)
 
 data BlogListViewData = BlogListViewData
   { blvdStorageBackend :: StorageBackend,
-    blvdPosts :: [(BlogPosts.Model, UserMetadata.Model, [BlogTags.Model])],
+    blvdPage :: Page (BlogPosts.Model, UserMetadata.Model, [BlogTags.Model]),
     blvdCurrentTime :: UTCTime,
-    blvdPage :: Int64,
-    blvdHasMore :: Bool,
     blvdMaybeTag :: Maybe Text
   }
 
 --------------------------------------------------------------------------------
 
 handler ::
-  Maybe Int64 ->
+  Maybe PageNumber ->
   Maybe Text ->
   Maybe Cookie ->
   Maybe FlashMessage ->
@@ -68,37 +66,32 @@ handler maybePage maybeTag cookie mFlash (foldHxReq -> hxRequest) =
         isAppendRequest = hxRequest == IsHxRequest && page > 1
     vd <- action maybePage maybeTag
     if isAppendRequest
-      then pure $ renderItemsFragment vd.blvdStorageBackend vd.blvdCurrentTime vd.blvdPosts vd.blvdPage vd.blvdHasMore vd.blvdMaybeTag
-      else lift $ renderTemplate hxRequest mFlash mUserInfo (template vd.blvdStorageBackend vd.blvdCurrentTime vd.blvdPosts vd.blvdPage vd.blvdHasMore vd.blvdMaybeTag)
+      then pure $ itemsFragment vd.blvdStorageBackend vd.blvdCurrentTime vd.blvdPage vd.blvdMaybeTag
+      else lift $ renderTemplate hxRequest mFlash mUserInfo (template vd.blvdStorageBackend vd.blvdCurrentTime vd.blvdPage vd.blvdMaybeTag)
 
 --------------------------------------------------------------------------------
 
 -- | Business logic: fetch blog posts with optional tag filter and pagination.
 action ::
-  Maybe Int64 ->
+  Maybe PageNumber ->
   Maybe Text ->
   ExceptT HandlerError AppM BlogListViewData
 action maybePage maybeTag = do
   storageBackend <- asks getter
   currentTime <- liftIO getCurrentTime
   let page = fromMaybe 1 maybePage
-      limit = 10 :: Limit
-      offset = fromIntegral $ (page - 1) * fromIntegral limit :: Offset
+      pageSize = 10 :: Limit
+      (limit, offset) = pageWindow pageSize page
 
   allPosts <-
     fromRightM throwDatabaseError $
-      lift (getBlogPostResults (limit + 1) offset maybeTag)
-
-  let posts = take (fromIntegral limit) allPosts
-      hasMore = length allPosts > fromIntegral limit
+      lift (getBlogPostResults limit offset maybeTag)
 
   pure
     BlogListViewData
       { blvdStorageBackend = storageBackend,
-        blvdPosts = posts,
+        blvdPage = paginate pageSize page allPosts,
         blvdCurrentTime = currentTime,
-        blvdPage = page,
-        blvdHasMore = hasMore,
         blvdMaybeTag = maybeTag
       }
 

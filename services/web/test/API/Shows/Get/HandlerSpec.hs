@@ -7,6 +7,7 @@ import API.Shows.Get.Templates.Page (ShowsViewData (..))
 import Control.Monad.Trans.Except (runExceptT)
 import Data.Either (isRight)
 import Domain.Types.Filter (Filter (..))
+import Domain.Types.Page (Page (..))
 import Effects.Database.Class (MonadDB (..))
 import Effects.Database.Tables.ShowHost qualified as ShowHost
 import Effects.Database.Tables.Shows qualified as Shows
@@ -59,9 +60,9 @@ prop_emptyDB cfg = do
       result <- runExceptT $ action Nothing Nothing Nothing Nothing Nothing
       assert $ do
         vd <- assertRight result
-        svShows vd === []
+        pageItems (svPage vd) === []
         svTags vd === []
-        svHasMore vd === False
+        pageNext (svPage vd) === Nothing
 
 -- | Inserting a show with an active host increases the result count.
 prop_showsWithHosts :: TestDBConfig -> PropertyT IO ()
@@ -73,7 +74,7 @@ prop_showsWithHosts cfg = do
     act $ do
       -- Count shows before insert
       beforeResult <- runExceptT $ action Nothing Nothing Nothing Nothing Nothing
-      let beforeCount = either (const 0) (length . svShows) beforeResult
+      let beforeCount = either (const 0) (length . pageItems . svPage) beforeResult
 
       -- Setup: insert user, show, and make user a host of the show
       _ <- runDB $ TRX.transaction TRX.ReadCommitted TRX.Write $ do
@@ -86,7 +87,7 @@ prop_showsWithHosts cfg = do
 
       assert $ do
         vd <- assertRight afterResult
-        length (svShows vd) === beforeCount + 1
+        length (pageItems (svPage vd)) === beforeCount + 1
 
 -- | When more than 12 shows exist, hasMore is True on page 1, and page 2
 -- returns the remaining shows.
@@ -114,12 +115,12 @@ prop_pagination cfg = do
 
       assert $ do
         vd1 <- assertRight result1
-        svHasMore vd1 === True
-        length (svShows vd1) === 12
+        pageNext (svPage vd1) === Just 2
+        length (pageItems (svPage vd1)) === 12
 
         vd2 <- assertRight result2
         -- Page 2 has the overflow (at least 1 show)
-        length (svShows vd2) =>= 1
+        length (pageItems (svPage vd2)) =>= 1
 
 -- | Action always succeeds (returns Right) on a valid database.
 prop_returnsRight :: TestDBConfig -> PropertyT IO ()
@@ -163,6 +164,6 @@ prop_statusFilter cfg = do
         inactiveVd <- assertRight inactiveResult
         allVd <- assertRight allResult
 
-        length (svShows activeVd) === 1
-        length (svShows inactiveVd) === 1
-        length (svShows allVd) === 2
+        length (pageItems (svPage activeVd)) === 1
+        length (pageItems (svPage inactiveVd)) === 1
+        length (pageItems (svPage allVd)) === 2

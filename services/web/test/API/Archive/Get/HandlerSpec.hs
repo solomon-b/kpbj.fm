@@ -10,6 +10,7 @@ import Control.Monad (forM_)
 import Control.Monad.IO.Class (liftIO)
 import Control.Monad.Trans.Except (runExceptT)
 import Data.Time (Day, addDays, fromGregorian)
+import Domain.Types.Page (Page (..))
 import Domain.Types.Slug (Slug (..))
 import Effects.Database.Class (MonadDB (..))
 import Effects.Database.Tables.Episodes qualified as Episodes
@@ -74,8 +75,8 @@ test_emptyDB cfg = bracketAppM cfg $ do
   liftIO $ case result of
     Left err -> expectationFailure $ "Expected Right but got Left: " <> show err
     Right vd -> do
-      length vd.alvdEpisodes `shouldBe` 0
-      vd.alvdHasMore `shouldBe` False
+      length vd.alvdPage.pageItems `shouldBe` 0
+      vd.alvdPage.pageNext `shouldBe` Nothing
 
 -- | Two active shows, one past episode each -> 2 results.
 test_acrossShows :: TestDBConfig -> IO ()
@@ -100,7 +101,7 @@ test_acrossShows cfg = do
     result <- runExceptT $ action (Just 1)
     liftIO $ case result of
       Left err -> expectationFailure $ "Expected Right but got Left: " <> show err
-      Right vd -> length vd.alvdEpisodes `shouldBe` 2
+      Right vd -> length vd.alvdPage.pageItems `shouldBe` 2
 
 -- | An Inactive (but not deleted) show's episode still appears.
 test_inactiveShow :: TestDBConfig -> IO ()
@@ -120,7 +121,7 @@ test_inactiveShow cfg = do
     result <- runExceptT $ action (Just 1)
     liftIO $ case result of
       Left err -> expectationFailure $ "Expected Right but got Left: " <> show err
-      Right vd -> length vd.alvdEpisodes `shouldBe` 1
+      Right vd -> length vd.alvdPage.pageItems `shouldBe` 1
 
 -- | 13 episodes -> page 1 returns 12 (hasMore True); page 2 returns 1 (hasMore False).
 test_pagination :: TestDBConfig -> IO ()
@@ -142,12 +143,12 @@ test_pagination cfg = do
     liftIO $ case page1 of
       Left err -> expectationFailure $ "page 1 Left: " <> show err
       Right vd -> do
-        length vd.alvdEpisodes `shouldBe` 12
-        vd.alvdHasMore `shouldBe` True
+        length vd.alvdPage.pageItems `shouldBe` 12
+        vd.alvdPage.pageNext `shouldBe` Just 2
 
     page2 <- runExceptT $ action (Just 2)
     liftIO $ case page2 of
       Left err -> expectationFailure $ "page 2 Left: " <> show err
       Right vd -> do
-        length vd.alvdEpisodes `shouldBe` 1
-        vd.alvdHasMore `shouldBe` False
+        length vd.alvdPage.pageItems `shouldBe` 1
+        vd.alvdPage.pageNext `shouldBe` Nothing

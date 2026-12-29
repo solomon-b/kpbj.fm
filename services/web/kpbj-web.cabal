@@ -144,13 +144,10 @@ library
     API.About.Get.Templates
     API.Archive.Get.Handler
     API.Archive.Get.Route
-    API.Archive.Get.Templates.ItemsFragment
     API.Archive.Get.Templates.Page
     API.Blog.Get.Handler
     API.Blog.Get.Route
-    API.Blog.Get.Templates.ItemsFragment
     API.Blog.Get.Templates.Page
-    API.Blog.Get.Templates.Pagination
     API.Blog.Post.Get.Handler
     API.Blog.Post.Get.Route
     API.Blog.Post.Get.Templates.Page
@@ -456,9 +453,7 @@ library
     API.Schedule.Get.Templates.Page
     API.Shows.Get.Handler
     API.Shows.Get.Route
-    API.Shows.Get.Templates.ItemsFragment
     API.Shows.Get.Templates.Page
-    API.Shows.Get.Templates.Pagination
     API.Dashboard.Shows.Slug.Edit.Get.Handler
     API.Dashboard.Shows.Slug.Edit.Get.Route
     API.Dashboard.Shows.Slug.Edit.Get.Templates.Form
@@ -637,6 +632,7 @@ library
     App.FormField
     App.Handler.Combinators
     App.Monad
+    App.Pagination
     App.RequestLog
     App.Smtp
     App.Storage
@@ -922,6 +918,7 @@ test-suite kpbj-web-test
        Domain.DayTimelineSpec
        Domain.EpisodeLengthSpec
        Domain.TimelineSpec
+       Domain.Types.PageSpec
        Effects.TimelineSpec
        Effects.BreakPlanSpec
        Effects.ContentSanitizationSpec

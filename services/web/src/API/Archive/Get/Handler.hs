@@ -5,8 +5,7 @@ module API.Archive.Get.Handler where
 
 --------------------------------------------------------------------------------
 
-import API.Archive.Get.Templates.ItemsFragment (renderItemsFragment)
-import API.Archive.Get.Templates.Page (template)
+import API.Archive.Get.Templates.Page (itemsFragment, template)
 import API.Links (apiLinks)
 import API.Types (Routes (..))
 import App.Common (getUserInfo, renderTemplateWithFeeds)
@@ -20,13 +19,13 @@ import Control.Monad.Trans (lift)
 import Control.Monad.Trans.Except (ExceptT)
 import Data.Functor ((<&>))
 import Data.Has (getter)
-import Data.Int (Int64)
 import Data.Maybe (fromMaybe)
 import Data.Time (getCurrentTime)
 import Domain.Types.Cookie (Cookie (..))
 import Domain.Types.HxRequest (HxRequest (..), foldHxReq)
 import Domain.Types.Limit (Limit)
-import Domain.Types.Offset (Offset)
+import Domain.Types.Page (Page, pageWindow, paginate)
+import Domain.Types.PageNumber (PageNumber)
 import Domain.Types.StorageBackend (StorageBackend)
 import Effects.Database.Execute (execQuery)
 import Effects.Database.Tables.Episodes qualified as Episodes
@@ -38,15 +37,13 @@ import Utils (fromRightM)
 
 data ArchiveListViewData = ArchiveListViewData
   { alvdStorageBackend :: StorageBackend,
-    alvdEpisodes :: [(Episodes.Model, Shows.Model)],
-    alvdPage :: Int64,
-    alvdHasMore :: Bool
+    alvdPage :: Page (Episodes.Model, Shows.Model)
   }
 
 --------------------------------------------------------------------------------
 
 handler ::
-  Maybe Int64 ->
+  Maybe PageNumber ->
   Maybe Cookie ->
   Maybe FlashMessage ->
   Maybe HxRequest ->
@@ -59,33 +56,28 @@ handler maybePage cookie mFlash (foldHxReq -> hxRequest) =
         isAppendRequest = hxRequest == IsHxRequest && page > 1
     vd <- action maybePage
     if isAppendRequest
-      then pure $ renderItemsFragment vd.alvdStorageBackend vd.alvdEpisodes vd.alvdPage vd.alvdHasMore
-      else lift $ renderTemplateWithFeeds hxRequest mFlash mUserInfo [stationFeed] (template vd.alvdStorageBackend vd.alvdEpisodes vd.alvdPage vd.alvdHasMore)
+      then pure $ itemsFragment vd.alvdStorageBackend vd.alvdPage
+      else lift $ renderTemplateWithFeeds hxRequest mFlash mUserInfo [stationFeed] (template vd.alvdStorageBackend vd.alvdPage)
 
 --------------------------------------------------------------------------------
 
 -- | Fetch a page of published episodes across all shows.
 action ::
-  Maybe Int64 ->
+  Maybe PageNumber ->
   ExceptT HandlerError AppM ArchiveListViewData
 action maybePage = do
   storageBackend <- asks getter
   currentTime <- liftIO getCurrentTime
   let page = fromMaybe 1 maybePage
-      limit = 12 :: Limit
-      offset = fromIntegral $ (page - 1) * fromIntegral limit :: Offset
+      pageSize = 12 :: Limit
+      (limit, offset) = pageWindow pageSize page
 
   allEpisodes <-
     fromRightM throwDatabaseError $
-      lift (execQuery (Episodes.getPublishedEpisodesWithShows currentTime (limit + 1) offset))
-
-  let episodes = take (fromIntegral limit) allEpisodes
-      hasMore = length allEpisodes > fromIntegral limit
+      lift (execQuery (Episodes.getPublishedEpisodesWithShows currentTime limit offset))
 
   pure
     ArchiveListViewData
       { alvdStorageBackend = storageBackend,
-        alvdEpisodes = episodes,
-        alvdPage = page,
-        alvdHasMore = hasMore
+        alvdPage = paginate pageSize page allEpisodes
       }

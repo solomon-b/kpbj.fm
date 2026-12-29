@@ -6,6 +6,7 @@ import API.Blog.Get.Handler (BlogListViewData (..), action)
 import Control.Monad.Trans.Except (runExceptT)
 import Data.Either (isRight)
 import Data.Text qualified as Text
+import Domain.Types.Page (Page (..))
 import Domain.Types.PostStatus (BlogPostStatus (..))
 import Domain.Types.Slug (Slug (..))
 import Effects.Database.Class (MonadDB (..))
@@ -65,8 +66,8 @@ prop_emptyDB cfg = do
       result <- runExceptT $ action Nothing Nothing
       assert $ do
         vd <- assertRight result
-        blvdPosts vd === []
-        blvdHasMore vd === False
+        pageItems (blvdPage vd) === []
+        pageNext (blvdPage vd) === Nothing
 
 -- | Action always returns Right on a valid database.
 prop_returnsRight :: TestDBConfig -> PropertyT IO ()
@@ -91,7 +92,7 @@ prop_returnsInsertedPosts cfg = do
     act $ do
       -- Count posts before insert
       beforeResult <- runExceptT $ action Nothing Nothing
-      let beforeCount = either (const 0) (length . blvdPosts) beforeResult
+      let beforeCount = either (const 0) (length . pageItems . blvdPage) beforeResult
 
       -- Setup: insert user, then insert Published blog posts with the real userId.
       -- Slugs are uniquified to prevent duplicate-key failures on shrink.
@@ -105,7 +106,7 @@ prop_returnsInsertedPosts cfg = do
 
       assert $ do
         vd <- assertRight afterResult
-        length (blvdPosts vd) === beforeCount + length postInserts
+        length (pageItems (blvdPage vd)) === beforeCount + length postInserts
 
 -- | When more than 10 posts exist, hasMore is True on page 1 and page 2 has the remainder.
 --
@@ -133,8 +134,8 @@ prop_pagination cfg = do
 
       assert $ do
         vd1 <- assertRight result1
-        blvdHasMore vd1 === True
-        length (blvdPosts vd1) === 10
+        pageNext (blvdPage vd1) === Just 2
+        length (pageItems (blvdPage vd1)) === 10
 
         vd2 <- assertRight result2
-        H.assert (not (null (blvdPosts vd2)))
+        H.assert (not (null (pageItems (blvdPage vd2))))

@@ -73,6 +73,7 @@ where
 import API.Types
 import Data.Int (Int64)
 import Data.Text (Text)
+import Domain.Types.PageNumber (PageNumber)
 import Domain.Types.Slug (Slug)
 import Domain.Types.WeekOffset (WeekOffset)
 import Servant.Links (AsLink, Link, allFieldLinks)
@@ -113,7 +114,7 @@ scheduleLink :: Maybe WeekOffset -> Link
 scheduleLink = apiLinks.schedule
 
 -- | Archive route link (episode archive page). Takes an optional page number.
-archiveLink :: Maybe Int64 -> Link
+archiveLink :: Maybe PageNumber -> Link
 archiveLink = apiLinks.archiveGet
 
 -- | Station RSS feed link (@/feed.xml@).
