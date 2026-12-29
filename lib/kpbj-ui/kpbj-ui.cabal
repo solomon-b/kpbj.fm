@@ -53,6 +53,7 @@ library
     , Component.Input
     , Component.Modal
     , Component.PageHeader
+    , Component.Pager
     , Component.SourceTypeBadge
     , Component.Table
     , Component.Tailwind
@@ -83,6 +84,7 @@ test-suite kpbj-ui-test
     Component.CardSpec
     Component.ChoiceSpec
     Component.ColumnSpec
+    Component.InfiniteScrollSpec
     Component.FieldSpec
     Component.InputSpec
     Component.ModalSpec
