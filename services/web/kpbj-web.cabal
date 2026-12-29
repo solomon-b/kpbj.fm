@@ -660,6 +660,7 @@ library
     Component.Frame
     Component.NotFound
     Component.Tags
+    Domain.Types.ShowFilters
     Domain.Types.VariantsPayload
     Domain.Attendance
     Domain.BreakPlanner
@@ -912,6 +913,7 @@ test-suite kpbj-web-test
        App.Dashboard.CurrentShowSpec
        App.Dashboard.ShowContextSpec
        App.DomainsSpec
+       App.PaginationSpec
        App.RequestLogSpec
        Domain.AttendanceSpec
        Domain.BreakPlannerSpec

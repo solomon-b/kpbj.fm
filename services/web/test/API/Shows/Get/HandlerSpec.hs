@@ -2,8 +2,7 @@ module API.Shows.Get.HandlerSpec where
 
 --------------------------------------------------------------------------------
 
-import API.Shows.Get.Handler (action)
-import API.Shows.Get.Templates.Page (ShowsViewData (..))
+import API.Shows.Get.Handler (ShowsViewData (..), action)
 import Control.Monad.Trans.Except (runExceptT)
 import Data.Either (isRight)
 import Domain.Types.Filter (Filter (..))

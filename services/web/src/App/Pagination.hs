@@ -1,6 +1,7 @@
 -- | The bridge from a domain 'Page' to the 'Pager' that the UI components read.
 module App.Pagination
   ( pager,
+    isAppendRequest,
   )
 where
 
@@ -10,6 +11,7 @@ import API.Links (rootLink)
 import Component.Pager (Pager (..))
 import Data.Coerce (coerce)
 import Data.Text (Text)
+import Domain.Types.HxRequest (HxRequest (..))
 import Domain.Types.Page (Page (..))
 import Domain.Types.PageNumber (PageNumber (..))
 import Servant.Links qualified as Links
@@ -34,3 +36,10 @@ pager link page =
   where
     url :: PageNumber -> Text
     url = rootLink . link
+
+-- | True for the scroll request of an infinite scroll list: an HTMX request
+-- for a page after the first. The response to it is the items alone.
+--
+-- An HTMX request for the first page is a navigation, so it gets the frame.
+isAppendRequest :: HxRequest -> PageNumber -> Bool
+isAppendRequest hxRequest number = hxRequest == IsHxRequest && number > 1

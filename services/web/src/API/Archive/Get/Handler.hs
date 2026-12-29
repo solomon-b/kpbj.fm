@@ -11,6 +11,7 @@ import API.Types (Routes (..))
 import App.Common (getUserInfo, renderTemplateWithFeeds)
 import App.Handler.Error (HandlerError, handleHtmlErrors, throwDatabaseError)
 import App.Monad (AppM)
+import App.Pagination (isAppendRequest)
 import Component.FeedLink (stationFeed)
 import Component.Flash (FlashMessage)
 import Control.Monad.IO.Class (liftIO)
@@ -24,7 +25,7 @@ import Data.Time (getCurrentTime)
 import Domain.Types.Cookie (Cookie (..))
 import Domain.Types.HxRequest (HxRequest (..), foldHxReq)
 import Domain.Types.Limit (Limit)
-import Domain.Types.Page (Page, pageWindow, paginate)
+import Domain.Types.Page (Page (..), pageWindow, paginate)
 import Domain.Types.PageNumber (PageNumber)
 import Domain.Types.StorageBackend (StorageBackend)
 import Effects.Database.Execute (execQuery)
@@ -51,11 +52,8 @@ handler ::
 handler maybePage cookie mFlash (foldHxReq -> hxRequest) =
   handleHtmlErrors "Archive list" apiLinks.rootGet $ do
     mUserInfo <- lift $ getUserInfo cookie <&> fmap snd
-    let page = fromMaybe 1 maybePage
-        -- Infinite scroll request = HTMX request for page > 1
-        isAppendRequest = hxRequest == IsHxRequest && page > 1
     vd <- action maybePage
-    if isAppendRequest
+    if isAppendRequest hxRequest vd.alvdPage.pageNumber
       then pure $ itemsFragment vd.alvdStorageBackend vd.alvdPage
       else lift $ renderTemplateWithFeeds hxRequest mFlash mUserInfo [stationFeed] (template vd.alvdStorageBackend vd.alvdPage)
 

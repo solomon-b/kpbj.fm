@@ -1,12 +1,12 @@
 {-# LANGUAGE OverloadedRecordDot #-}
 
 module API.Shows.Get.Templates.Page
-  ( ShowsViewData (..),
-    template,
+  ( template,
     itemsFragment,
-    renderFilters,
   )
 where
+
+--------------------------------------------------------------------------------
 
 import API.Links (showsLinks)
 import API.Types
@@ -16,6 +16,7 @@ import Component.InfiniteScroll qualified as InfiniteScroll
 import Component.PageHeader (pageHeader)
 import Component.Pager (Pager)
 import Control.Monad (forM_, unless)
+import Data.Foldable (traverse_)
 import Data.Maybe (isNothing)
 import Data.Text (Text)
 import Data.Text.Display (display)
@@ -23,7 +24,7 @@ import Design (base, class_, desktop)
 import Design.Tokens qualified as Tokens
 import Domain.Types.Filter (Filter (..))
 import Domain.Types.Page (Page (..))
-import Domain.Types.Search (Search)
+import Domain.Types.ShowFilters (ShowFilters (..))
 import Domain.Types.ShowSortBy (ShowSortBy (..))
 import Domain.Types.StorageBackend (StorageBackend)
 import Effects.Database.Tables.ShowTags qualified as ShowTags
@@ -31,25 +32,16 @@ import Effects.Database.Tables.Shows qualified as Shows
 import Lucid qualified
 import Lucid.Alpine
 
--- | All data needed to render the shows list page.
-data ShowsViewData = ShowsViewData
-  { svStorageBackend :: StorageBackend,
-    svPage :: Page Shows.Model,
-    svTags :: [ShowTags.ShowTagWithCount],
-    svTagFilter :: Maybe ShowTags.Id,
-    svStatusFilter :: Maybe Shows.Status,
-    svSearchFilter :: Maybe Search,
-    svSortByFilter :: Maybe ShowSortBy
-  }
+--------------------------------------------------------------------------------
 
 -- | Main shows list template.
-template :: ShowsViewData -> Lucid.Html ()
-template vd = do
-  let allTags = vd.svTags
-      maybeTagId = vd.svTagFilter
-      maybeStatus = vd.svStatusFilter
-      maybeSearch = vd.svSearchFilter
-      maybeSortBy = vd.svSortByFilter
+template ::
+  StorageBackend ->
+  [ShowTags.ShowTagWithCount] ->
+  Page Shows.Model ->
+  ShowFilters ->
+  Lucid.Html ()
+template backend allTags page filters = do
   -- Page container with Alpine state for filter panel
   Lucid.div_ [xData_ "{ filterOpen: false }", class_ $ base [Tokens.fullWidth]] $ do
     -- Header row with filter button on mobile
@@ -76,41 +68,45 @@ template vd = do
           class_ $ do base ["absolute", "left-1/2", "-translate-x-1/2", "w-screen", "top-full", "z-20", Tokens.bgMain, "shadow-lg"]; desktop ["hidden"]
         ]
         $ do
-          renderFilters allTags maybeTagId maybeStatus maybeSearch maybeSortBy
+          renderFilters allTags filters
 
     -- Desktop: Always-visible filters (hidden on mobile)
     Lucid.div_ [class_ $ do { base ["hidden", Tokens.mb6]; desktop ["block"] }] $ do
-      renderFilters allTags maybeTagId maybeStatus maybeSearch maybeSortBy
+      renderFilters allTags filters
 
     -- Shows Grid
-    if null vd.svPage.pageItems
+    if null (pageItems page)
       then InfiniteScroll.emptyFeed "No Shows Found" "Check back soon for new shows!"
-      else InfiniteScroll.feed (showsPager vd) [Lucid.id_ "shows-list", InfiniteScroll.cardGrid] (showCards vd)
+      else InfiniteScroll.feed (showsPager filters page) [Lucid.id_ "shows-list", InfiniteScroll.cardGrid] (showCards backend page)
 
 -- | The response to a scroll request: the show cards of one page, then the
 -- sentinel or the end marker.
-itemsFragment :: ShowsViewData -> Lucid.Html ()
-itemsFragment vd = InfiniteScroll.feedItems (showsPager vd) (showCards vd)
+itemsFragment ::
+  StorageBackend ->
+  Page Shows.Model ->
+  ShowFilters ->
+  Lucid.Html ()
+itemsFragment backend page filters = InfiniteScroll.feedItems (showsPager filters page) (showCards backend page)
 
 -- | The cards of the shows on the page.
-showCards :: ShowsViewData -> Lucid.Html ()
-showCards vd = mapM_ (renderShowCard vd.svStorageBackend) vd.svPage.pageItems
+showCards :: StorageBackend -> Page Shows.Model -> Lucid.Html ()
+showCards backend = traverse_ (renderShowCard backend)
 
 -- | The pager of the shows list. Each page link keeps the filters.
-showsPager :: ShowsViewData -> Pager
-showsPager vd = pager link vd.svPage
+showsPager :: ShowFilters -> Page a -> Pager
+showsPager filters = pager link
   where
-    link page =
+    link number =
       showsLinks.list
-        (Just page)
-        (fmap (Filter . Just) vd.svTagFilter)
-        (fmap (Filter . Just) vd.svStatusFilter)
-        (fmap (Filter . Just) vd.svSearchFilter)
-        (fmap (Filter . Just) vd.svSortByFilter)
+        (Just number)
+        (fmap (Filter . Just) filters.sfTag)
+        (fmap (Filter . Just) filters.sfStatus)
+        (fmap (Filter . Just) filters.sfSearch)
+        (fmap (Filter . Just) filters.sfSortBy)
 
 -- | Render show filters (displayed in collapsible panel)
-renderFilters :: [ShowTags.ShowTagWithCount] -> Maybe ShowTags.Id -> Maybe Shows.Status -> Maybe Search -> Maybe ShowSortBy -> Lucid.Html ()
-renderFilters allTags maybeTagId maybeStatus maybeSearch maybeSortBy = do
+renderFilters :: [ShowTags.ShowTagWithCount] -> ShowFilters -> Lucid.Html ()
+renderFilters allTags ShowFilters {sfTag = maybeTagId, sfStatus = maybeStatus, sfSearch = maybeSearch, sfSortBy = maybeSortBy} = do
   Lucid.div_ [class_ $ base [Tokens.p4]] $ do
     -- Stacked on mobile, horizontal row on desktop
     Lucid.form_ [Lucid.id_ "show-filters", class_ $ do { base ["space-y-4"]; desktop ["space-y-0", "flex", "items-end", Tokens.gap4, "flex-wrap"] }] $ do

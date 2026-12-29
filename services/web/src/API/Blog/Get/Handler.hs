@@ -11,6 +11,7 @@ import API.Types (Routes (..))
 import App.Common (getUserInfo, renderTemplate)
 import App.Handler.Error (HandlerError, handleHtmlErrors, throwDatabaseError)
 import App.Monad (AppM)
+import App.Pagination (isAppendRequest)
 import Component.Flash (FlashMessage)
 import Control.Monad (forM)
 import Control.Monad.IO.Class (liftIO)
@@ -28,7 +29,7 @@ import Domain.Types.FullName (mkFullNameUnsafe)
 import Domain.Types.HxRequest (HxRequest (..), foldHxReq)
 import Domain.Types.Limit (Limit)
 import Domain.Types.Offset (Offset)
-import Domain.Types.Page (Page, pageWindow, paginate)
+import Domain.Types.Page (Page (..), pageWindow, paginate)
 import Domain.Types.PageNumber (PageNumber)
 import Domain.Types.StorageBackend (StorageBackend)
 import Effects.Database.Execute (execQuery, execTransaction)
@@ -61,11 +62,8 @@ handler ::
 handler maybePage maybeTag cookie mFlash (foldHxReq -> hxRequest) =
   handleHtmlErrors "Blog list" apiLinks.rootGet $ do
     mUserInfo <- lift $ getUserInfo cookie <&> fmap snd
-    let page = fromMaybe 1 maybePage
-        -- Infinite scroll request = HTMX request for page > 1
-        isAppendRequest = hxRequest == IsHxRequest && page > 1
     vd <- action maybePage maybeTag
-    if isAppendRequest
+    if isAppendRequest hxRequest vd.blvdPage.pageNumber
       then pure $ itemsFragment vd.blvdStorageBackend vd.blvdCurrentTime vd.blvdPage vd.blvdMaybeTag
       else lift $ renderTemplate hxRequest mFlash mUserInfo (template vd.blvdStorageBackend vd.blvdCurrentTime vd.blvdPage vd.blvdMaybeTag)
 
