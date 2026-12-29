@@ -6,7 +6,7 @@ import API.Dashboard.StationBlog.Get.Handler (StationBlogListViewData (..), acti
 import Control.Monad.IO.Class (liftIO)
 import Control.Monad.Trans.Except (runExceptT)
 import Data.Text (Text)
-import Domain.Types.HxRequest (HxRequest (..))
+import Domain.Types.Page (Page (..))
 import Domain.Types.PostStatus (BlogPostStatus (..))
 import Domain.Types.Slug qualified as Slug
 import Effects.Database.Class (MonadDB (..))
@@ -29,7 +29,7 @@ spec =
       describe "action" $ do
         it "staff user on empty DB gets empty posts list" test_emptyListOnFreshDB
         it "returns inserted blog post in posts list" test_returnsBlogPostOnInsert
-        it "pagination defaults to page 1 and isAppendRequest False" test_paginationDefaults
+        it "pagination defaults to page 1" test_paginationDefaults
 
 --------------------------------------------------------------------------------
 
@@ -60,11 +60,11 @@ test_emptyListOnFreshDB cfg = do
           setupUserModels userInsert
     (_userModel, userMetaModel) <- liftIO $ expectSetupRight dbResult
 
-    result <- runExceptT $ action userMetaModel Nothing IsNotHxRequest
+    result <- runExceptT $ action userMetaModel Nothing
 
     liftIO $ case result of
       Left err -> expectationFailure $ "Expected Right but got Left: " <> show err
-      Right vd -> sbvdPosts vd `shouldBe` []
+      Right vd -> pageItems (sbvdPage vd) `shouldBe` []
 
 -- | After inserting a blog post, it appears in the returned posts list.
 test_returnsBlogPostOnInsert :: TestDBConfig -> IO ()
@@ -78,17 +78,17 @@ test_returnsBlogPostOnInsert cfg = do
       pure (userModel, userMetaModel, postId)
     (_userModel, userMetaModel, postId) <- liftIO $ expectSetupRight dbResult
 
-    result <- runExceptT $ action userMetaModel Nothing IsNotHxRequest
+    result <- runExceptT $ action userMetaModel Nothing
 
     liftIO $ case result of
       Left err -> expectationFailure $ "Expected Right but got Left: " <> show err
       Right vd -> do
-        length (sbvdPosts vd) `shouldBe` 1
-        case sbvdPosts vd of
+        length (pageItems (sbvdPage vd)) `shouldBe` 1
+        case pageItems (sbvdPage vd) of
           [post] -> BlogPosts.bpmId post `shouldBe` postId
           _ -> expectationFailure "Expected exactly one post"
 
--- | Calling action with no page param defaults to page 1 and isAppendRequest False.
+-- | Calling action with no page param defaults to page 1.
 test_paginationDefaults :: TestDBConfig -> IO ()
 test_paginationDefaults cfg = do
   userInsert <- mkUserInsert "sb-get-paginate" UserMetadata.Staff
@@ -100,10 +100,8 @@ test_paginationDefaults cfg = do
           setupUserModels userInsert
     (_userModel, userMetaModel) <- liftIO $ expectSetupRight dbResult
 
-    result <- runExceptT $ action userMetaModel Nothing IsNotHxRequest
+    result <- runExceptT $ action userMetaModel Nothing
 
     liftIO $ case result of
       Left err -> expectationFailure $ "Expected Right but got Left: " <> show err
-      Right vd -> do
-        sbvdPage vd `shouldBe` 1
-        sbvdIsAppendRequest vd `shouldBe` False
+      Right vd -> pageNumber (sbvdPage vd) `shouldBe` 1

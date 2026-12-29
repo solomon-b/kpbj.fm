@@ -3,6 +3,7 @@
 
 module API.Dashboard.Users.Get.Templates.Page
   ( template,
+    itemsFragment,
     renderUserRow,
     renderRoleBadge,
   )
@@ -13,23 +14,24 @@ where
 import API.Links (dashboardUsersLinks)
 import API.Types
 import App.Dashboard.Page qualified as Dashboard
+import App.Pagination (pager)
 import Component.Badge qualified as Badge
 import Component.Button ((&))
 import Component.Button qualified as Button
 import Component.Card qualified as Card
+import Component.Pager (Pager)
 import Component.Table
   ( ColumnAlign (..),
     ColumnHeader (..),
     IndexTableConfig (..),
-    PaginationConfig (..),
     clickableCellAttrs,
     renderIndexTable,
+    renderTableFragment,
     rowAttrs,
   )
 import Component.TopBar (Option (..))
 import Component.TopBar qualified as TopBar
 import Control.Monad (when)
-import Data.Int (Int64)
 import Data.Maybe (isJust, isNothing)
 import Data.String.Interpolate (i)
 import Data.Text (Text)
@@ -38,6 +40,7 @@ import Data.Time (UTCTime, defaultTimeLocale, formatTime, toGregorian, utctDay)
 import Design (base, class_)
 import Design.Tokens qualified as Tokens
 import Domain.Types.Filter (Filter (..))
+import Domain.Types.Page (Page (..))
 import Domain.Types.UserSortBy (UserSortBy (..))
 import Effects.Database.Tables.User qualified as User
 import Effects.Database.Tables.UserMetadata qualified as UserMetadata
@@ -77,63 +80,75 @@ template ::
   -- | Viewer's role (for permission checks)
   UserMetadata.UserRole ->
   UTCTime ->
-  [UserMetadata.UserWithMetadata] ->
-  Int64 ->
-  Bool ->
+  Page UserMetadata.UserWithMetadata ->
   Maybe Text ->
   Maybe UserMetadata.UserRole ->
   UserSortBy ->
   Dashboard.Page
-template viewerId viewerRole now users currentPage hasMore maybeQuery maybeRoleFilter sortBy = Dashboard.page (Dashboard.TopBar (filtersUI maybeQuery maybeRoleFilter sortBy) mempty) $ do
+template viewerId viewerRole now page maybeQuery maybeRoleFilter sortBy = Dashboard.page (Dashboard.TopBar (filtersUI maybeQuery maybeRoleFilter sortBy) mempty) $ do
   -- User table or empty state
   Card.section Card.TablePanel [Tokens.mb8] $
-    if null users
+    if null (pageItems page)
       then renderEmptyState maybeQuery
       else
         renderIndexTable
           IndexTableConfig
             { itcBodyId = "users-table-body",
-              itcHeaders =
-                [ ColumnHeader "Display Name" AlignLeft,
-                  ColumnHeader "Email" AlignLeft,
-                  ColumnHeader "Role" AlignLeft,
-                  ColumnHeader "Status" AlignLeft,
-                  ColumnHeader "Member Since" AlignLeft,
-                  ColumnHeader "" AlignCenter
-                ],
-              itcNextPageUrl = if hasMore then Just [i|/#{nextPageUrl}|] else Nothing,
-              itcPaginationConfig =
-                Just
-                  PaginationConfig
-                    { pcPrevPageUrl = if currentPage > 1 then Just [i|/#{prevPageUrl}|] else Nothing,
-                      pcNextPageUrl = if hasMore then Just [i|/#{nextPageUrl}|] else Nothing,
-                      pcCurrentPage = currentPage
-                    }
+              itcHeaders = usersHeaders,
+              itcPager = Just (usersPager maybeQuery maybeRoleFilter sortBy page)
             }
-          (mapM_ (renderUserRow viewerId viewerRole now) users)
+          (userRows viewerId viewerRole now page)
 
   -- Stable swap target for the one-time "reset password" modal. Rendered once
   -- outside the table so it is unaffected by infinite-scroll row fragments; the
   -- admin action swaps the modal fragment into it.
   Lucid.div_ [Lucid.id_ "reset-password-modal"] mempty
+
+-- | The response to a scroll request: the user rows of one page, then the
+-- sentinel row or the end row.
+itemsFragment ::
+  -- | Viewer's user ID (to prevent self-deletion)
+  User.Id ->
+  -- | Viewer's role (for permission checks)
+  UserMetadata.UserRole ->
+  UTCTime ->
+  Page UserMetadata.UserWithMetadata ->
+  Maybe Text ->
+  Maybe UserMetadata.UserRole ->
+  UserSortBy ->
+  Lucid.Html ()
+itemsFragment viewerId viewerRole now page maybeQuery maybeRoleFilter sortBy =
+  renderTableFragment
+    (length usersHeaders)
+    (usersPager maybeQuery maybeRoleFilter sortBy page)
+    (userRows viewerId viewerRole now page)
+
+-- | The column headers of the users table.
+usersHeaders :: [ColumnHeader]
+usersHeaders =
+  [ ColumnHeader "Display Name" AlignLeft,
+    ColumnHeader "Email" AlignLeft,
+    ColumnHeader "Role" AlignLeft,
+    ColumnHeader "Status" AlignLeft,
+    ColumnHeader "Member Since" AlignLeft,
+    ColumnHeader "" AlignCenter
+  ]
+
+-- | The rows of the users on the page.
+userRows :: User.Id -> UserMetadata.UserRole -> UTCTime -> Page UserMetadata.UserWithMetadata -> Lucid.Html ()
+userRows viewerId viewerRole now = mapM_ (renderUserRow viewerId viewerRole now)
+
+-- | The pager of the users list. Each page link keeps the filters.
+usersPager :: Maybe Text -> Maybe UserMetadata.UserRole -> UserSortBy -> Page a -> Pager
+usersPager maybeQuery maybeRoleFilter sortBy =
+  pager $ \number ->
+    dashboardUsersLinks.list
+      (Just number)
+      (Just . Filter $ maybeQuery)
+      (Just . Filter $ maybeRoleFilter)
+      maybeSortFilter
   where
     maybeSortFilter = if sortBy == JoinDateNewest then Nothing else Just (Filter (Just sortBy))
-    nextPageUrl :: Links.URI
-    nextPageUrl =
-      Links.linkURI $
-        dashboardUsersLinks.list
-          (Just (currentPage + 1))
-          (Just . Filter $ maybeQuery)
-          (Just . Filter $ maybeRoleFilter)
-          maybeSortFilter
-    prevPageUrl :: Links.URI
-    prevPageUrl =
-      Links.linkURI $
-        dashboardUsersLinks.list
-          (Just (currentPage - 1))
-          (Just . Filter $ maybeQuery)
-          (Just . Filter $ maybeRoleFilter)
-          maybeSortFilter
 
 renderUserRow ::
   -- | Viewer's user ID (to prevent self-deletion)

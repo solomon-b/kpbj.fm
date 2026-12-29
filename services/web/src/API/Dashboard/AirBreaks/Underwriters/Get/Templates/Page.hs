@@ -54,8 +54,7 @@ template underwriters =
             [ ColumnHeader "Name" AlignLeft,
               ColumnHeader "Id" AlignLeft
             ],
-          itcNextPageUrl = Nothing,
-          itcPaginationConfig = Nothing
+          itcPager = Nothing
         }
       (renderTableBody underwriters)
 

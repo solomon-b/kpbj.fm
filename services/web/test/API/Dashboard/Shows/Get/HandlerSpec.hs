@@ -8,7 +8,7 @@ import API.Dashboard.Shows.Get.Handler (ShowListViewData (..), action)
 import Control.Monad.IO.Class (liftIO)
 import Control.Monad.Trans.Except (runExceptT)
 import Domain.Types.Filter (Filter (..))
-import Domain.Types.HxRequest (HxRequest (..))
+import Domain.Types.Page (Page (..))
 import Effects.Database.Class (MonadDB (..))
 import Effects.Database.Tables.Shows qualified as Shows
 import Effects.Database.Tables.User qualified as User
@@ -45,13 +45,13 @@ test_emptyDbReturnsNoShows cfg = do
           setupUserModels adminInsert
     (_userModel, userMetaModel) <- expectSetupRight dbResult
 
-    result <- runExceptT $ action userMetaModel Nothing Nothing Nothing False IsNotHxRequest
+    result <- runExceptT $ action userMetaModel Nothing Nothing Nothing False
 
     liftIO $ case result of
       Left err -> expectationFailure $ "Expected Right but got Left: " <> show err
-      Right vd -> null vd.slvShows `shouldBe` True
+      Right vd -> null (pageItems vd.slvPage) `shouldBe` True
 
--- | A show inserted and visible to admin appears in slvShows.
+-- | A show inserted and visible to admin appears in slvPage.
 test_insertedShowAppears :: TestDBConfig -> IO ()
 test_insertedShowAppears cfg = do
   adminInsert <- mkUserInsert "shows-get-inserted" UserMetadata.Admin
@@ -65,11 +65,11 @@ test_insertedShowAppears cfg = do
       pure (userModel, userMetaModel, showId)
     (_userModel, userMetaModel, _showId) <- expectSetupRight dbResult
 
-    result <- runExceptT $ action userMetaModel Nothing Nothing Nothing False IsNotHxRequest
+    result <- runExceptT $ action userMetaModel Nothing Nothing Nothing False
 
     liftIO $ case result of
       Left err -> expectationFailure $ "Expected Right but got Left: " <> show err
-      Right vd -> not (null vd.slvShows) `shouldBe` True
+      Right vd -> not (null (pageItems vd.slvPage)) `shouldBe` True
 
 -- | Status filter returns only shows with matching status.
 test_statusFilterWorks :: TestDBConfig -> IO ()
@@ -89,19 +89,19 @@ test_statusFilterWorks cfg = do
 
     activeResult <-
       runExceptT $
-        action userMetaModel Nothing Nothing (Just (Filter (Just Shows.Active))) False IsNotHxRequest
+        action userMetaModel Nothing Nothing (Just (Filter (Just Shows.Active))) False
     inactiveResult <-
       runExceptT $
-        action userMetaModel Nothing Nothing (Just (Filter (Just Shows.Inactive))) False IsNotHxRequest
+        action userMetaModel Nothing Nothing (Just (Filter (Just Shows.Inactive))) False
 
     liftIO $ do
       case activeResult of
         Left err -> expectationFailure $ "Expected Right for active filter but got Left: " <> show err
         Right vd -> do
-          vd.slvShows `shouldSatisfy` (not . null)
-          all (\s -> s.swhiStatus == Shows.Active) vd.slvShows `shouldBe` True
+          pageItems vd.slvPage `shouldSatisfy` (not . null)
+          all (\s -> s.swhiStatus == Shows.Active) (pageItems vd.slvPage) `shouldBe` True
       case inactiveResult of
         Left err -> expectationFailure $ "Expected Right for inactive filter but got Left: " <> show err
         Right vd -> do
-          vd.slvShows `shouldSatisfy` (not . null)
-          all (\s -> s.swhiStatus == Shows.Inactive) vd.slvShows `shouldBe` True
+          pageItems vd.slvPage `shouldSatisfy` (not . null)
+          all (\s -> s.swhiStatus == Shows.Inactive) (pageItems vd.slvPage) `shouldBe` True

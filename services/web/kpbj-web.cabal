@@ -171,7 +171,6 @@ library
     API.Dashboard.Shows.Slug.Blog.Get.Handler
     API.Dashboard.Shows.Slug.Blog.Get.Route
     API.Dashboard.Shows.Slug.Blog.Get.Templates.BlogPostRow
-    API.Dashboard.Shows.Slug.Blog.Get.Templates.ItemsFragment
     API.Dashboard.Shows.Slug.Blog.Get.Templates.Page
     API.Dashboard.Shows.Slug.Blog.Id.Get.Handler
     API.Dashboard.Shows.Slug.Blog.Id.Get.Route
@@ -211,7 +210,6 @@ library
     API.Dashboard.NewsletterSubscribers.Get.Route
     API.Dashboard.NewsletterSubscribers.Get.Handler
     API.Dashboard.NewsletterSubscribers.Get.Templates.Page
-    API.Dashboard.NewsletterSubscribers.Get.Templates.ItemsFragment
     API.Dashboard.NewsletterSubscribers.Bulk.Get.Route
     API.Dashboard.NewsletterSubscribers.Bulk.Get.Handler
     API.Dashboard.NewsletterSubscribers.Bulk.Get.Templates
@@ -221,14 +219,12 @@ library
     API.Dashboard.NewsletterSubscribers.Delete.Handler
     API.Dashboard.Events.Get.Handler
     API.Dashboard.Events.Get.Route
-    API.Dashboard.Events.Get.Templates.ItemsFragment
     API.Dashboard.Events.Get.Templates.Page
     API.Dashboard.MissingEpisodes.Get.Handler
     API.Dashboard.MissingEpisodes.Get.Route
     API.Dashboard.MissingEpisodes.Get.Templates.Page
     API.Dashboard.EmailSends.Get.Handler
     API.Dashboard.EmailSends.Get.Route
-    API.Dashboard.EmailSends.Get.Templates.ItemsFragment
     API.Dashboard.EmailSends.Get.Templates.Page
     API.Dashboard.Analytics.Get.Handler
     API.Dashboard.Analytics.Get.Route
@@ -286,7 +282,6 @@ library
     API.Dashboard.Store.Settings.Post.Route
     API.Dashboard.StationBlog.Get.Handler
     API.Dashboard.StationBlog.Get.Route
-    API.Dashboard.StationBlog.Get.Templates.ItemsFragment
     API.Dashboard.StationBlog.Get.Templates.Page
     API.Dashboard.StationBlog.New.Get.Handler
     API.Dashboard.StationBlog.New.Get.Route
@@ -350,7 +345,6 @@ library
     API.Dashboard.AirBreaks.Underwriters.Id.Edit.Post.Handler
     API.Dashboard.AirBreaks.StationIds.Get.Handler
     API.Dashboard.AirBreaks.StationIds.Get.Route
-    API.Dashboard.AirBreaks.StationIds.Get.Templates.ItemsFragment
     API.Dashboard.AirBreaks.StationIds.Get.Templates.Page
     API.Dashboard.AirBreaks.StationIds.Id.Delete.Handler
     API.Dashboard.AirBreaks.StationIds.Id.Delete.Route
@@ -364,7 +358,6 @@ library
     API.Dashboard.CurrentShow.Get.Templates
     API.Dashboard.EphemeralUploads.Get.Handler
     API.Dashboard.EphemeralUploads.Get.Route
-    API.Dashboard.EphemeralUploads.Get.Templates.ItemsFragment
     API.Dashboard.EphemeralUploads.Get.Templates.Page
     API.Dashboard.EphemeralUploads.Id.Delete.Handler
     API.Dashboard.EphemeralUploads.Id.Delete.Route
@@ -397,7 +390,6 @@ library
     API.Dashboard.Shows.Slug.Episodes.Get.Handler
     API.Dashboard.Shows.Slug.Episodes.Get.Route
     API.Dashboard.Shows.Slug.Episodes.Get.Templates.EpisodeRow
-    API.Dashboard.Shows.Slug.Episodes.Get.Templates.ItemsFragment
     API.Dashboard.Shows.Slug.Episodes.Get.Templates.Page
     API.Dashboard.Episodes.Redirect.Handler
     API.Dashboard.Episodes.Redirect.Route
@@ -410,7 +402,6 @@ library
     API.Dashboard.Profile.Edit.Post.Route
     API.Dashboard.Shows.Get.Handler
     API.Dashboard.Shows.Get.Route
-    API.Dashboard.Shows.Get.Templates.ItemsFragment
     API.Dashboard.Shows.Get.Templates.Page
     API.Dashboard.Shows.New.Get.Handler
     API.Dashboard.Shows.New.Get.Route
@@ -419,7 +410,6 @@ library
     API.Dashboard.Shows.New.Post.Route
     API.Dashboard.Users.Get.Handler
     API.Dashboard.Users.Get.Route
-    API.Dashboard.Users.Get.Templates.ItemsFragment
     API.Dashboard.Users.Get.Templates.Page
     API.Dashboard.Users.Delete.Handler
     API.Dashboard.Users.Delete.Route

@@ -3,8 +3,8 @@ module API.Dashboard.StationBlog.Get.Route where
 --------------------------------------------------------------------------------
 
 import App.Flash (ReadFlash)
-import Data.Int (Int64)
 import Domain.Types.HxRequest (HxRequest)
+import Domain.Types.PageNumber (PageNumber)
 import Effects.Database.Tables.UserMetadata (UserRole (..))
 import Lucid qualified
 import Servant ((:>))
@@ -18,7 +18,7 @@ import Text.HTML (HTML)
 type Route =
   "dashboard"
     :> "station-blog"
-    :> Servant.QueryParam "page" Int64
+    :> Servant.QueryParam "page" PageNumber
     :> RequireRole "cookie-auth" 'Staff
     :> ReadFlash
     :> Servant.Header "HX-Request" HxRequest

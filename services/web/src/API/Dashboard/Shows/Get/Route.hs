@@ -3,10 +3,10 @@ module API.Dashboard.Shows.Get.Route where
 --------------------------------------------------------------------------------
 
 import App.Flash (ReadFlash)
-import Data.Int (Int64)
 import Data.Text (Text)
 import Domain.Types.Filter (Filter)
 import Domain.Types.HxRequest (HxRequest)
+import Domain.Types.PageNumber (PageNumber)
 import Effects.Database.Tables.Shows qualified as Shows
 import Effects.Database.Tables.UserMetadata (UserRole (..))
 import Lucid qualified
@@ -21,7 +21,7 @@ import Text.HTML (HTML)
 type Route =
   "dashboard"
     :> "shows"
-    :> Servant.QueryParam "page" Int64
+    :> Servant.QueryParam "page" PageNumber
     :> Servant.QueryParam "q" (Filter Text)
     :> Servant.QueryParam "status" (Filter Shows.Status)
     :> Servant.QueryFlag "deleted"

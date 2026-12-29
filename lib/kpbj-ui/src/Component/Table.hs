@@ -12,7 +12,7 @@ module Component.Table
     renderIndexTable,
     IndexTableConfig (..),
 
-    -- * Fragment for infinite scroll appends
+    -- * Rows of one page, for a scroll response
     renderTableFragment,
 
     -- * Row and cell helpers
@@ -23,19 +23,14 @@ module Component.Table
     groupRow,
     compactRowClasses,
     compactCellClasses,
-
-    -- * Pagination
-    PaginationConfig (..),
-    renderNoscriptPagination,
   )
 where
 
 --------------------------------------------------------------------------------
 
-import Component.Button ((&))
-import Component.Button qualified as Button
-import Component.InfiniteScroll (renderEndOfContent, renderLoadingIndicator, renderSentinel)
-import Data.Int (Int64)
+import Component.InfiniteScroll (renderEndOfContent, renderLoadingIndicator, sentinelAttributes)
+import Component.Pager (Pager (..))
+import Component.Pager qualified as Pager
 import Data.String.Interpolate (i)
 import Data.Text (Text)
 import Design (base, class_)
@@ -105,17 +100,9 @@ data IndexTableConfig = IndexTableConfig
     itcBodyId :: Text,
     -- | Column headers with alignment
     itcHeaders :: [ColumnHeader],
-    -- | URL for next page (Nothing = no more pages)
-    itcNextPageUrl :: Maybe Text,
-    -- | Optional pagination config for noscript fallback
-    itcPaginationConfig :: Maybe PaginationConfig
-  }
-
--- | Configuration for noscript pagination fallback.
-data PaginationConfig = PaginationConfig
-  { pcPrevPageUrl :: Maybe Text,
-    pcNextPageUrl :: Maybe Text,
-    pcCurrentPage :: Int64
+    -- | The pager of a table with pages. 'Nothing' for a table that shows
+    -- all of its rows on one page.
+    itcPager :: Maybe Pager
   }
 
 -- | Render a complete index table with infinite scroll and pagination.
@@ -126,6 +113,9 @@ data PaginationConfig = PaginationConfig
 -- * Infinite scroll sentinel or end-of-content indicator
 -- * Loading indicator for HTMX requests
 -- * Noscript pagination fallback
+--
+-- The table body holds exactly the output of 'renderTableFragment', so the
+-- first page and each later page have the same markup.
 --
 -- Note: Empty state handling should be done at the call site before calling this function.
 --
@@ -140,8 +130,7 @@ data PaginationConfig = PaginationConfig
 --         IndexTableConfig
 --           { itcBodyId = "users-table-body",
 --             itcHeaders = [ColumnHeader "Name" AlignLeft, ColumnHeader "Email" AlignLeft],
---             itcNextPageUrl = if hasMore then Just "/users?page=2" else Nothing,
---             itcPaginationConfig = Just PaginationConfig {...}
+--             itcPager = Just (usersPager page)
 --           }
 --         (mapM_ renderUserRow users)
 -- @
@@ -154,16 +143,13 @@ renderIndexTable ::
 renderIndexTable config rowContent = do
   renderTableWithBodyId config.itcBodyId tableConfig $ do
     rowContent
-    renderSentinelRow (length config.itcHeaders) ("#" <> config.itcBodyId) config.itcNextPageUrl
+    renderSentinelRow (length config.itcHeaders) (pagerNext =<< config.itcPager)
 
   -- Loading indicator (hidden by default, shown during HTMX requests)
   renderLoadingIndicator
 
   -- Fallback pagination for browsers without JavaScript
-  case config.itcPaginationConfig of
-    Nothing -> mempty
-    Just paginationConfig ->
-      Lucid.noscript_ $ renderNoscriptPagination paginationConfig
+  foldMap (Lucid.noscript_ . Pager.dashboardLinks) config.itcPager
   where
     tableConfig =
       TableConfig
@@ -176,31 +162,27 @@ renderIndexTable config rowContent = do
 -- Table Fragment for Infinite Scroll
 --------------------------------------------------------------------------------
 
--- | Render table rows with sentinel for infinite scroll appends.
+-- | The rows of one page, then the sentinel row, or the end row on the last
+-- page. This is the response to a scroll request.
 --
--- Used by ItemsFragment handlers to return just the new rows plus
--- the sentinel/end indicator for HTMX to append to the table body.
+-- The response replaces the sentinel row that made the request, so the table
+-- body holds only rows and one sentinel row or end row.
 --
 -- Example usage:
 --
 -- @
--- renderTableFragment 6 "#users-table-body"
---   (if hasMore then Just "/users?page=3" else Nothing)
---   (mapM_ renderUserRow users)
+-- renderTableFragment 6 (usersPager page) (mapM_ renderUserRow (pageItems page))
 -- @
 renderTableFragment ::
   -- | Number of columns (for colspan)
   Int ->
-  -- | Target tbody ID (with # prefix)
-  Text ->
-  -- | URL for next page (Nothing = end of content)
-  Maybe Text ->
+  Pager ->
   -- | Row content
   Lucid.Html () ->
   Lucid.Html ()
-renderTableFragment columnCount targetId nextPageUrl rowContent = do
+renderTableFragment columnCount pager rowContent = do
   rowContent
-  renderSentinelRow columnCount targetId nextPageUrl
+  renderSentinelRow columnCount (pagerNext pager)
 
 --------------------------------------------------------------------------------
 -- Row and Cell Helpers
@@ -277,43 +259,15 @@ compactCellClasses :: [Text]
 compactCellClasses = [Tokens.px4, Tokens.py2, Tokens.textSm, "whitespace-nowrap"]
 
 --------------------------------------------------------------------------------
--- Pagination
---------------------------------------------------------------------------------
-
--- | Render noscript pagination fallback.
---
--- Provides previous/next navigation for browsers without JavaScript.
-renderNoscriptPagination :: PaginationConfig -> Lucid.Html ()
-renderNoscriptPagination config = do
-  Lucid.div_ [class_ $ base ["flex", "justify-between", "items-center", "mt-4"]] $ do
-    -- Previous button
-    case config.pcPrevPageUrl of
-      Just prevUrl -> Button.render (Button.defaults & Button.dashboardLink prevUrl) "<- PREVIOUS"
-      Nothing ->
-        Lucid.div_ [] mempty
-
-    -- Page indicator
-    Lucid.span_ [class_ $ base [Tokens.fgMuted, Tokens.fontBold]] $
-      Lucid.toHtml $
-        "Page " <> show config.pcCurrentPage
-
-    -- Next button
-    case config.pcNextPageUrl of
-      Just nextUrl -> Button.render (Button.defaults & Button.dashboardLink nextUrl) "NEXT ->"
-      Nothing ->
-        Lucid.div_ [] mempty
-
---------------------------------------------------------------------------------
 -- Internal Helpers
 --------------------------------------------------------------------------------
 
--- | Render the sentinel or end-of-content row.
-renderSentinelRow :: Int -> Text -> Maybe Text -> Lucid.Html ()
-renderSentinelRow columnCount targetId = \case
+-- | Render the sentinel row, or the end row when there is no next page.
+renderSentinelRow :: Int -> Maybe Text -> Lucid.Html ()
+renderSentinelRow columnCount = \case
   Just nextUrl ->
-    Lucid.tr_ [Lucid.id_ "load-more-sentinel-row"] $
-      Lucid.td_ [Lucid.colspan_ [i|#{columnCount}|]] $
-        renderSentinel nextUrl targetId
+    Lucid.tr_ (sentinelAttributes nextUrl) $
+      Lucid.td_ [Lucid.colspan_ [i|#{columnCount}|], class_ $ base ["h-1"]] mempty
   Nothing ->
     Lucid.tr_ [] $
       Lucid.td_

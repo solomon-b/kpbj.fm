@@ -3,9 +3,9 @@ module API.Dashboard.EmailSends.Get.Route where
 --------------------------------------------------------------------------------
 
 import App.Flash (ReadFlash)
-import Data.Int (Int64)
 import Data.Text (Text)
 import Domain.Types.HxRequest (HxRequest)
+import Domain.Types.PageNumber (PageNumber)
 import Effects.Database.Tables.UserMetadata (UserRole (..))
 import Lucid qualified
 import Servant ((:>))
@@ -25,5 +25,5 @@ type Route =
     :> Servant.QueryParam "label" Text
     :> Servant.QueryParam "status" Text
     :> Servant.QueryParam "search" Text
-    :> Servant.QueryParam "page" Int64
+    :> Servant.QueryParam "page" PageNumber
     :> Servant.Get '[HTML] (Lucid.Html ())

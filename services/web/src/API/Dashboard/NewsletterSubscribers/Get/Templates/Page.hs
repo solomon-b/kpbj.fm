@@ -3,6 +3,7 @@
 
 module API.Dashboard.NewsletterSubscribers.Get.Templates.Page
   ( template,
+    itemsFragment,
     renderSubscriberRow,
   )
 where
@@ -12,16 +13,18 @@ where
 import API.Links (dashboardNewsletterSubscribersLinks)
 import API.Types
 import App.Dashboard.Page qualified as Dashboard
+import App.Pagination (pager)
 import Component.Badge qualified as Badge
 import Component.Button ((&))
 import Component.Button qualified as Button
 import Component.Card qualified as Card
+import Component.Pager (Pager)
 import Component.Table
   ( ColumnAlign (..),
     ColumnHeader (..),
     IndexTableConfig (..),
-    PaginationConfig (..),
     renderIndexTable,
+    renderTableFragment,
     rowAttrs,
   )
 import Component.TopBar qualified as TopBar
@@ -32,6 +35,7 @@ import Data.Text.Display (display)
 import Data.Time (UTCTime, defaultTimeLocale, formatTime)
 import Design (base, class_)
 import Design.Tokens qualified as Tokens
+import Domain.Types.Page (Page (..))
 import Effects.Database.Tables.NewsletterSubscribers qualified as NewsletterSubscribers
 import Lucid qualified
 import Lucid.HTMX
@@ -63,17 +67,13 @@ actionButton =
 -- | Newsletter subscribers list template.
 template ::
   -- | Subscribers on the current page.
-  [NewsletterSubscribers.Model] ->
+  Page NewsletterSubscribers.Model ->
   -- | Total subscriber count for the current search filter.
   Int64 ->
-  -- | Current page number (1-indexed).
-  Int64 ->
-  -- | Whether another page exists.
-  Bool ->
   -- | Current search term, if any.
   Maybe Text ->
   Dashboard.Page
-template subscribers total currentPage hasMore mSearch = Dashboard.page (Dashboard.TopBar (filtersUI mSearch total) actionButton) $ do
+template page total mSearch = Dashboard.page (Dashboard.TopBar (filtersUI mSearch total) actionButton) $ do
   Card.section Card.TablePanel [Tokens.mb8] $
     if total == 0
       then renderEmptyState mSearch
@@ -81,28 +81,43 @@ template subscribers total currentPage hasMore mSearch = Dashboard.page (Dashboa
         renderIndexTable
           IndexTableConfig
             { itcBodyId = "subscribers-table-body",
-              itcHeaders =
-                [ ColumnHeader "Email" AlignLeft,
-                  ColumnHeader "Subscribed On" AlignLeft,
-                  ColumnHeader "Mailchimp" AlignLeft,
-                  ColumnHeader "" AlignCenter
-                ],
-              itcNextPageUrl = if hasMore then Just [i|/#{nextPageUrl}|] else Nothing,
-              itcPaginationConfig =
-                Just
-                  PaginationConfig
-                    { pcPrevPageUrl = if currentPage > 1 then Just [i|/#{prevPageUrl}|] else Nothing,
-                      pcNextPageUrl = if hasMore then Just [i|/#{nextPageUrl}|] else Nothing,
-                      pcCurrentPage = currentPage
-                    }
+              itcHeaders = subscribersHeaders,
+              itcPager = Just (subscribersPager mSearch page)
             }
-          (mapM_ renderSubscriberRow subscribers)
-  where
-    nextPageUrl :: Links.URI
-    nextPageUrl = Links.linkURI $ dashboardNewsletterSubscribersLinks.list mSearch (Just (currentPage + 1))
+          (subscriberRows page)
 
-    prevPageUrl :: Links.URI
-    prevPageUrl = Links.linkURI $ dashboardNewsletterSubscribersLinks.list mSearch (Just (currentPage - 1))
+-- | The response to a scroll request: the subscriber rows of one page, then
+-- the sentinel row or the end row.
+itemsFragment ::
+  -- | Subscribers on the current page.
+  Page NewsletterSubscribers.Model ->
+  -- | Current search term, if any.
+  Maybe Text ->
+  Lucid.Html ()
+itemsFragment page mSearch =
+  renderTableFragment
+    (length subscribersHeaders)
+    (subscribersPager mSearch page)
+    (subscriberRows page)
+
+-- | The column headers of the subscribers table.
+subscribersHeaders :: [ColumnHeader]
+subscribersHeaders =
+  [ ColumnHeader "Email" AlignLeft,
+    ColumnHeader "Subscribed On" AlignLeft,
+    ColumnHeader "Mailchimp" AlignLeft,
+    ColumnHeader "" AlignCenter
+  ]
+
+-- | The rows of the subscribers on the page.
+subscriberRows :: Page NewsletterSubscribers.Model -> Lucid.Html ()
+subscriberRows = mapM_ renderSubscriberRow
+
+-- | The pager of the subscribers list. Each page link keeps the search.
+subscribersPager :: Maybe Text -> Page a -> Pager
+subscribersPager mSearch =
+  pager $ \number ->
+    dashboardNewsletterSubscribersLinks.list mSearch (Just number)
 
 -- | Render a single subscriber row, with a per-row delete button.
 renderSubscriberRow :: NewsletterSubscribers.Model -> Lucid.Html ()

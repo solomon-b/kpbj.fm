@@ -12,6 +12,7 @@ import API.Dashboard.Shows.Slug.Episodes.Get.Templates.Page qualified as Episode
 import App.Dashboard.Page (Page (..))
 import Component.Card qualified as Card
 import Data.Text.Lazy qualified as Lazy
+import Domain.Types.Page (paginate)
 import Lucid qualified
 import Test.Hspec
 import Test.Samples (sampleShow, sampleUserMetadata)
@@ -24,11 +25,11 @@ spec = describe "Dashboard empty states" $ do
     Lucid.renderText noShowsEmptyState `shouldSatisfy` Lazy.isPrefixOf emptyStateTag
 
   it "shows a show with no episodes the empty state card" $
-    Lucid.renderText (pageBody (EpisodeList.template sampleUserMetadata sampleShow [] [] Nothing 1 False))
+    Lucid.renderText (pageBody (EpisodeList.template sampleUserMetadata sampleShow (paginate 20 1 []) [] Nothing))
       `shouldSatisfy` Lazy.isInfixOf emptyStateTag
 
   it "shows a show with no blog posts the empty state card" $
-    Lucid.renderText (pageBody (ShowBlogList.template sampleShow [] 1 False))
+    Lucid.renderText (pageBody (ShowBlogList.template sampleShow (paginate 20 1 [])))
       `shouldSatisfy` Lazy.isInfixOf emptyStateTag
 
 --------------------------------------------------------------------------------

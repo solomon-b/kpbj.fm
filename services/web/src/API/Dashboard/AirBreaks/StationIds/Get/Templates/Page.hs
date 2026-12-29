@@ -2,6 +2,7 @@
 
 module API.Dashboard.AirBreaks.StationIds.Get.Templates.Page
   ( template,
+    itemsFragment,
     renderStationIdRow,
   )
 where
@@ -11,16 +12,18 @@ where
 import API.Links (dashboardStationIdsLinks, rootLink)
 import API.Types
 import App.Dashboard.Page qualified as Dashboard
+import App.Pagination (pager)
 import Component.Button ((&))
 import Component.Button qualified as Button
 import Component.Card qualified as Card
 import Component.InlineAudioPlayer (renderInlineAudioPlayer)
+import Component.Pager (Pager)
 import Component.Table
   ( ColumnAlign (..),
     ColumnHeader (..),
     IndexTableConfig (..),
-    PaginationConfig (..),
     renderIndexTable,
+    renderTableFragment,
     rowAttrs,
   )
 import Component.TopBar qualified as TopBar
@@ -30,7 +33,7 @@ import Data.Time (UTCTime, defaultTimeLocale, formatTime)
 import Design (base, class_)
 import Design.Theme qualified as Theme
 import Design.Tokens qualified as Tokens
-import Domain.Types.PageNumber (PageNumber (..))
+import Domain.Types.Page (Page (..))
 import Domain.Types.StorageBackend (StorageBackend, buildMediaUrl)
 import Effects.Database.Tables.StationIds qualified as StationIds
 import Effects.Database.Tables.UserMetadata qualified as UserMetadata
@@ -48,42 +51,51 @@ uploadButton =
 
 template ::
   StorageBackend ->
-  [StationIds.StationIdWithCreator] ->
-  PageNumber ->
-  Bool ->
+  Page StationIds.StationIdWithCreator ->
   UserMetadata.Model ->
   Dashboard.Page
-template backend stationIds (PageNumber pageNum) hasMore _userMeta = Dashboard.page (Dashboard.TopBar mempty uploadButton) $ do
+template backend page _userMeta = Dashboard.page (Dashboard.TopBar mempty uploadButton) $ do
   -- Station IDs table or empty state
   Card.section Card.TablePanel [Tokens.mb8] $
-    if null stationIds
+    if null (pageItems page)
       then renderEmptyState
       else
         renderIndexTable
           IndexTableConfig
             { itcBodyId = "station-ids-table-body",
-              itcHeaders =
-                [ ColumnHeader "Title" AlignLeft,
-                  ColumnHeader "Creator" AlignLeft,
-                  ColumnHeader "Created" AlignLeft,
-                  ColumnHeader "Play" AlignCenter,
-                  ColumnHeader "" AlignCenter
-                ],
-              itcNextPageUrl = if hasMore then Just [i|/#{nextPageUrl}|] else Nothing,
-              itcPaginationConfig =
-                Just
-                  PaginationConfig
-                    { pcPrevPageUrl = if pageNum > 1 then Just [i|/#{prevPageUrl}|] else Nothing,
-                      pcNextPageUrl = if hasMore then Just [i|/#{nextPageUrl}|] else Nothing,
-                      pcCurrentPage = pageNum
-                    }
+              itcHeaders = stationIdsHeaders,
+              itcPager = Just (stationIdsPager page)
             }
-          (mapM_ (renderStationIdRow backend) stationIds)
-  where
-    nextPageUrl :: Links.URI
-    nextPageUrl = Links.linkURI $ dashboardStationIdsLinks.list (Just (PageNumber (pageNum + 1)))
-    prevPageUrl :: Links.URI
-    prevPageUrl = Links.linkURI $ dashboardStationIdsLinks.list (Just (PageNumber (pageNum - 1)))
+          (stationIdRows backend page)
+
+-- | The response to a scroll request: the station ID rows of one page, then
+-- the sentinel row or the end row.
+itemsFragment :: StorageBackend -> Page StationIds.StationIdWithCreator -> Lucid.Html ()
+itemsFragment backend page =
+  renderTableFragment
+    (length stationIdsHeaders)
+    (stationIdsPager page)
+    (stationIdRows backend page)
+
+-- | The column headers of the station IDs table.
+stationIdsHeaders :: [ColumnHeader]
+stationIdsHeaders =
+  [ ColumnHeader "Title" AlignLeft,
+    ColumnHeader "Creator" AlignLeft,
+    ColumnHeader "Created" AlignLeft,
+    ColumnHeader "Play" AlignCenter,
+    ColumnHeader "" AlignCenter
+  ]
+
+-- | The rows of the station IDs on the page.
+stationIdRows :: StorageBackend -> Page StationIds.StationIdWithCreator -> Lucid.Html ()
+stationIdRows backend = mapM_ (renderStationIdRow backend)
+
+-- | The pager of the station IDs list. The route has no other parameters.
+stationIdsPager :: Page a -> Pager
+stationIdsPager =
+  pager $ \number ->
+    dashboardStationIdsLinks.list (Just number)
 
 -- | Render a single station ID row with audio player
 renderStationIdRow :: StorageBackend -> StationIds.StationIdWithCreator -> Lucid.Html ()

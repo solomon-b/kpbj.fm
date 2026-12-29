@@ -79,8 +79,7 @@ template appBaseUrl invitations = Dashboard.page (Dashboard.TopBar mempty newInv
                   ColumnHeader "Expires" AlignLeft,
                   ColumnHeader "" AlignCenter
                 ],
-              itcNextPageUrl = Nothing,
-              itcPaginationConfig = Nothing
+              itcPager = Nothing
             }
           (mapM_ (renderInvitationRow appBaseUrl) invitations)
 

@@ -7,9 +7,8 @@ module API.Dashboard.Users.Get.HandlerSpec where
 import API.Dashboard.Users.Get.Handler (UsersListViewData (..), action)
 import Control.Monad.IO.Class (liftIO)
 import Control.Monad.Trans.Except (runExceptT)
-import Data.Int (Int64)
 import Domain.Types.Filter (Filter (..))
-import Domain.Types.HxRequest (HxRequest (..))
+import Domain.Types.Page (Page (..))
 import Domain.Types.UserSortBy (UserSortBy (..))
 import Effects.Database.Class (MonadDB (..))
 import Effects.Database.Tables.UserMetadata qualified as UserMetadata
@@ -46,14 +45,13 @@ test_singleViewer cfg = do
       pure (viewerModel, viewerMeta)
     (viewerModel, viewerMeta) <- liftIO $ expectSetupRight dbResult
 
-    result <- runExceptT $ action viewerModel viewerMeta Nothing Nothing Nothing Nothing IsNotHxRequest
+    result <- runExceptT $ action viewerModel viewerMeta Nothing Nothing Nothing Nothing
 
     liftIO $ case result of
       Left err -> expectationFailure $ "Expected Right but got Left: " <> show err
       Right vd -> do
         -- The viewer themselves will appear in the list, so just check it succeeds
-        vd.ulvPage `shouldBe` 1
-        vd.ulvIsAppendRequest `shouldBe` False
+        pageNumber vd.ulvPage `shouldBe` 1
 
 -- | Inserting users causes them to appear in the list.
 test_returnsUsers :: TestDBConfig -> IO ()
@@ -67,11 +65,11 @@ test_returnsUsers cfg = do
       pure (viewerModel, viewerMeta)
     (viewerModel, viewerMeta) <- liftIO $ expectSetupRight dbResult
 
-    result <- runExceptT $ action viewerModel viewerMeta Nothing Nothing Nothing Nothing IsNotHxRequest
+    result <- runExceptT $ action viewerModel viewerMeta Nothing Nothing Nothing Nothing
 
     liftIO $ case result of
       Left err -> expectationFailure $ "Expected Right but got Left: " <> show err
-      Right vd -> length vd.ulvUsers `shouldSatisfy` (>= 2)
+      Right vd -> length (pageItems vd.ulvPage) `shouldSatisfy` (>= 2)
 
 -- | No page param defaults to page 1.
 test_defaultsToPageOne :: TestDBConfig -> IO ()
@@ -83,11 +81,11 @@ test_defaultsToPageOne cfg = do
       pure (viewerModel, viewerMeta)
     (viewerModel, viewerMeta) <- liftIO $ expectSetupRight dbResult
 
-    result <- runExceptT $ action viewerModel viewerMeta Nothing Nothing Nothing Nothing IsNotHxRequest
+    result <- runExceptT $ action viewerModel viewerMeta Nothing Nothing Nothing Nothing
 
     liftIO $ case result of
       Left err -> expectationFailure $ "Expected Right but got Left: " <> show err
-      Right vd -> vd.ulvPage `shouldBe` (1 :: Int64)
+      Right vd -> pageNumber vd.ulvPage `shouldBe` 1
 
 -- | Role filter limits results to matching role only.
 test_roleFilter :: TestDBConfig -> IO ()
@@ -104,14 +102,14 @@ test_roleFilter cfg = do
     (viewerModel, viewerMeta) <- liftIO $ expectSetupRight dbResult
 
     let hostFilter = Just (Filter (Just UserMetadata.Host))
-    result <- runExceptT $ action viewerModel viewerMeta Nothing Nothing hostFilter Nothing IsNotHxRequest
+    result <- runExceptT $ action viewerModel viewerMeta Nothing Nothing hostFilter Nothing
 
     liftIO $ case result of
       Left err -> expectationFailure $ "Expected Right but got Left: " <> show err
       Right vd -> do
         vd.ulvRoleFilter `shouldBe` Just UserMetadata.Host
         -- All returned users should be hosts
-        all (\u -> u.uwmUserRole == UserMetadata.Host) vd.ulvUsers `shouldBe` True
+        all (\u -> u.uwmUserRole == UserMetadata.Host) (pageItems vd.ulvPage) `shouldBe` True
 
 -- | Action always returns Right for valid inputs.
 test_returnsRight :: TestDBConfig -> IO ()
@@ -123,7 +121,7 @@ test_returnsRight cfg = do
       pure (viewerModel, viewerMeta)
     (viewerModel, viewerMeta) <- liftIO $ expectSetupRight dbResult
 
-    result <- runExceptT $ action viewerModel viewerMeta Nothing Nothing Nothing (Just (Filter (Just JoinDateNewest))) IsNotHxRequest
+    result <- runExceptT $ action viewerModel viewerMeta Nothing Nothing Nothing (Just (Filter (Just JoinDateNewest)))
 
     liftIO $ case result of
       Left err -> expectationFailure $ "Expected Right but got Left: " <> show err
