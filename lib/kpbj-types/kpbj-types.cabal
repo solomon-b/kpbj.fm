@@ -57,6 +57,7 @@ library
     Domain.Types.Limit
     Domain.Types.Offset
     Domain.Types.Origin
+    Domain.Types.Page
     Domain.Types.PageNumber
     Domain.Types.PostStatus
     Domain.Types.Recurrence
