@@ -7,6 +7,7 @@ import Control.Monad.IO.Class (liftIO)
 import Control.Monad.Trans.Except (runExceptT)
 import Data.Int (Int64)
 import Data.Text (Text)
+import Domain.Types.Page (Page (..))
 import Domain.Types.PageNumber (PageNumber (..))
 import Effects.Database.Class (MonadDB (..))
 import Effects.Database.Tables.EphemeralUploads qualified as EphemeralUploads
@@ -59,7 +60,7 @@ test_emptyListOnFreshDB cfg = do
 
     liftIO $ case result of
       Left err -> expectationFailure $ "Expected Right but got Left: " <> show err
-      Right vd -> ulvEphemeralUploads vd `shouldBe` []
+      Right vd -> pageItems (ulvPage vd) `shouldBe` []
 
 test_returnsUploadOnInsert :: TestDBConfig -> IO ()
 test_returnsUploadOnInsert cfg = do
@@ -76,7 +77,7 @@ test_returnsUploadOnInsert cfg = do
 
     liftIO $ case result of
       Left err -> expectationFailure $ "Expected Right but got Left: " <> show err
-      Right vd -> length (ulvEphemeralUploads vd) `shouldBe` 1
+      Right vd -> length (pageItems (ulvPage vd)) `shouldBe` 1
 
 test_paginationDefaultsToPageOne :: TestDBConfig -> IO ()
 test_paginationDefaultsToPageOne cfg = do
@@ -91,4 +92,4 @@ test_paginationDefaultsToPageOne cfg = do
 
     liftIO $ case result of
       Left err -> expectationFailure $ "Expected Right but got Left: " <> show err
-      Right vd -> ulvPage vd `shouldBe` PageNumber 1
+      Right vd -> pageNumber (ulvPage vd) `shouldBe` PageNumber 1

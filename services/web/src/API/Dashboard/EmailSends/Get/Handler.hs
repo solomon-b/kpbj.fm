@@ -5,8 +5,7 @@ module API.Dashboard.EmailSends.Get.Handler (handler) where
 
 --------------------------------------------------------------------------------
 
-import API.Dashboard.EmailSends.Get.Templates.ItemsFragment (renderItemsFragment)
-import API.Dashboard.EmailSends.Get.Templates.Page (Filters (..), template)
+import API.Dashboard.EmailSends.Get.Templates.Page (Filters (..), itemsFragment, template)
 import API.Links (apiLinks)
 import API.Types
 import App.Auth.Roles (RoleAuth, Satisfies (..))
@@ -14,16 +13,19 @@ import App.Dashboard.ShowContext (ShowContext (..))
 import App.Dashboard.Template (renderDashboardPage)
 import App.Handler.Error (handleHtmlErrors, throwDatabaseError)
 import App.Monad (AppM)
+import App.Pagination (isAppendRequest)
 import Component.DashboardFrame (DashboardNav (..))
 import Component.Flash (FlashMessage)
 import Control.Monad.IO.Class (liftIO)
 import Control.Monad.Trans (lift)
-import Data.Int (Int64)
 import Data.Maybe (fromMaybe)
 import Data.Text (Text)
 import Data.Text qualified as Text
 import Data.Time (getCurrentTime)
-import Domain.Types.HxRequest (HxRequest (..), foldHxReq)
+import Domain.Types.HxRequest (HxRequest, foldHxReq)
+import Domain.Types.Limit (Limit)
+import Domain.Types.Page (pageWindow, paginate)
+import Domain.Types.PageNumber (PageNumber)
 import Effects.Database.Execute (execQuery)
 import Effects.Database.Tables.EmailSends qualified as EmailSends
 import Effects.Database.Tables.UserMetadata (UserRole (..))
@@ -33,7 +35,7 @@ import Utils (fromRightM)
 --------------------------------------------------------------------------------
 
 -- | Number of sends per page.
-pageSize :: Int64
+pageSize :: Limit
 pageSize = 50
 
 -- | Handler for GET /dashboard/email-sends.
@@ -44,7 +46,7 @@ handler ::
   Maybe Text ->
   Maybe Text ->
   Maybe Text ->
-  Maybe Int64 ->
+  Maybe PageNumber ->
   AppM (Lucid.Html ())
 handler (Satisfies _ auth) mFlash (foldHxReq -> hxRequest) mLabelRaw mStatusRaw mSearchRaw mPage =
   handleHtmlErrors "Email sends list" apiLinks.rootGet $ do
@@ -55,16 +57,14 @@ handler (Satisfies _ auth) mFlash (foldHxReq -> hxRequest) mLabelRaw mStatusRaw 
               fSearch = normalizeText mSearchRaw
             }
         page = max 1 (fromMaybe 1 mPage)
-        offset = (page - 1) * pageSize
-        isAppendRequest = hxRequest == IsHxRequest && page > 1
+        (limit, offset) = pageWindow pageSize page
 
-    sends <- fromRightM throwDatabaseError $ execQuery (EmailSends.getPage filters.fLabel filters.fStatus filters.fSearch pageSize offset)
-    total <- fromRightM throwDatabaseError $ execQuery (EmailSends.countAll filters.fLabel filters.fStatus filters.fSearch)
+    rows <- fromRightM throwDatabaseError $ execQuery (EmailSends.getPage filters.fLabel filters.fStatus filters.fSearch (fromIntegral limit) (fromIntegral offset))
 
-    let hasMore = total > page * pageSize
+    let sends = paginate pageSize page rows
 
-    if isAppendRequest
-      then pure $ renderItemsFragment sends page hasMore filters
+    if isAppendRequest hxRequest page
+      then pure $ itemsFragment filters sends
       else do
         now <- liftIO getCurrentTime
         counts <- fromRightM throwDatabaseError $ execQuery (EmailSends.getCounts now)
@@ -76,7 +76,7 @@ handler (Satisfies _ auth) mFlash (foldHxReq -> hxRequest) mLabelRaw mStatusRaw 
             auth.raMetadata
             NoShow
             NavEmailSends
-            (template counts labels filters sends page hasMore)
+            (template counts labels filters sends)
 
 -- | Drop a filter value that is empty or only white space.
 normalizeText :: Maybe Text -> Maybe Text

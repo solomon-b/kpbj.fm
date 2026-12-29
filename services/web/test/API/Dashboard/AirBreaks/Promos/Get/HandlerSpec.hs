@@ -6,6 +6,7 @@ import API.Dashboard.AirBreaks.Promos.Get.Handler (PromoListViewData (..), actio
 import Control.Monad.IO.Class (liftIO)
 import Control.Monad.Trans.Except (runExceptT)
 import Data.Map.Strict qualified as Map
+import Domain.Types.Page (Page (..))
 import Domain.Types.PageNumber (PageNumber (..))
 import Effects.Database.Class (MonadDB (..))
 import Effects.Database.Tables.BreakItems qualified as BreakItems
@@ -44,9 +45,9 @@ test_listsForStaff cfg = do
     result <- runExceptT (action Nothing)
     liftIO $ case result of
       Right vd -> do
-        map BreakItems.bimId (plvPromos vd) `shouldBe` [promoId]
+        map BreakItems.bimId (pageItems (plvPage vd)) `shouldBe` [promoId]
         Map.keys (plvShowsById vd) `shouldBe` [showId]
-        plvHasMore vd `shouldBe` False
+        pageNext (plvPage vd) `shouldBe` Nothing
       Left err -> expectationFailure $ "Expected the list, got " <> show err
 
 -- | Page 1 lists the pending promo before the approved promo, although the
@@ -68,7 +69,7 @@ test_pendingOnFirstPageOnly cfg = do
     secondPage <- runExceptT (action (Just (PageNumber 2)))
     liftIO $ case (firstPage, secondPage) of
       (Right first, Right second) -> do
-        map BreakItems.bimId (plvPromos first) `shouldBe` [pendingId, approvedId]
-        map BreakItems.bimId (plvPromos second) `shouldBe` []
+        map BreakItems.bimId (pageItems (plvPage first)) `shouldBe` [pendingId, approvedId]
+        map BreakItems.bimId (pageItems (plvPage second)) `shouldBe` []
       (Left err, _) -> expectationFailure $ "Expected page 1, got " <> show err
       (_, Left err) -> expectationFailure $ "Expected page 2, got " <> show err

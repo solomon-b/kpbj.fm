@@ -3,10 +3,10 @@ module API.Dashboard.Users.Get.Route where
 --------------------------------------------------------------------------------
 
 import App.Flash (ReadFlash)
-import Data.Int (Int64)
 import Data.Text (Text)
 import Domain.Types.Filter (Filter)
 import Domain.Types.HxRequest (HxRequest)
+import Domain.Types.PageNumber (PageNumber)
 import Domain.Types.UserSortBy (UserSortBy)
 import Effects.Database.Tables.UserMetadata qualified as UserMetadata
 import Lucid qualified
@@ -21,7 +21,7 @@ import Text.HTML (HTML)
 type Route =
   "dashboard"
     :> "users"
-    :> Servant.QueryParam "page" Int64
+    :> Servant.QueryParam "page" PageNumber
     :> Servant.QueryParam "q" (Filter Text)
     :> Servant.QueryParam "role" (Filter UserMetadata.UserRole)
     :> Servant.QueryParam "sort" (Filter UserSortBy)

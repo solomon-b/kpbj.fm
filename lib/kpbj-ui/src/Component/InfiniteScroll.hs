@@ -15,7 +15,7 @@ module Component.InfiniteScroll
     cardGrid,
 
     -- * Sentinel Element
-    renderSentinel,
+    sentinelAttributes,
 
     -- * Loading Indicator
     renderLoadingIndicator,
@@ -74,14 +74,25 @@ feedItems pager items = do
 feedSentinel :: Text -> Lucid.Html ()
 feedSentinel nextPageUrl =
   Lucid.div_
-    [ Lucid.id_ "load-more-sentinel",
-      hxGet_ nextPageUrl,
-      hxTrigger_ "revealed",
-      hxSwap_ "outerHTML",
-      hxIndicator_ "#loading-indicator",
-      class_ $ base ["h-1", "col-span-full"] -- Span all grid columns to avoid blank spots
-    ]
+    -- The sentinel spans all grid columns, so it leaves no blank spot.
+    (sentinelAttributes nextPageUrl <> [class_ $ base ["h-1", "col-span-full"]])
     mempty
+
+-- | The attributes that make an element a sentinel. When the element comes
+-- into view, it requests the URL, and the response replaces the element.
+--
+-- 'feed' puts them on a @div@. A table puts them on a row.
+sentinelAttributes ::
+  -- | URL of the next page of items
+  Text ->
+  [Lucid.Attributes]
+sentinelAttributes nextPageUrl =
+  [ Lucid.id_ "load-more-sentinel",
+    hxGet_ nextPageUrl,
+    hxTrigger_ "revealed",
+    hxSwap_ "outerHTML",
+    hxIndicator_ "#loading-indicator"
+  ]
 
 -- | The message of a public list that has no items.
 emptyFeed ::
@@ -104,33 +115,6 @@ cardGrid = class_ $ do
   desktop ["grid-cols-3"]
 
 --------------------------------------------------------------------------------
-
--- | Render the sentinel element that triggers infinite scroll.
---
--- The sentinel uses HTMX's 'revealed' trigger which fires when the element
--- enters the viewport. Each response should include a new sentinel with the
--- updated next page URL to create a chain of automatic loading.
---
--- Example:
---
--- > renderSentinel "/blog?page=2" "#blog-posts-list"
-renderSentinel ::
-  -- | URL for the next page of items
-  Text ->
-  -- | CSS selector for the container to append items to
-  Text ->
-  Lucid.Html ()
-renderSentinel nextPageUrl targetSelector =
-  Lucid.div_
-    [ Lucid.id_ "load-more-sentinel",
-      hxGet_ nextPageUrl,
-      hxTrigger_ "revealed",
-      hxTarget_ targetSelector,
-      hxSwap_ "beforeend",
-      hxIndicator_ "#loading-indicator",
-      class_ $ base ["h-1", "col-span-full"] -- Span all grid columns to avoid blank spots
-    ]
-    mempty
 
 -- | Render the loading indicator shown during HTMX requests.
 --

@@ -7,6 +7,7 @@ import Control.Monad.IO.Class (liftIO)
 import Control.Monad.Trans.Except (runExceptT)
 import Data.Int (Int64)
 import Data.Text (Text)
+import Domain.Types.Page (Page (..))
 import Domain.Types.PageNumber (PageNumber (..))
 import Effects.Database.Class (MonadDB (..))
 import Effects.Database.Tables.StationIds qualified as StationIds
@@ -60,7 +61,7 @@ test_emptyListOnFreshDB cfg = do
 
     liftIO $ case result of
       Left err -> expectationFailure $ "Expected Right but got Left: " <> show err
-      Right vd -> sivStationIds vd `shouldBe` []
+      Right vd -> pageItems (sivPage vd) `shouldBe` []
 
 test_returnsStationIdOnInsert :: TestDBConfig -> IO ()
 test_returnsStationIdOnInsert cfg = do
@@ -77,7 +78,7 @@ test_returnsStationIdOnInsert cfg = do
 
     liftIO $ case result of
       Left err -> expectationFailure $ "Expected Right but got Left: " <> show err
-      Right vd -> length (sivStationIds vd) `shouldBe` 1
+      Right vd -> length (pageItems (sivPage vd)) `shouldBe` 1
 
 test_paginationDefaultsToPageOne :: TestDBConfig -> IO ()
 test_paginationDefaultsToPageOne cfg = do
@@ -94,4 +95,4 @@ test_paginationDefaultsToPageOne cfg = do
 
     liftIO $ case result of
       Left err -> expectationFailure $ "Expected Right but got Left: " <> show err
-      Right vd -> sivPage vd `shouldBe` PageNumber 1
+      Right vd -> pageNumber (sivPage vd) `shouldBe` PageNumber 1

@@ -3,6 +3,7 @@
 
 module API.Dashboard.Shows.Slug.Episodes.Get.Templates.Page
   ( template,
+    itemsFragment,
   )
 where
 
@@ -12,22 +13,24 @@ import API.Dashboard.Shows.Slug.Episodes.Get.Templates.EpisodeRow (renderEpisode
 import API.Links (dashboardShowEpisodesLinks)
 import API.Types
 import App.Dashboard.Page qualified as Dashboard
+import App.Pagination (pager)
 import Component.Card qualified as Card
+import Component.Pager (Pager)
 import Component.Table
   ( ColumnAlign (..),
     ColumnHeader (..),
     IndexTableConfig (..),
-    PaginationConfig (..),
     renderIndexTable,
+    renderTableFragment,
   )
 import Component.TopBar qualified as TopBar
-import Data.Int (Int64)
 import Data.String.Interpolate (i)
 import Data.Text qualified as Text
 import Data.Text.Display (display)
 import Data.Time.Format (defaultTimeLocale, formatTime)
 import Design (base, class_)
 import Design.Tokens qualified as Tokens
+import Domain.Types.Page (Page (..))
 import Effects.Database.Tables.Episodes qualified as Episodes
 import Effects.Database.Tables.ShowSchedule qualified as ShowSchedule
 import Effects.Database.Tables.Shows qualified as Shows
@@ -44,19 +47,26 @@ import Servant.Links qualified as Links
 template ::
   UserMetadata.Model ->
   Shows.Model ->
-  [Episodes.Model] ->
+  Page Episodes.Model ->
   [ShowSchedule.ScheduleTemplate Result] ->
   Maybe ShowSchedule.UpcomingShowDate ->
-  Int64 ->
-  Bool ->
   Dashboard.Page
-template userMeta showModel episodes schedules nextShow currentPage hasMore =
+template userMeta showModel page schedules nextShow =
   Dashboard.page
     ( Dashboard.TopBar
-        (renderSummary userMeta episodes schedules nextShow)
+        (renderSummary userMeta (pageItems page) schedules nextShow)
         (renderNewEpisodeButton showModel)
     )
-    (renderEpisodesSection userMeta showModel episodes currentPage hasMore)
+    (renderEpisodesSection userMeta showModel page)
+
+-- | The response to a scroll request: the episode rows of one page, then the
+-- sentinel row or the end row.
+itemsFragment :: UserMetadata.Model -> Shows.Model -> Page Episodes.Model -> Lucid.Html ()
+itemsFragment userMeta showModel page =
+  renderTableFragment
+    (length episodesHeaders)
+    (episodesPager showModel page)
+    (episodeRows userMeta showModel page)
 
 -- | The button that opens the new episode form.
 renderNewEpisodeButton :: Shows.Model -> Lucid.Html ()
@@ -93,37 +103,39 @@ scheduleInfo (firstSchedule : rest) =
    in Lucid.toHtml $ dayText <> " " <> timeRange
 
 -- | Episodes table section
-renderEpisodesSection :: UserMetadata.Model -> Shows.Model -> [Episodes.Model] -> Int64 -> Bool -> Lucid.Html ()
-renderEpisodesSection userMeta showModel episodes currentPage hasMore = do
+renderEpisodesSection :: UserMetadata.Model -> Shows.Model -> Page Episodes.Model -> Lucid.Html ()
+renderEpisodesSection userMeta showModel page = do
   Card.section Card.TablePanel [] $
-    case episodes of
+    case pageItems page of
       [] ->
         renderEmptyState
       _ ->
         renderIndexTable
           IndexTableConfig
             { itcBodyId = "episodes-table-body",
-              itcHeaders =
-                [ ColumnHeader "EPISODE" AlignLeft,
-                  ColumnHeader "SCHEDULED" AlignLeft,
-                  ColumnHeader "STATUS" AlignLeft,
-                  ColumnHeader "ACTIONS" AlignRight
-                ],
-              itcNextPageUrl = if hasMore then Just [i|/#{nextPageUrl}|] else Nothing,
-              itcPaginationConfig =
-                Just
-                  PaginationConfig
-                    { pcPrevPageUrl = if currentPage > 1 then Just [i|/#{prevPageUrl}|] else Nothing,
-                      pcNextPageUrl = if hasMore then Just [i|/#{nextPageUrl}|] else Nothing,
-                      pcCurrentPage = currentPage
-                    }
+              itcHeaders = episodesHeaders,
+              itcPager = Just (episodesPager showModel page)
             }
-          (mapM_ (renderEpisodeTableRow userMeta showModel) episodes)
-  where
-    nextPageUrl :: Links.URI
-    nextPageUrl = Links.linkURI $ dashboardShowEpisodesLinks.list showModel.slug (Just (currentPage + 1))
-    prevPageUrl :: Links.URI
-    prevPageUrl = Links.linkURI $ dashboardShowEpisodesLinks.list showModel.slug (Just (currentPage - 1))
+          (episodeRows userMeta showModel page)
+
+-- | The column headers of the episodes table.
+episodesHeaders :: [ColumnHeader]
+episodesHeaders =
+  [ ColumnHeader "EPISODE" AlignLeft,
+    ColumnHeader "SCHEDULED" AlignLeft,
+    ColumnHeader "STATUS" AlignLeft,
+    ColumnHeader "ACTIONS" AlignRight
+  ]
+
+-- | The rows of the episodes on the page.
+episodeRows :: UserMetadata.Model -> Shows.Model -> Page Episodes.Model -> Lucid.Html ()
+episodeRows userMeta showModel = mapM_ (renderEpisodeTableRow userMeta showModel)
+
+-- | The pager of the episodes list. Each page link keeps the show.
+episodesPager :: Shows.Model -> Page a -> Pager
+episodesPager showModel =
+  pager $ \number ->
+    dashboardShowEpisodesLinks.list showModel.slug (Just number)
 
 -- | Empty state when no episodes exist
 renderEmptyState :: Lucid.Html ()

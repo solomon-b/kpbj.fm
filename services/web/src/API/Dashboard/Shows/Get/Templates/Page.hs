@@ -4,9 +4,10 @@
 
 module API.Dashboard.Shows.Get.Templates.Page
   ( template,
+    itemsFragment,
     renderShowRow,
 
-    -- * Re-exports for ItemsFragment
+    -- * Types
     IsAdmin,
   )
 where
@@ -16,28 +17,30 @@ where
 import API.Links (dashboardShowsLinks, rootLink)
 import API.Types (DashboardShowsRoutes (..))
 import App.Dashboard.Page qualified as Dashboard
+import App.Pagination (pager)
 import Component.Badge qualified as Badge
 import Component.Button ((&))
 import Component.Button qualified as Button
 import Component.Card qualified as Card
+import Component.Pager (Pager)
 import Component.Table
   ( ColumnAlign (..),
     ColumnHeader (..),
     IndexTableConfig (..),
-    PaginationConfig (..),
     clickableCellAttrs,
     renderIndexTable,
+    renderTableFragment,
   )
 import Component.TopBar (Option (..))
 import Component.TopBar qualified as TopBar
 import Control.Monad (when)
-import Data.Int (Int64)
 import Data.Maybe (isNothing)
 import Data.String.Interpolate (i)
 import Data.Text (Text)
 import Design (base, class_)
 import Design.Tokens qualified as Tokens
 import Domain.Types.Filter (Filter (..))
+import Domain.Types.Page (Page (..))
 import Effects.Database.Tables.Shows qualified as Shows
 import Lucid qualified
 import Lucid.HTMX
@@ -70,42 +73,61 @@ filtersUI queryFilter statusFilter deletedView =
 template ::
   IsAdmin ->
   Bool ->
-  [Shows.ShowWithHostInfo] ->
-  Int64 ->
-  Bool ->
+  Page Shows.ShowWithHostInfo ->
   Maybe Text ->
   Maybe Shows.Status ->
   Dashboard.Page
-template isAdmin deletedView theShowList currentPage hasMore maybeQuery maybeStatusFilter = Dashboard.page (Dashboard.TopBar (filtersUI maybeQuery maybeStatusFilter deletedView) newShowButton) $ do
+template isAdmin deletedView page maybeQuery maybeStatusFilter = Dashboard.page (Dashboard.TopBar (filtersUI maybeQuery maybeStatusFilter deletedView) newShowButton) $ do
   -- Shows table or empty state
   Card.section Card.TablePanel [Tokens.mb8] $
-    if null theShowList
+    if null (pageItems page)
       then renderEmptyState deletedView maybeQuery
       else
         renderIndexTable
           IndexTableConfig
             { itcBodyId = "shows-table-body",
-              itcHeaders =
-                [ ColumnHeader "Title" AlignLeft,
-                  ColumnHeader "Status" AlignLeft,
-                  ColumnHeader "Hosts" AlignLeft,
-                  ColumnHeader "" AlignCenter
-                ],
-              itcNextPageUrl = if hasMore then Just [i|/#{nextPageUrl}|] else Nothing,
-              itcPaginationConfig =
-                Just
-                  PaginationConfig
-                    { pcPrevPageUrl = if currentPage > 1 then Just [i|/#{prevPageUrl}|] else Nothing,
-                      pcNextPageUrl = if hasMore then Just [i|/#{nextPageUrl}|] else Nothing,
-                      pcCurrentPage = currentPage
-                    }
+              itcHeaders = showsHeaders,
+              itcPager = Just (showsPager deletedView maybeQuery maybeStatusFilter page)
             }
-          (mapM_ (renderShowRow isAdmin deletedView) theShowList)
-  where
-    nextPageUrl :: Links.URI
-    nextPageUrl = Links.linkURI $ dashboardShowsLinks.list (Just (currentPage + 1)) (Just (Filter maybeQuery)) (Just (Filter maybeStatusFilter)) deletedView
-    prevPageUrl :: Links.URI
-    prevPageUrl = Links.linkURI $ dashboardShowsLinks.list (Just (currentPage - 1)) (Just (Filter maybeQuery)) (Just (Filter maybeStatusFilter)) deletedView
+          (showRows isAdmin deletedView page)
+
+-- | The response to a scroll request: the show rows of one page, then the
+-- sentinel row or the end row.
+itemsFragment ::
+  IsAdmin ->
+  Bool ->
+  Page Shows.ShowWithHostInfo ->
+  Maybe Text ->
+  Maybe Shows.Status ->
+  Lucid.Html ()
+itemsFragment isAdmin deletedView page maybeQuery maybeStatusFilter =
+  renderTableFragment
+    (length showsHeaders)
+    (showsPager deletedView maybeQuery maybeStatusFilter page)
+    (showRows isAdmin deletedView page)
+
+-- | The column headers of the shows table.
+showsHeaders :: [ColumnHeader]
+showsHeaders =
+  [ ColumnHeader "Title" AlignLeft,
+    ColumnHeader "Status" AlignLeft,
+    ColumnHeader "Hosts" AlignLeft,
+    ColumnHeader "" AlignCenter
+  ]
+
+-- | The rows of the shows on the page.
+showRows :: IsAdmin -> Bool -> Page Shows.ShowWithHostInfo -> Lucid.Html ()
+showRows isAdmin deletedView = mapM_ (renderShowRow isAdmin deletedView)
+
+-- | The pager of the shows list. Each page link keeps the filters.
+showsPager :: Bool -> Maybe Text -> Maybe Shows.Status -> Page a -> Pager
+showsPager deletedView maybeQuery maybeStatusFilter =
+  pager $ \number ->
+    dashboardShowsLinks.list
+      (Just number)
+      (Just (Filter maybeQuery))
+      (Just (Filter maybeStatusFilter))
+      deletedView
 
 renderShowRow :: IsAdmin -> Bool -> Shows.ShowWithHostInfo -> Lucid.Html ()
 renderShowRow isAdmin deletedView showInfo =

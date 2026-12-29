@@ -5,8 +5,7 @@ module API.Dashboard.AirBreaks.StationIds.Get.Handler (handler, action, StationI
 
 --------------------------------------------------------------------------------
 
-import API.Dashboard.AirBreaks.StationIds.Get.Templates.ItemsFragment (renderItemsFragment)
-import API.Dashboard.AirBreaks.StationIds.Get.Templates.Page (template)
+import API.Dashboard.AirBreaks.StationIds.Get.Templates.Page (itemsFragment, template)
 import API.Links (apiLinks)
 import API.Types
 import App.Auth.Roles (RoleAuth, Satisfies (..))
@@ -14,6 +13,7 @@ import App.Dashboard.ShowContext (ShowContext (..))
 import App.Dashboard.Template (renderDashboardPage)
 import App.Handler.Error (HandlerError, handleHtmlErrors, throwDatabaseError)
 import App.Monad (AppM)
+import App.Pagination (isAppendRequest)
 import Component.DashboardFrame (DashboardNav (..))
 import Component.Flash (FlashMessage)
 import Control.Monad.Reader (asks)
@@ -21,10 +21,11 @@ import Control.Monad.Trans (lift)
 import Control.Monad.Trans.Except (ExceptT)
 import Data.Has qualified as Has
 import Data.Maybe (fromMaybe)
-import Domain.Types.HxRequest (HxRequest (..), foldHxReq)
+import Domain.Types.HxRequest (HxRequest, foldHxReq)
 import Domain.Types.Limit (Limit)
 import Domain.Types.Offset (Offset)
-import Domain.Types.PageNumber (PageNumber (..))
+import Domain.Types.Page (Page (..), pageWindow, paginate)
+import Domain.Types.PageNumber (PageNumber)
 import Domain.Types.StorageBackend (StorageBackend)
 import Effects.Database.Execute (execQuery)
 import Effects.Database.Tables.StationIds qualified as StationIds
@@ -44,11 +45,10 @@ handler ::
 handler maybePage (Satisfies _ auth) mFlash (foldHxReq -> hxRequest) =
   handleHtmlErrors "Station IDs list" apiLinks.rootGet $ do
     vd <- action auth.raMetadata maybePage
-    let isAppendRequest = hxRequest == IsHxRequest && vd.sivPage > PageNumber 1
-    if isAppendRequest
-      then pure $ renderItemsFragment vd.sivBackend vd.sivStationIds vd.sivPage vd.sivHasMore
+    if isAppendRequest hxRequest vd.sivPage.pageNumber
+      then pure $ itemsFragment vd.sivBackend vd.sivPage
       else do
-        let stationIdsTemplate = template vd.sivBackend vd.sivStationIds vd.sivPage vd.sivHasMore vd.sivUserMetadata
+        let stationIdsTemplate = template vd.sivBackend vd.sivPage vd.sivUserMetadata
         lift $ renderDashboardPage hxRequest mFlash vd.sivUserMetadata NoShow NavStationIds stationIdsTemplate
 
 --------------------------------------------------------------------------------
@@ -57,9 +57,7 @@ handler maybePage (Satisfies _ auth) mFlash (foldHxReq -> hxRequest) =
 data StationIdsViewData = StationIdsViewData
   { sivUserMetadata :: UserMetadata.Model,
     sivBackend :: StorageBackend,
-    sivStationIds :: [StationIds.StationIdWithCreator],
-    sivPage :: PageNumber,
-    sivHasMore :: Bool
+    sivPage :: Page StationIds.StationIdWithCreator
   }
 
 -- | Business logic: pagination and station ID fetching.
@@ -72,26 +70,21 @@ action userMetadata maybePage = do
   backend <- asks (Has.getter @StorageBackend)
 
   -- 2. Set up pagination
-  let page@(PageNumber pageNum) = fromMaybe (PageNumber 1) maybePage
-      limit = 20 :: Limit
-      offset = fromIntegral $ (pageNum - 1) * fromIntegral limit :: Offset
+  let page = fromMaybe 1 maybePage
+      pageSize = 20 :: Limit
+      (limit, offset) = pageWindow pageSize page
 
-  -- 3. Fetch station IDs (limit + 1 to detect more)
+  -- 3. Fetch station IDs (the limit is one more than the page size)
   allStationIds <- fetchStationIds limit offset
-
-  let stationIds = take (fromIntegral limit) allStationIds
-      hasMore = length allStationIds > fromIntegral limit
 
   pure
     StationIdsViewData
       { sivUserMetadata = userMetadata,
         sivBackend = backend,
-        sivStationIds = stationIds,
-        sivPage = page,
-        sivHasMore = hasMore
+        sivPage = paginate pageSize page allStationIds
       }
 
 fetchStationIds :: Limit -> Offset -> ExceptT HandlerError AppM [StationIds.StationIdWithCreator]
 fetchStationIds limit offset =
   fromRightM throwDatabaseError $
-    execQuery (StationIds.getAllStationIds (limit + 1) offset)
+    execQuery (StationIds.getAllStationIds limit offset)

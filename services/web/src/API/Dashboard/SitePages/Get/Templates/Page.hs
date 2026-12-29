@@ -48,8 +48,7 @@ template pages = do
                   ColumnHeader "Last Updated" AlignLeft,
                   ColumnHeader "" AlignCenter
                 ],
-              itcNextPageUrl = Nothing,
-              itcPaginationConfig = Nothing
+              itcPager = Nothing
             }
           (mapM_ renderPageRow pages)
 

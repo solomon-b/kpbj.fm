@@ -8,6 +8,7 @@ import API.Dashboard.Events.Get.Handler (EventListViewData (..), action)
 import App.Handler.Error ()
 import Control.Monad.IO.Class (liftIO)
 import Control.Monad.Trans.Except (runExceptT)
+import Domain.Types.Page (Page (..))
 import Domain.Types.Slug qualified as Slug
 import Effects.Database.Class (MonadDB (..))
 import Effects.Database.Tables.Events qualified as Events
@@ -34,7 +35,7 @@ spec =
 --------------------------------------------------------------------------------
 --------------------------------------------------------------------------------
 
--- | Staff user on an empty DB gets an empty elvEvents list.
+-- | Staff user on an empty DB gets an empty page of events.
 test_emptyListOnFreshDB :: TestDBConfig -> IO ()
 test_emptyListOnFreshDB cfg = do
   userInsert <- mkUserInsert "ev-get-empty" UserMetadata.Staff
@@ -49,9 +50,9 @@ test_emptyListOnFreshDB cfg = do
 
     liftIO $ case result of
       Left err -> expectationFailure $ "Expected Right but got Left: " <> show err
-      Right vd -> vd.elvEvents `shouldBe` []
+      Right vd -> pageItems vd.elvPage `shouldBe` []
 
--- | After inserting an event, it appears in the elvEvents list.
+-- | After inserting an event, it appears in the page of events.
 test_returnsEventOnInsert :: TestDBConfig -> IO ()
 test_returnsEventOnInsert cfg = do
   userInsert <- mkUserInsert "ev-get-insert" UserMetadata.Staff
@@ -83,7 +84,7 @@ test_returnsEventOnInsert cfg = do
     liftIO $ case result of
       Left err -> expectationFailure $ "Expected Right but got Left: " <> show err
       Right vd -> do
-        let eventIds = map Events.emId vd.elvEvents
+        let eventIds = map Events.emId (pageItems vd.elvPage)
         elem eventId eventIds `shouldBe` True
 
 -- | When maybePage is Nothing, elvPage is set to 1.
@@ -101,4 +102,4 @@ test_paginationDefaults cfg = do
 
     liftIO $ case result of
       Left err -> expectationFailure $ "Expected Right but got Left: " <> show err
-      Right vd -> vd.elvPage `shouldBe` 1
+      Right vd -> pageNumber vd.elvPage `shouldBe` 1

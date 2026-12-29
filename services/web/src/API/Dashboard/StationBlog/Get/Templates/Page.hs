@@ -3,6 +3,7 @@
 
 module API.Dashboard.StationBlog.Get.Templates.Page
   ( template,
+    itemsFragment,
     renderPostRow,
   )
 where
@@ -12,27 +13,29 @@ where
 import API.Links (blogLinks, dashboardStationBlogLinks, rootLink)
 import API.Types
 import App.Dashboard.Page qualified as Dashboard
+import App.Pagination (pager)
 import Component.Badge qualified as Badge
 import Component.Button ((&))
 import Component.Button qualified as Button
 import Component.Card qualified as Card
+import Component.Pager (Pager)
 import Component.Table
   ( ColumnAlign (..),
     ColumnHeader (..),
     IndexTableConfig (..),
-    PaginationConfig (..),
     clickableCellAttrs,
     renderIndexTable,
+    renderTableFragment,
     rowAttrs,
   )
 import Component.TopBar qualified as TopBar
-import Data.Int (Int64)
 import Data.String.Interpolate (i)
 import Data.Text.Display (display)
 import Data.Time (UTCTime, defaultTimeLocale, formatTime)
 import Design (base, class_)
 import Design.Theme qualified as Theme
 import Design.Tokens qualified as Tokens
+import Domain.Types.Page (Page (..))
 import Domain.Types.PostStatus (BlogPostStatus (..))
 import Effects.Database.Tables.BlogPosts qualified as BlogPosts
 import Lucid qualified
@@ -46,41 +49,49 @@ newPostButton =
 
 -- | Station blog posts list template
 template ::
-  [BlogPosts.Model] ->
-  Int64 ->
-  Bool ->
+  Page BlogPosts.Model ->
   Dashboard.Page
-template posts currentPage hasMore = Dashboard.page (Dashboard.TopBar mempty newPostButton) $ do
+template page = Dashboard.page (Dashboard.TopBar mempty newPostButton) $ do
   -- Blog posts table or empty state
   Card.section Card.TablePanel [Tokens.mb8] $
-    if null posts
+    if null (pageItems page)
       then renderEmptyState
       else
         renderIndexTable
           IndexTableConfig
             { itcBodyId = "station-blog-table-body",
-              itcHeaders =
-                [ ColumnHeader "Title" AlignLeft,
-                  ColumnHeader "Status" AlignLeft,
-                  ColumnHeader "Created" AlignLeft,
-                  ColumnHeader "Published" AlignLeft,
-                  ColumnHeader "" AlignCenter
-                ],
-              itcNextPageUrl = if hasMore then Just [i|/#{nextPageUrl}|] else Nothing,
-              itcPaginationConfig =
-                Just
-                  PaginationConfig
-                    { pcPrevPageUrl = if currentPage > 1 then Just [i|/#{prevPageUrl}|] else Nothing,
-                      pcNextPageUrl = if hasMore then Just [i|/#{nextPageUrl}|] else Nothing,
-                      pcCurrentPage = currentPage
-                    }
+              itcHeaders = postsHeaders,
+              itcPager = Just (postsPager page)
             }
-          (mapM_ renderPostRow posts)
-  where
-    nextPageUrl :: Links.URI
-    nextPageUrl = Links.linkURI $ dashboardStationBlogLinks.list (Just (currentPage + 1))
-    prevPageUrl :: Links.URI
-    prevPageUrl = Links.linkURI $ dashboardStationBlogLinks.list (Just (currentPage - 1))
+          (postRows page)
+
+-- | The response to a scroll request: the post rows of one page, then the
+-- sentinel row or the end row.
+itemsFragment :: Page BlogPosts.Model -> Lucid.Html ()
+itemsFragment page =
+  renderTableFragment
+    (length postsHeaders)
+    (postsPager page)
+    (postRows page)
+
+-- | The column headers of the station blog table.
+postsHeaders :: [ColumnHeader]
+postsHeaders =
+  [ ColumnHeader "Title" AlignLeft,
+    ColumnHeader "Status" AlignLeft,
+    ColumnHeader "Created" AlignLeft,
+    ColumnHeader "Published" AlignLeft,
+    ColumnHeader "" AlignCenter
+  ]
+
+-- | The rows of the posts on the page.
+postRows :: Page BlogPosts.Model -> Lucid.Html ()
+postRows = mapM_ renderPostRow
+
+-- | The pager of the station blog list.
+postsPager :: Page a -> Pager
+postsPager =
+  pager $ \number -> dashboardStationBlogLinks.list (Just number)
 
 renderPostRow :: BlogPosts.Model -> Lucid.Html ()
 renderPostRow post =

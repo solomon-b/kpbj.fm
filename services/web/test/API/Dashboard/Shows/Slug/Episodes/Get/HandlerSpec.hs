@@ -9,6 +9,7 @@ import App.Auth.ShowGate (unsafeAuthorizedShow)
 import Control.Monad.IO.Class (liftIO)
 import Control.Monad.Trans.Except (runExceptT)
 import Data.Time (DayOfWeek (..))
+import Domain.Types.Page (Page (..))
 import Effects.Database.Class (MonadDB (..))
 import Effects.Database.Tables.Episodes qualified as Episodes
 import Effects.Database.Tables.ShowSchedule qualified as ShowSchedule
@@ -70,7 +71,7 @@ test_emptyDbReturnsNoEpisodes cfg = do
       Left err -> expectationFailure $ "Expected Right but got Left: " <> show err
       Right vd -> do
         Shows.id (elvSelectedShow vd) `shouldBe` Shows.id showModel
-        elvEpisodes vd `shouldBe` []
+        pageItems (elvPage vd) `shouldBe` []
 
 -- | An episode inserted for a show appears in the list returned by action.
 test_insertedEpisodeAppears :: TestDBConfig -> IO ()
@@ -117,6 +118,6 @@ test_insertedEpisodeAppears cfg = do
     liftIO $ case result of
       Left err -> expectationFailure $ "Expected Right but got Left: " <> show err
       Right vd -> do
-        elvEpisodes vd `shouldSatisfy` (not . null)
-        let episodeIds = map Episodes.id (elvEpisodes vd)
+        pageItems (elvPage vd) `shouldSatisfy` (not . null)
+        let episodeIds = map Episodes.id (pageItems (elvPage vd))
         episodeIds `shouldSatisfy` elem (Episodes.id episodeModel)

@@ -63,8 +63,7 @@ template page revisions = do
                   ColumnHeader "Date" AlignLeft,
                   ColumnHeader "Summary" AlignLeft
                 ],
-              itcNextPageUrl = Nothing,
-              itcPaginationConfig = Nothing
+              itcPager = Nothing
             }
           (mapM_ (renderRevisionRow page.spmSlug) (zip [1 ..] (reverse revisions)))
 

@@ -4,10 +4,10 @@
 module API.Dashboard.EmailSends.Get.Templates.Page
   ( Filters (..),
     template,
+    itemsFragment,
     filterForm,
     renderRow,
     statusBadge,
-    pageUrl,
   )
 where
 
@@ -15,15 +15,17 @@ where
 
 import API.Links (dashboardEmailSendsLink)
 import App.Dashboard.Page qualified as Dashboard
+import App.Pagination (pager)
 import Component.Badge qualified as Badge
 import Component.Card qualified as Card
+import Component.Pager (Pager)
 import Component.Table
   ( ColumnAlign (..),
     ColumnHeader (..),
     IndexTableConfig (..),
-    PaginationConfig (..),
     TableConfig (..),
     renderIndexTable,
+    renderTableFragment,
     renderTableWithBodyId,
     rowAttrs,
   )
@@ -37,6 +39,7 @@ import Data.Text qualified as Text
 import Data.Time (UTCTime, defaultTimeLocale, formatTime)
 import Design (base, class_)
 import Design.Tokens qualified as Tokens
+import Domain.Types.Page (Page (..))
 import Domain.Types.Timezone (utcToPacific)
 import Effects.Database.Tables.EmailSends qualified as EmailSends
 import Lucid qualified
@@ -53,15 +56,6 @@ data Filters = Filters
   }
   deriving stock (Eq, Show)
 
--- | The URL of a page of the list with the given filters.
-pageUrl :: Filters -> Int64 -> Text
-pageUrl filters page = [i|/#{uri}|]
-  where
-    uri :: Links.URI
-    uri =
-      Links.linkURI $
-        dashboardEmailSendsLink filters.fLabel (EmailSends.statusText <$> filters.fStatus) filters.fSearch (Just page)
-
 -- | Email sends page template.
 template ::
   -- | Counts for each label and status
@@ -71,41 +65,59 @@ template ::
   -- | Current filters
   Filters ->
   -- | Sends on the current page
-  [EmailSends.Model] ->
-  -- | Current page number (1-indexed)
-  Int64 ->
-  -- | Whether another page exists
-  Bool ->
+  Page EmailSends.Model ->
   Dashboard.Page
-template counts labels filters rows currentPage hasMore = Dashboard.page (Dashboard.TopBar (filterForm labels filters) mempty) $ do
+template counts labels filters page = Dashboard.page (Dashboard.TopBar (filterForm labels filters) mempty) $ do
   renderCounts counts
   Card.section Card.TablePanel [Tokens.mb8] $
-    if null rows
+    if null (pageItems page)
       then renderEmptyState filters
       else
         renderIndexTable
           IndexTableConfig
             { itcBodyId = "email-sends-table-body",
-              itcHeaders =
-                [ ColumnHeader "TIME" AlignLeft,
-                  ColumnHeader "LABEL" AlignLeft,
-                  ColumnHeader "RECIPIENT" AlignLeft,
-                  ColumnHeader "SUBJECT" AlignLeft,
-                  ColumnHeader "STATUS" AlignLeft
-                ],
-              itcNextPageUrl = nextUrl,
-              itcPaginationConfig =
-                Just
-                  PaginationConfig
-                    { pcPrevPageUrl = if currentPage > 1 then Just (pageUrl filters (currentPage - 1)) else Nothing,
-                      pcNextPageUrl = nextUrl,
-                      pcCurrentPage = currentPage
-                    }
+              itcHeaders = sendsHeaders,
+              itcPager = Just (sendsPager filters page)
             }
-          (mapM_ renderRow rows)
-  where
-    nextUrl :: Maybe Text
-    nextUrl = if hasMore then Just (pageUrl filters (currentPage + 1)) else Nothing
+          (sendRows page)
+
+-- | The response to a scroll request: the send rows of one page, then the
+-- sentinel row or the end row.
+itemsFragment ::
+  -- | Current filters
+  Filters ->
+  -- | Sends on the current page
+  Page EmailSends.Model ->
+  Lucid.Html ()
+itemsFragment filters page =
+  renderTableFragment
+    (length sendsHeaders)
+    (sendsPager filters page)
+    (sendRows page)
+
+-- | The column headers of the sends table.
+sendsHeaders :: [ColumnHeader]
+sendsHeaders =
+  [ ColumnHeader "TIME" AlignLeft,
+    ColumnHeader "LABEL" AlignLeft,
+    ColumnHeader "RECIPIENT" AlignLeft,
+    ColumnHeader "SUBJECT" AlignLeft,
+    ColumnHeader "STATUS" AlignLeft
+  ]
+
+-- | The rows of the sends on the page.
+sendRows :: Page EmailSends.Model -> Lucid.Html ()
+sendRows = mapM_ renderRow
+
+-- | The pager of the sends list. Each page link keeps the filters.
+sendsPager :: Filters -> Page a -> Pager
+sendsPager filters =
+  pager $ \number ->
+    dashboardEmailSendsLink
+      filters.fLabel
+      (EmailSends.statusText <$> filters.fStatus)
+      filters.fSearch
+      (Just number)
 
 -- | The filter form for the top bar. It submits on a change of a control and
 -- on the Enter key in the search field.
