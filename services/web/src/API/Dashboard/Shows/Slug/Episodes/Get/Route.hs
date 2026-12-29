@@ -4,8 +4,8 @@ module API.Dashboard.Shows.Slug.Episodes.Get.Route where
 
 import App.Auth.ShowGate (ShowGate)
 import App.Flash (ReadFlash)
-import Data.Int (Int64)
 import Domain.Types.HxRequest (HxRequest)
+import Domain.Types.PageNumber (PageNumber)
 import Effects.Database.Tables.UserMetadata (UserRole (..))
 import Lucid qualified
 import Servant ((:>))
@@ -20,7 +20,7 @@ type Route =
     :> "shows"
     :> ShowGate 'Host
     :> "episodes"
-    :> Servant.QueryParam "page" Int64
+    :> Servant.QueryParam "page" PageNumber
     :> ReadFlash
     :> Servant.Header "HX-Request" HxRequest
     :> Servant.Get '[HTML] (Lucid.Html ())

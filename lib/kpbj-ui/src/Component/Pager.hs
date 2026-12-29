@@ -6,11 +6,14 @@
 module Component.Pager
   ( Pager (..),
     publicLinks,
+    dashboardLinks,
   )
 where
 
 --------------------------------------------------------------------------------
 
+import Component.Button ((&))
+import Component.Button qualified as Button
 import Data.Int (Int64)
 import Data.Text (Text)
 import Design (base, class_)
@@ -48,3 +51,20 @@ publicLinks pager =
         Lucid.a_ [Lucid.href_ url, class_ $ base [Tokens.px3, "py-1", Tokens.fgPrimary, Tokens.hoverBg]] (Lucid.toHtml label)
       Nothing ->
         Lucid.span_ [class_ $ base [Tokens.px3, "py-1", Tokens.fgMuted]] (Lucid.toHtml label)
+
+-- | The previous button, the page number, and the next button, in the
+-- dashboard look. A button with no page leaves its place empty.
+--
+-- This block is for a browser without JavaScript, as 'publicLinks' is.
+dashboardLinks :: Pager -> Lucid.Html ()
+dashboardLinks pager =
+  Lucid.div_ [class_ $ base ["flex", "justify-between", "items-center", "mt-4"]] $ do
+    step "<- PREVIOUS" (pagerPrev pager)
+    Lucid.span_ [class_ $ base [Tokens.fgMuted, Tokens.fontBold]] $
+      Lucid.toHtml ("Page " <> show (pagerNumber pager))
+    step "NEXT ->" (pagerNext pager)
+  where
+    step :: Lucid.Html () -> Maybe Text -> Lucid.Html ()
+    step label = \case
+      Just url -> Button.render (Button.defaults & Button.dashboardLink url) label
+      Nothing -> Lucid.div_ [] mempty

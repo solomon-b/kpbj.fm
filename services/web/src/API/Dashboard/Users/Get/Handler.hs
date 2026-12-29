@@ -5,8 +5,7 @@ module API.Dashboard.Users.Get.Handler (handler, action, UsersListViewData (..))
 
 --------------------------------------------------------------------------------
 
-import API.Dashboard.Users.Get.Templates.ItemsFragment (renderItemsFragment)
-import API.Dashboard.Users.Get.Templates.Page (template)
+import API.Dashboard.Users.Get.Templates.Page (itemsFragment, template)
 import API.Links (apiLinks)
 import API.Types
 import App.Auth.Roles (RoleAuth, Satisfies (..))
@@ -14,19 +13,21 @@ import App.Dashboard.ShowContext (ShowContext (..))
 import App.Dashboard.Template (renderDashboardPage)
 import App.Handler.Error (HandlerError, handleHtmlErrors, throwDatabaseError)
 import App.Monad (AppM)
+import App.Pagination (isAppendRequest)
 import Component.DashboardFrame (DashboardNav (..))
 import Component.Flash (FlashMessage)
 import Control.Monad.IO.Class (liftIO)
 import Control.Monad.Trans (lift)
 import Control.Monad.Trans.Except (ExceptT)
-import Data.Int (Int64)
 import Data.Maybe (fromMaybe, maybeToList)
 import Data.Text (Text)
 import Data.Time (getCurrentTime)
 import Domain.Types.Filter (Filter (..))
-import Domain.Types.HxRequest (HxRequest (..), foldHxReq)
+import Domain.Types.HxRequest (HxRequest, foldHxReq)
 import Domain.Types.Limit (Limit)
 import Domain.Types.Offset (Offset)
+import Domain.Types.Page (Page (..), pageWindow, paginate)
+import Domain.Types.PageNumber (PageNumber)
 import Domain.Types.UserSortBy (UserSortBy (..))
 import Effects.Database.Execute (execQuery)
 import Effects.Database.Tables.User qualified as User
@@ -41,58 +42,46 @@ data UsersListViewData = UsersListViewData
   { ulvUserMetadata :: UserMetadata.Model,
     ulvViewerId :: User.Id,
     ulvViewerRole :: UserMetadata.UserRole,
-    ulvUsers :: [UserMetadata.UserWithMetadata],
-    ulvPage :: Int64,
-    ulvHasMore :: Bool,
+    ulvPage :: Page UserMetadata.UserWithMetadata,
     ulvQueryFilter :: Maybe Text,
     ulvRoleFilter :: Maybe UserMetadata.UserRole,
-    ulvSortBy :: UserSortBy,
-    ulvIsAppendRequest :: Bool
+    ulvSortBy :: UserSortBy
   }
 
 -- | Business logic: pagination setup, fetch users.
 action ::
   User.Model ->
   UserMetadata.Model ->
-  Maybe Int64 ->
+  Maybe PageNumber ->
   Maybe (Filter Text) ->
   Maybe (Filter UserMetadata.UserRole) ->
   Maybe (Filter UserSortBy) ->
-  HxRequest ->
   ExceptT HandlerError AppM UsersListViewData
-action user userMetadata maybePage queryFilterParam roleFilterParam sortFilterParam hxRequest = do
+action user userMetadata maybePage queryFilterParam roleFilterParam sortFilterParam = do
   -- 1. Set up pagination and filters
   let page = fromMaybe 1 maybePage
-      limit = 20 :: Limit
-      offset = fromIntegral $ (page - 1) * fromIntegral limit :: Offset
+      pageSize = 20 :: Limit
+      (limit, offset) = pageWindow pageSize page
       roleFilter = getFilter =<< roleFilterParam
       queryFilter = getFilter =<< queryFilterParam
       sortBy = fromMaybe JoinDateNewest (getFilter =<< sortFilterParam)
-      isAppendRequest = hxRequest == IsHxRequest && page > 1
 
   -- 2. Fetch users
   allUsers <- fetchUsers limit offset queryFilter roleFilter sortBy
-
-  -- 3. Compute pagination
-  let users = take (fromIntegral limit) allUsers
-      hasMore = length allUsers > fromIntegral limit
 
   pure
     UsersListViewData
       { ulvUserMetadata = userMetadata,
         ulvViewerId = User.mId user,
         ulvViewerRole = userMetadata.mUserRole,
-        ulvUsers = users,
-        ulvPage = page,
-        ulvHasMore = hasMore,
+        ulvPage = paginate pageSize page allUsers,
         ulvQueryFilter = queryFilter,
         ulvRoleFilter = roleFilter,
-        ulvSortBy = sortBy,
-        ulvIsAppendRequest = isAppendRequest
+        ulvSortBy = sortBy
       }
 
 handler ::
-  Maybe Int64 ->
+  Maybe PageNumber ->
   Maybe (Filter Text) ->
   Maybe (Filter UserMetadata.UserRole) ->
   Maybe (Filter UserSortBy) ->
@@ -102,13 +91,13 @@ handler ::
   AppM (Lucid.Html ())
 handler maybePage queryFilterParam roleFilterParam sortFilterParam (Satisfies _ auth) mFlash (foldHxReq -> hxRequest) =
   handleHtmlErrors "Users list" apiLinks.rootGet $ do
-    vd <- action auth.raUser auth.raMetadata maybePage queryFilterParam roleFilterParam sortFilterParam hxRequest
+    vd <- action auth.raUser auth.raMetadata maybePage queryFilterParam roleFilterParam sortFilterParam
     now <- liftIO getCurrentTime
-    if vd.ulvIsAppendRequest
+    if isAppendRequest hxRequest vd.ulvPage.pageNumber
       then
-        pure $ renderItemsFragment vd.ulvViewerId vd.ulvViewerRole now vd.ulvUsers vd.ulvPage vd.ulvHasMore vd.ulvQueryFilter vd.ulvRoleFilter vd.ulvSortBy
+        pure $ itemsFragment vd.ulvViewerId vd.ulvViewerRole now vd.ulvPage vd.ulvQueryFilter vd.ulvRoleFilter vd.ulvSortBy
       else do
-        let usersTemplate = template vd.ulvViewerId vd.ulvViewerRole now vd.ulvUsers vd.ulvPage vd.ulvHasMore vd.ulvQueryFilter vd.ulvRoleFilter vd.ulvSortBy
+        let usersTemplate = template vd.ulvViewerId vd.ulvViewerRole now vd.ulvPage vd.ulvQueryFilter vd.ulvRoleFilter vd.ulvSortBy
         lift $ renderDashboardPage hxRequest mFlash vd.ulvUserMetadata NoShow NavUsers usersTemplate
 
 fetchUsers ::
@@ -122,6 +111,6 @@ fetchUsers limit offset maybeQuery (maybeToList -> roles) sortBy =
   fromRightM throwDatabaseError $
     lift $ case maybeQuery of
       Just query ->
-        execQuery (UserMetadata.searchUsers query roles (limit + 1) offset sortBy)
+        execQuery (UserMetadata.searchUsers query roles limit offset sortBy)
       Nothing ->
-        execQuery (UserMetadata.getUsersByRole roles (limit + 1) offset sortBy)
+        execQuery (UserMetadata.getUsersByRole roles limit offset sortBy)

@@ -51,8 +51,7 @@ template orders =
                   ColumnHeader "Status" AlignLeft,
                   ColumnHeader "Total" AlignRight
                 ],
-              itcNextPageUrl = Nothing,
-              itcPaginationConfig = Nothing
+              itcPager = Nothing
             }
           (mapM_ renderOrderRow orders)
 

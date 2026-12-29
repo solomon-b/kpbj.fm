@@ -71,7 +71,6 @@ where
 --------------------------------------------------------------------------------
 
 import API.Types
-import Data.Int (Int64)
 import Data.Text (Text)
 import Domain.Types.PageNumber (PageNumber)
 import Domain.Types.Slug (Slug)
@@ -198,7 +197,7 @@ dashboardMissingEpisodesLink :: Link
 dashboardMissingEpisodesLink = dashboardAdminLinks.missingEpisodes
 
 -- | Dashboard email sends link. The arguments are the label, the status, the search text, and the page.
-dashboardEmailSendsLink :: Maybe Text -> Maybe Text -> Maybe Text -> Maybe Int64 -> Link
+dashboardEmailSendsLink :: Maybe Text -> Maybe Text -> Maybe Text -> Maybe PageNumber -> Link
 dashboardEmailSendsLink = dashboardAdminLinks.emailSends
 
 -- | Dashboard analytics route links.

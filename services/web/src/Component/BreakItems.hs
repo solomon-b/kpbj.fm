@@ -38,16 +38,17 @@ where
 import API.Links (dashboardUnderwritersLinks, rootLink)
 import API.Types (DashboardUnderwritersRoutes (..))
 import App.Dashboard.Page qualified as Dashboard
+import App.Pagination (pager)
 import Component.Badge qualified as Badge
 import Component.Button ((&))
 import Component.Button qualified as Button
 import Component.Card qualified as Card
 import Component.InlineAudioPlayer (renderInlineAudioPlayer)
+import Component.Pager (Pager)
 import Component.Table
   ( ColumnAlign (..),
     ColumnHeader (..),
     IndexTableConfig (..),
-    PaginationConfig (..),
     renderIndexTable,
     renderTableFragment,
     rowAttrs,
@@ -66,7 +67,8 @@ import Design (base, class_)
 import Design.Theme qualified as Theme
 import Design.Tokens qualified as Tokens
 import Domain.BreakPlanner (categoryMaxSeconds, underwritingDailyCap)
-import Domain.Types.PageNumber (PageNumber (..))
+import Domain.Types.Page (Page (..))
+import Domain.Types.PageNumber (PageNumber)
 import Domain.Types.StorageBackend (StorageBackend, buildMediaUrl)
 import Domain.Types.Timezone (formatDate)
 import Effects.Database.Tables.BreakItems qualified as BreakItems
@@ -90,7 +92,7 @@ data SectionUrls = SectionUrls
     -- | What many rows are called. For example @\"PSAs\"@.
     suNounPlural :: Text,
     -- | The list page for a given page number.
-    suListUrl :: PageNumber -> Links.URI,
+    suListUrl :: PageNumber -> Links.Link,
     -- | The upload form.
     suNewGetUrl :: Links.URI,
     -- | Where the upload form posts.
@@ -138,50 +140,40 @@ renderListPage ::
   -- | Underwriter names by id. Present for the underwriting section, which
   -- adds the underwriter column.
   Maybe (Map Underwriters.Id Text) ->
-  [BreakItems.Model] ->
-  PageNumber ->
-  -- | Whether a further page exists
-  Bool ->
+  Page BreakItems.Model ->
   Dashboard.Page
-renderListPage backend urls mNames items (PageNumber pageNum) hasMore = Dashboard.page (Dashboard.TopBar mempty (renderActionButton urls)) $ do
+renderListPage backend urls mNames page = Dashboard.page (Dashboard.TopBar mempty (renderActionButton urls)) $ do
   Card.section Card.TablePanel [Tokens.mb8] $
-    if null items
+    if null (pageItems page)
       then renderEmptyState urls
       else
         renderIndexTable
           IndexTableConfig
             { itcBodyId = urls.suTableBodyId,
               itcHeaders = columnHeaders mNames,
-              itcNextPageUrl = if hasMore then Just (nextPageUrl urls pageNum) else Nothing,
-              itcPaginationConfig =
-                Just
-                  PaginationConfig
-                    { pcPrevPageUrl =
-                        if pageNum > 1 then Just (prevPageUrl urls pageNum) else Nothing,
-                      pcNextPageUrl = if hasMore then Just (nextPageUrl urls pageNum) else Nothing,
-                      pcCurrentPage = pageNum
-                    }
+              itcPager = Just (sectionPager urls page)
             }
-          (mapM_ (renderRow backend urls mNames) items)
+          (mapM_ (renderRow backend urls mNames) page)
 
--- | The new rows alone, for an infinite scroll append.
+-- | The response to a scroll request: the rows of one page, then the sentinel
+-- row or the end row.
 renderItemsFragment ::
   -- | Builds the audio URL of each row
   StorageBackend ->
   SectionUrls ->
   -- | Underwriter names by id, as for 'renderListPage'
   Maybe (Map Underwriters.Id Text) ->
-  [BreakItems.Model] ->
-  PageNumber ->
-  -- | Whether a further page exists
-  Bool ->
+  Page BreakItems.Model ->
   Lucid.Html ()
-renderItemsFragment backend urls mNames items (PageNumber pageNum) hasMore =
+renderItemsFragment backend urls mNames page =
   renderTableFragment
     (length (columnHeaders mNames))
-    ("#" <> urls.suTableBodyId)
-    (if hasMore then Just (nextPageUrl urls pageNum) else Nothing)
-    (mapM_ (renderRow backend urls mNames) items)
+    (sectionPager urls page)
+    (mapM_ (renderRow backend urls mNames) page)
+
+-- | The pager of the list of one section.
+sectionPager :: SectionUrls -> Page a -> Pager
+sectionPager urls = pager urls.suListUrl
 
 -- | The table columns. The underwriting section adds the underwriter.
 columnHeaders :: Maybe (Map Underwriters.Id Text) -> [ColumnHeader]
@@ -193,21 +185,6 @@ columnHeaders mNames =
          ColumnHeader "Play" AlignCenter,
          ColumnHeader "" AlignCenter
        ]
-
--- | The list page URL for one page number.
---
--- The URI is bound before the quasiquote because the interpolation splice reads
--- @urls.suListUrl@ as function composition rather than as a record field.
-pageUrl :: SectionUrls -> Int64 -> Text
-pageUrl urls pageNum =
-  let uri = urls.suListUrl (PageNumber pageNum)
-   in [i|/#{uri}|]
-
-nextPageUrl :: SectionUrls -> Int64 -> Text
-nextPageUrl urls pageNum = pageUrl urls (pageNum + 1)
-
-prevPageUrl :: SectionUrls -> Int64 -> Text
-prevPageUrl urls pageNum = pageUrl urls (pageNum - 1)
 
 -- | One table row, with a play button and a download link.
 renderRow :: StorageBackend -> SectionUrls -> Maybe (Map Underwriters.Id Text) -> BreakItems.Model -> Lucid.Html ()
@@ -356,7 +333,7 @@ renderBreakItemForm ::
 renderBreakItemForm urls postUrl submitLabel mUploadUrl startsOn endsOn title mUf = do
   renderForm config form
   where
-    cancelUrl = pageUrl urls 1
+    cancelUrl = rootLink (urls.suListUrl 1)
     nounLower = Text.toLower urls.suNoun
     underwritersUrl = rootLink dashboardUnderwritersLinks.list
 
