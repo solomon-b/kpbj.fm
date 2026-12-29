@@ -1,15 +1,15 @@
 {-# LANGUAGE OverloadedRecordDot #-}
-{-# LANGUAGE ScopedTypeVariables #-}
 {-# LANGUAGE ViewPatterns #-}
 
 module API.Shows.Slug.Get.Handler where
 
 --------------------------------------------------------------------------------
 
-import API.Shows.Slug.Get.Templates.Page (template)
+import API.Shows.Slug.Get.Templates.Page (itemsFragment, template)
 import App.Common (getUserInfo, renderTemplate, renderTemplateWithFeeds)
 import App.Handler.Error (HandlerError, handlePublicErrors, throwDatabaseError, throwNotFound)
 import App.Monad (AppM)
+import App.Pagination (isAppendRequest)
 import Component.FeedLink (showFeed)
 import Component.Flash (FlashMessage)
 import Control.Monad.Reader (asks)
@@ -17,13 +17,14 @@ import Control.Monad.Trans (lift)
 import Control.Monad.Trans.Except (ExceptT)
 import Data.Functor ((<&>))
 import Data.Has (getter)
-import Data.Int (Int64)
 import Data.Maybe (fromMaybe)
 import Data.Time (UTCTime)
 import Domain.Types.Cookie (Cookie (..))
 import Domain.Types.HxRequest (HxRequest, foldHxReq)
 import Domain.Types.Limit (Limit)
 import Domain.Types.Offset (Offset)
+import Domain.Types.Page (Page (..), pageWindow, paginate)
+import Domain.Types.PageNumber (PageNumber)
 import Domain.Types.Slug (Slug)
 import Domain.Types.StorageBackend (StorageBackend)
 import Effects.Clock (currentSystemTime)
@@ -43,45 +44,41 @@ import Utils (fromMaybeM, fromRightM)
 
 --------------------------------------------------------------------------------
 
--- | Number of episodes to show per page
-episodesPerPage :: Int64
-episodesPerPage = 10
-
 data ShowViewData = ShowViewData
   { svdStorageBackend :: StorageBackend,
     svdShowModel :: Shows.Model,
-    svdEpisodes :: [Episodes.Model],
+    svdEpisodes :: Page Episodes.Model,
     svdHosts :: [ShowHost.ShowHostWithUser],
     svdSchedule :: [ShowSchedule.ScheduleTemplate Result],
     svdBlogPosts :: [ShowBlogPosts.Model],
-    svdTags :: [ShowTags.Model],
-    svdPage :: Int
+    svdTags :: [ShowTags.Model]
   }
 
 --------------------------------------------------------------------------------
 
 handler ::
   Slug ->
-  Maybe Int ->
+  Maybe PageNumber ->
   Maybe Cookie ->
   Maybe FlashMessage ->
   Maybe HxRequest ->
   AppM (Lucid.Html ())
-handler slug mPage cookie mFlash (foldHxReq -> hxRequest) =
+handler slug maybePage cookie mFlash (foldHxReq -> hxRequest) =
   handlePublicErrors "Show detail" hxRequest renderError $ do
     mUserInfo <- lift $ getUserInfo cookie <&> fmap snd
-    vd <- action slug mPage
-    lift $
-      renderTemplateWithFeeds hxRequest mFlash mUserInfo [showFeed vd.svdShowModel] $
-        template
-          vd.svdStorageBackend
-          vd.svdShowModel
-          vd.svdEpisodes
-          vd.svdHosts
-          vd.svdSchedule
-          vd.svdBlogPosts
-          vd.svdTags
-          vd.svdPage
+    vd <- action slug maybePage
+    if isAppendRequest hxRequest vd.svdEpisodes.pageNumber
+      then pure $ itemsFragment vd.svdStorageBackend vd.svdShowModel vd.svdEpisodes
+      else
+        lift $
+          renderTemplateWithFeeds hxRequest mFlash mUserInfo [showFeed vd.svdShowModel] $
+            template
+              vd.svdStorageBackend
+              vd.svdShowModel
+              vd.svdEpisodes
+              vd.svdHosts
+              vd.svdSchedule
+              vd.svdTags
   where
     renderError content = do
       mUserInfo <- getUserInfo cookie <&> fmap snd
@@ -89,16 +86,17 @@ handler slug mPage cookie mFlash (foldHxReq -> hxRequest) =
 
 --------------------------------------------------------------------------------
 
--- | Business logic: fetch show and all related details.
+-- | Business logic: fetch the show, a page of its published episodes, and its
+-- related details.
 action ::
   Slug ->
-  Maybe Int ->
+  Maybe PageNumber ->
   ExceptT HandlerError AppM ShowViewData
-action slug mPage = do
+action slug maybePage = do
   backend <- asks getter
-  let page = fromMaybe 1 mPage
-      limit = fromIntegral episodesPerPage
-      offset = fromIntegral (page - 1) * fromIntegral episodesPerPage
+  let page = fromMaybe 1 maybePage
+      pageSize = 10 :: Limit
+      (limit, offset) = pageWindow pageSize page
 
   sm <-
     fromMaybeM (throwNotFound "Show") $
@@ -114,12 +112,11 @@ action slug mPage = do
     ShowViewData
       { svdStorageBackend = backend,
         svdShowModel = sm,
-        svdEpisodes = episodes,
+        svdEpisodes = paginate pageSize page episodes,
         svdHosts = hosts,
         svdSchedule = schedule,
         svdBlogPosts = blogPosts,
-        svdTags = tags,
-        svdPage = page
+        svdTags = tags
       }
 
 fetchShowDetails ::
