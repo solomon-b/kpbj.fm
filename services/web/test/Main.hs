@@ -132,6 +132,7 @@ import App.ErrorFormattersSpec qualified as ErrorFormatters
 import App.FormFieldSpec qualified as FormField
 import App.Handler.CombinatorsSpec qualified as Combinators
 import App.Handler.ErrorSpec qualified as ErrorHandler
+import App.PaginationSpec qualified as Pagination
 import App.RequestLogSpec qualified as RequestLog
 import Component.AudioPlayer.WaveformSpec qualified as WaveformPlayer
 import Component.DashboardFrameSpec qualified as DashboardFrame
@@ -205,6 +206,7 @@ main = do
     CustomContext.spec
     ShowContext.spec
     Domains.spec
+    Pagination.spec
     ErrorFormatters.spec
     FormField.spec
     Roles.spec
