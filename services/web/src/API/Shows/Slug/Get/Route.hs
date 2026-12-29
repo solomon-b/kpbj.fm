@@ -5,6 +5,7 @@ module API.Shows.Slug.Get.Route where
 import App.Flash (ReadFlash)
 import Domain.Types.Cookie (Cookie)
 import Domain.Types.HxRequest (HxRequest)
+import Domain.Types.PageNumber (PageNumber)
 import Domain.Types.Slug (Slug)
 import Lucid qualified
 import Servant ((:>))
@@ -17,7 +18,7 @@ import Text.HTML (HTML)
 type Route =
   "shows"
     :> Servant.Capture "slug" Slug
-    :> Servant.QueryParam "page" Int
+    :> Servant.QueryParam "page" PageNumber
     :> Servant.Header "Cookie" Cookie
     :> ReadFlash
     :> Servant.Header "HX-Request" HxRequest

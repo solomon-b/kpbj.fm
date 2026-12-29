@@ -8,6 +8,7 @@ import API.Shows.Slug.Get.Handler (ShowViewData (..), action)
 import App.Handler.Error (HandlerError (..))
 import Control.Monad.IO.Class (liftIO)
 import Control.Monad.Trans.Except (runExceptT)
+import Domain.Types.Page (Page (..))
 import Domain.Types.Slug (Slug (..))
 import Effects.Database.Class (MonadDB (..))
 import Effects.Database.Tables.Episodes qualified as Episodes
@@ -104,4 +105,6 @@ test_includesEpisodes cfg = do
 
     liftIO $ case result of
       Left err -> expectationFailure $ "Expected Right but got Left: " <> show err
-      Right vd -> length vd.svdEpisodes `shouldBe` 1
+      Right vd -> do
+        length (pageItems vd.svdEpisodes) `shouldBe` 1
+        pageNext vd.svdEpisodes `shouldBe` Nothing
