@@ -9,8 +9,7 @@ where
 
 --------------------------------------------------------------------------------
 
-import API.Dashboard.Notifications.Get.Templates.Page (pageUrl, renderRow)
-import Component.Table (renderTableFragment)
+import API.Dashboard.Notifications.Get.Templates.Page (pageRows)
 import Effects.Database.Tables.Notifications qualified as Notifications
 import Effects.Notifications (Item)
 import Lucid qualified
@@ -26,9 +25,4 @@ renderItemsFragment ::
   -- | The cursor of the next page, if another page exists
   Maybe Notifications.Id ->
   Lucid.Html ()
-renderItemsFragment unreadOnly items next =
-  renderTableFragment
-    5
-    "#notifications-table-body"
-    (pageUrl unreadOnly <$> next)
-    (mapM_ renderRow items)
+renderItemsFragment = pageRows

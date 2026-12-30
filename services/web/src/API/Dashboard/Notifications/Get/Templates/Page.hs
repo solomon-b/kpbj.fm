@@ -3,6 +3,7 @@
 -- | The inbox page: the notifications of the user, newest first.
 module API.Dashboard.Notifications.Get.Templates.Page
   ( template,
+    pageRows,
     renderRow,
     summary,
     summaryOob,
@@ -20,11 +21,12 @@ import App.Notifications (Rendered (..), render)
 import Component.Button ((&))
 import Component.Button qualified as Button
 import Component.Card qualified as Card
+import Component.InfiniteScroll (renderEndOfContent, renderLoadingIndicator, sentinelAttributes)
 import Component.Table
   ( ColumnAlign (..),
     ColumnHeader (..),
-    IndexTableConfig (..),
-    renderIndexTable,
+    TableConfig (..),
+    renderTableWithBodyId,
     rowAttrs,
   )
 import Component.TopBar qualified as TopBar
@@ -80,24 +82,18 @@ template role counts unreadOnly items next =
     Card.section Card.TablePanel [Tokens.mb8] $
       if null items
         then renderEmptyState unreadOnly
-        else
-          renderIndexTable
-            IndexTableConfig
-              { itcBodyId = "notifications-table-body",
-                itcHeaders =
-                  [ ColumnHeader "" AlignLeft,
-                    ColumnHeader "Notification" AlignLeft,
-                    ColumnHeader "Source" AlignLeft,
-                    ColumnHeader "Time" AlignLeft,
-                    ColumnHeader "" AlignRight
-                  ],
-                itcNextPageUrl = pageUrl unreadOnly <$> next,
-                -- The cursor loads a page only for HTMX, so the page has no
-                -- page links for a browser with no JavaScript.
-                itcPaginationConfig = Nothing
-              }
-            (mapM_ renderRow items)
+        else do
+          renderTableWithBodyId "notifications-table-body" tableConfig (pageRows unreadOnly items next)
+          renderLoadingIndicator
   where
+    tableConfig :: TableConfig
+    tableConfig =
+      TableConfig
+        { headers = columnHeaders,
+          wrapperClass = "overflow-x-auto",
+          tableClass = "w-full"
+        }
+
     leading :: Lucid.Html ()
     leading = summary counts <> filterForm unreadOnly
 
@@ -106,6 +102,53 @@ template role counts unreadOnly items next =
     trailing = do
       when (role >= Staff) newMessageButton
       markAllReadButton
+
+columnHeaders :: [ColumnHeader]
+columnHeaders =
+  [ ColumnHeader "" AlignLeft,
+    ColumnHeader "Notification" AlignLeft,
+    ColumnHeader "Source" AlignLeft,
+    ColumnHeader "Time" AlignLeft,
+    ColumnHeader "" AlignRight
+  ]
+
+-- | The rows of one page, then the sentinel row, or the end row on the last
+-- page. The table body of the page holds them, and they are the response to
+-- a scroll request.
+--
+-- The inbox finds a page by a cursor, and 'Component.Table.renderIndexTable'
+-- takes a pager with page numbers. So the inbox builds its table from the
+-- parts of that function, and has no page links for a browser with no
+-- JavaScript.
+pageRows ::
+  -- | Unread only
+  Bool ->
+  -- | The notifications on the page
+  [Item] ->
+  -- | The cursor of the next page, if another page exists
+  Maybe Notifications.Id ->
+  Lucid.Html ()
+pageRows unreadOnly items next = do
+  mapM_ renderRow items
+  sentinelRow (pageUrl unreadOnly <$> next)
+
+-- | The row that loads the next page when it comes into view, or the end row
+-- when no other page exists. It is a copy of the sentinel row of
+-- "Component.Table", which does not export it.
+sentinelRow ::
+  -- | The URL of the next page
+  Maybe Text ->
+  Lucid.Html ()
+sentinelRow = \case
+  Just nextUrl ->
+    Lucid.tr_ (sentinelAttributes nextUrl) $
+      Lucid.td_ [Lucid.colspan_ columnCount, class_ $ base ["h-1"]] mempty
+  Nothing ->
+    Lucid.tr_ [] $
+      Lucid.td_ [Lucid.colspan_ columnCount] renderEndOfContent
+  where
+    columnCount :: Text
+    columnCount = Text.pack (show (length columnHeaders))
 
 -- | The filter form of the top bar.
 filterForm ::
