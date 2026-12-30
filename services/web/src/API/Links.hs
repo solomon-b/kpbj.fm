@@ -52,6 +52,7 @@ module API.Links
     dashboardAnalyticsLinks,
     dashboardInvitationsLinks,
     dashboardNewsletterSubscribersLinks,
+    dashboardNotificationsLinks,
     dashboardPsasLinks,
     dashboardAnnouncementsLinks,
     dashboardPromosLinks,
@@ -211,6 +212,10 @@ dashboardInvitationsLinks = dashboardAdminLinks.invitations
 -- | Dashboard newsletter subscribers route links.
 dashboardNewsletterSubscribersLinks :: DashboardNewsletterSubscribersRoutes (AsLink Link)
 dashboardNewsletterSubscribersLinks = dashboardAdminLinks.newsletterSubscribers
+
+-- | Dashboard notification route links, under @/dashboard/notifications@.
+dashboardNotificationsLinks :: DashboardNotificationsRoutes (AsLink Link)
+dashboardNotificationsLinks = dashboardLinks.notifications
 
 -- | Dashboard air break route links, under @/dashboard/air-breaks@.
 dashboardAirBreaksLinks :: DashboardAirBreaksRoutes (AsLink Link)

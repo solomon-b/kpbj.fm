@@ -55,6 +55,7 @@ spec =
       runs 10 . it "results sorted by scheduled date ascending" $ hedgehog . prop_sortedByDate
     describe "Effects.Database.Tables.ShowSchedule.getHostsMissingEpisodesOnDay" $ do
       runs 10 . it "returns per-host rows with email for missing episode on target day" $ hedgehog . prop_hostMissingEpisodeOnDay
+      runs 10 . it "returns the user id of each host" $ hedgehog . prop_hostRowHasUserId
       runs 10 . it "does not return hosts for shows with uploaded audio" $ hedgehog . prop_hostNotReturnedWithAudio
       runs 10 . it "does not return rows when no host is assigned" $ hedgehog . prop_noHostNoRow
       runs 10 . it "does not return shows scheduled on a different day" $ hedgehog . prop_wrongDayNotReturned
@@ -320,6 +321,36 @@ prop_hostMissingEpisodeOnDay cfg = do
         Hedgehog.assert (not $ null matchingRows)
         let emails = map ShowSchedule.hmeHostEmail matchingRows
         Hedgehog.assert (display (UserMetadata.uwmiEmail userMeta) `elem` emails)
+
+-- | Each row carries the user id of its host.
+prop_hostRowHasUserId :: TestDBConfig -> PropertyT IO ()
+prop_hostRowHasUserId cfg = do
+  arrange (bracketConn cfg) $ do
+    showInsert <- forAllT showInsertGen
+    userWithMetadata <- forAllT userWithMetadataInsertGen
+
+    act $ do
+      today <- liftIO getPacificToday
+      let targetDate = addDays 5 today
+          targetDow = toDayOfWeek $ let (_, _, d) = toWeekDate targetDate in d
+      result <- runDB $ TRX.transaction TRX.ReadCommitted TRX.Write $ do
+        userId <- insertTestUser userWithMetadata
+        let show1 = showInsert {Shows.siStatus = Shows.Active}
+        showId <- unwrapInsert (Shows.insertShow show1)
+        addTestShowHost showId userId
+
+        let scheduleInsert = ShowSchedule.ScheduleTemplateInsert showId targetDow allWeeksOfMonth (TimeOfDay 10 0 0) (TimeOfDay 12 0 0) "UTC" Nothing
+        templateId <- TRX.statement () (ShowSchedule.insertScheduleTemplate scheduleInsert)
+        _ <- unwrapInsert (ShowSchedule.insertValidity (ShowSchedule.ValidityInsert templateId (addDays (-7) today) Nothing))
+
+        missing <- TRX.statement () (ShowSchedule.getHostsMissingEpisodesOnDay 5)
+        TRX.condemn
+        pure (show1, userId, missing)
+
+      assert $ do
+        (show1, userId, missing) <- assertRight result
+        let matchingRows = filter (\h -> ShowSchedule.hmeShowTitle h == Shows.siTitle show1) missing
+        map ShowSchedule.hmeUserId matchingRows === [userId]
 
 -- | Show with host and episode WITH audio does not return host row.
 prop_hostNotReturnedWithAudio :: TestDBConfig -> PropertyT IO ()

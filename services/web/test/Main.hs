@@ -44,6 +44,16 @@ import API.Dashboard.Invitations.Id.Edit.Post.HandlerSpec qualified as Dashboard
 import API.Dashboard.Invitations.New.Post.HandlerSpec qualified as DashboardInvitationsNewPostHandler
 import API.Dashboard.Invitations.Regenerate.HandlerSpec qualified as DashboardInvitationsRegenerateHandler
 import API.Dashboard.MissingEpisodes.Get.HandlerSpec qualified as DashboardMissingEpisodesGetHandler
+import API.Dashboard.Notifications.Get.HandlerSpec qualified as NotificationsInboxHandler
+import API.Dashboard.Notifications.Get.TemplatesSpec qualified as NotificationsInboxTemplates
+import API.Dashboard.Notifications.Id.Close.Post.HandlerSpec qualified as NotificationsCloseHandler
+import API.Dashboard.Notifications.Id.Get.HandlerSpec qualified as NotificationsOpenHandler
+import API.Dashboard.Notifications.Id.Get.TemplatesSpec qualified as NotificationsOpenTemplates
+import API.Dashboard.Notifications.Id.Read.Post.HandlerSpec qualified as NotificationsReadHandler
+import API.Dashboard.Notifications.New.Get.TemplatesSpec qualified as NotificationsNewTemplates
+import API.Dashboard.Notifications.New.Post.HandlerSpec qualified as NotificationsNewHandler
+import API.Dashboard.Notifications.Status.Get.HandlerSpec qualified as NotificationsStatusHandler
+import API.Dashboard.Notifications.Status.Get.TemplatesSpec qualified as NotificationsStatusTemplates
 import API.Dashboard.Profile.Edit.Get.HandlerSpec qualified as DashboardProfileEditGetHandler
 import API.Dashboard.Profile.Edit.Post.HandlerSpec qualified as DashboardProfileEditPostHandler
 import API.Dashboard.Shows.Get.HandlerSpec qualified as DashboardShowsGetHandler
@@ -132,6 +142,7 @@ import App.ErrorFormattersSpec qualified as ErrorFormatters
 import App.FormFieldSpec qualified as FormField
 import App.Handler.CombinatorsSpec qualified as Combinators
 import App.Handler.ErrorSpec qualified as ErrorHandler
+import App.NotificationsSpec qualified as Notifications
 import App.PaginationSpec qualified as Pagination
 import App.RequestLogSpec qualified as RequestLog
 import Component.AudioPlayer.WaveformSpec qualified as WaveformPlayer
@@ -152,6 +163,7 @@ import Effects.ContentSanitizationSpec qualified as ContentSanitization
 import Effects.Database.UnderwritersSpec qualified as UnderwritersTable
 import Effects.DiffSpec qualified as Diff
 import Effects.Email.SendSpec qualified as EmailSend
+import Effects.HostNotificationsSpec qualified as HostNotifications
 import Effects.MarkdownSpec qualified as Markdown
 import Effects.MimeTypeValidationSpec qualified as MimeTypeValidation
 import Effects.StagedUploadsSpec qualified as StagedUploadsEffects
@@ -192,6 +204,10 @@ main = do
     AnalyticsPage.spec
     AnalyticsTypes.spec
     EmailSendsTemplates.spec
+    NotificationsInboxTemplates.spec
+    NotificationsOpenTemplates.spec
+    NotificationsNewTemplates.spec
+    NotificationsStatusTemplates.spec
     UserDetailTemplates.spec
     EpisodeDetailTemplates.spec
     EpisodeEditTemplates.spec
@@ -209,6 +225,7 @@ main = do
     Pagination.spec
     ErrorFormatters.spec
     FormField.spec
+    Notifications.spec
     Roles.spec
     RequestLog.spec
     ScheduleDiff.spec
@@ -254,6 +271,7 @@ main = do
     BreakPlanEffects.spec
     TimelineEffects.spec
     EmailSend.spec
+    HostNotifications.spec
     DashboardBreakItemsShared.spec
     DashboardPromosGetHandler.spec
     DashboardPromosApproveHandler.spec
@@ -274,6 +292,12 @@ main = do
     DashboardInvitationsIdEditPostHandler.spec
     DashboardInvitationsNewPostHandler.spec
     DashboardInvitationsRegenerateHandler.spec
+    NotificationsInboxHandler.spec
+    NotificationsOpenHandler.spec
+    NotificationsReadHandler.spec
+    NotificationsCloseHandler.spec
+    NotificationsNewHandler.spec
+    NotificationsStatusHandler.spec
     InviteTokenPostHandler.spec
     DashboardEpisodesRedirectHandler.spec
     CurrentShow.spec

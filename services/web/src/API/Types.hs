@@ -28,6 +28,7 @@ module API.Types
     DashboardUsersRoutes (..),
     DashboardInvitationsRoutes (..),
     DashboardNewsletterSubscribersRoutes (..),
+    DashboardNotificationsRoutes (..),
     DashboardPsasRoutes (..),
     DashboardAnnouncementsRoutes (..),
     DashboardPromosRoutes (..),
@@ -122,6 +123,14 @@ import API.Dashboard.NewsletterSubscribers.Bulk.Get.Route qualified as Dashboard
 import API.Dashboard.NewsletterSubscribers.Bulk.Post.Route qualified as Dashboard.NewsletterSubscribers.Bulk.Post
 import API.Dashboard.NewsletterSubscribers.Delete.Route qualified as Dashboard.NewsletterSubscribers.Delete
 import API.Dashboard.NewsletterSubscribers.Get.Route qualified as Dashboard.NewsletterSubscribers.Get
+import API.Dashboard.Notifications.Get.Route qualified as Dashboard.Notifications.Get
+import API.Dashboard.Notifications.Id.Close.Post.Route qualified as Dashboard.Notifications.Id.Close.Post
+import API.Dashboard.Notifications.Id.Get.Route qualified as Dashboard.Notifications.Id.Get
+import API.Dashboard.Notifications.Id.Read.Post.Route qualified as Dashboard.Notifications.Id.Read.Post
+import API.Dashboard.Notifications.New.Get.Route qualified as Dashboard.Notifications.New.Get
+import API.Dashboard.Notifications.New.Post.Route qualified as Dashboard.Notifications.New.Post
+import API.Dashboard.Notifications.ReadAll.Post.Route qualified as Dashboard.Notifications.ReadAll.Post
+import API.Dashboard.Notifications.Status.Get.Route qualified as Dashboard.Notifications.Status.Get
 import API.Dashboard.Profile.Edit.Get.Route qualified as Dashboard.Profile.Edit.Get
 import API.Dashboard.Profile.Edit.Post.Route qualified as Dashboard.Profile.Edit.Post
 import API.Dashboard.Shows.Get.Route qualified as Dashboard.Shows.Get
@@ -436,7 +445,36 @@ data DashboardRoutes mode = DashboardRoutes
     -- | Admin-only dashboard routes (station blog, users)
     admin :: mode :- NamedRoutes DashboardAdminRoutes,
     -- | Air break routes under @/dashboard/air-breaks@
-    airBreaks :: mode :- NamedRoutes DashboardAirBreaksRoutes
+    airBreaks :: mode :- NamedRoutes DashboardAirBreaksRoutes,
+    -- | Notification routes under @/dashboard/notifications@
+    notifications :: mode :- NamedRoutes DashboardNotificationsRoutes
+  }
+  deriving stock (Generic)
+
+-- | Notification routes under @/dashboard/notifications@.
+--
+-- Most routes admit a Host and the roles above it. 'newGet' and 'newPost'
+-- admit Staff and Admin. 'status' has no gate and checks the session itself.
+-- A route with an id answers "not found" when the user is not a recipient of
+-- the notification. A @GET@ route with a fixed path comes before 'open', so
+-- the capture does not take that path.
+data DashboardNotificationsRoutes mode = DashboardNotificationsRoutes
+  { -- | @GET /dashboard/notifications@ - The inbox
+    list :: mode :- Dashboard.Notifications.Get.Route,
+    -- | @GET /dashboard/notifications/status@ - The unread count and the floats
+    status :: mode :- Dashboard.Notifications.Status.Get.Route,
+    -- | @GET /dashboard/notifications/new@ - The message form
+    newGet :: mode :- Dashboard.Notifications.New.Get.Route,
+    -- | @POST /dashboard/notifications/new@ - Send a message
+    newPost :: mode :- Dashboard.Notifications.New.Post.Route,
+    -- | @GET /dashboard/notifications/:notificationId@ - Open a notification
+    open :: mode :- Dashboard.Notifications.Id.Get.Route,
+    -- | @POST /dashboard/notifications/:notificationId/close@ - Close a float
+    close :: mode :- Dashboard.Notifications.Id.Close.Post.Route,
+    -- | @POST /dashboard/notifications/:notificationId/read@ - Mark one notification read
+    markRead :: mode :- Dashboard.Notifications.Id.Read.Post.Route,
+    -- | @POST /dashboard/notifications/read-all@ - Mark every notification read
+    readAll :: mode :- Dashboard.Notifications.ReadAll.Post.Route
   }
   deriving stock (Generic)
 

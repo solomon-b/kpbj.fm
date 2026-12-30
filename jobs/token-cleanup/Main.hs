@@ -8,6 +8,7 @@ import Data.Aeson ((.=))
 import Data.Aeson qualified as Aeson
 import Data.Int (Int64)
 import Effects.Database.Execute (execQuery)
+import Effects.Database.Tables.Notifications qualified as Notifications
 import Hasql.Interpolate (OneColumn (..), interp, sql)
 import Hasql.Statement qualified as Hasql
 import Job (JobM, runJob)
@@ -20,6 +21,10 @@ import Options.Applicative
 tokenRetentionDays :: Int64
 tokenRetentionDays = 90
 
+-- | Number of days to retain notifications before purging.
+notificationRetentionDays :: Int64
+notificationRetentionDays = 90
+
 --------------------------------------------------------------------------------
 
 newtype Options = Options {optDryRun :: Bool}
@@ -31,7 +36,7 @@ optionsParser =
 
 main :: IO ()
 main = do
-  opts <- execParser (info (optionsParser <**> helper) (fullDesc <> progDesc "Clean up expired authentication tokens"))
+  opts <- execParser (info (optionsParser <**> helper) (fullDesc <> progDesc "Clean up expired authentication tokens and old notifications"))
   runJob "token-cleanup" $
     if optDryRun opts
       then runDryRun
@@ -45,6 +50,7 @@ runCleanup = do
   runDelete "expired password reset tokens" deleteExpiredPasswordResetTokens
   runDelete ("email verification tokens older than " <> show tokenRetentionDays <> " days") (deleteOldVerificationTokens tokenRetentionDays)
   runDelete ("password reset tokens older than " <> show tokenRetentionDays <> " days") (deleteOldPasswordResetTokens tokenRetentionDays)
+  runDelete ("notifications older than " <> show notificationRetentionDays <> " days") (Notifications.deleteOlderThan notificationRetentionDays)
 
 runDryRun :: JobM ()
 runDryRun = do
@@ -53,6 +59,7 @@ runDryRun = do
   countQuery "expired password reset tokens" countExpiredPasswordResetTokens
   countQuery ("email verification tokens older than " <> show tokenRetentionDays <> " days") (countOldVerificationTokens tokenRetentionDays)
   countQuery ("password reset tokens older than " <> show tokenRetentionDays <> " days") (countOldPasswordResetTokens tokenRetentionDays)
+  countQuery ("notifications older than " <> show notificationRetentionDays <> " days") (Notifications.countOlderThan notificationRetentionDays)
 
 --------------------------------------------------------------------------------
 

@@ -68,9 +68,79 @@ spec = describe "Component.Banner" $ do
       render (Banner.bannerItem Success "Saved" "The item is saved.")
         `shouldSatisfy` Text.isInfixOf Tokens.successBg
 
-  describe "safelist" $
+  describe "floatItem" $ do
+    let floatHtml = Banner.floatItem "Title" "Body" "/open" "/close"
+        classes = classesOf floatHtml
+        boxTag = Text.takeWhile (/= '>') (render floatHtml)
+
+    it "has the Info colors" $ do
+      classes `shouldSatisfy` elem Tokens.infoBorder
+      render floatHtml `shouldSatisfy` Text.isInfixOf Tokens.infoBg
+
+    it "shows the title and the body as text" $ do
+      let html = render (Banner.floatItem "<b>T</b>" "<i>B</i>" "/open" "/close")
+      html `shouldSatisfy` Text.isInfixOf "&lt;b&gt;T"
+      html `shouldNotSatisfy` Text.isInfixOf "<b>T"
+
+    it "cuts the body to 2 lines and breaks a long word" $ do
+      let bodyClasses = classAttributes floatHtml
+      bodyClasses `shouldSatisfy` Text.isInfixOf "line-clamp-2"
+      bodyClasses `shouldSatisfy` Text.isInfixOf "break-words"
+      bodyClasses `shouldSatisfy` Text.isInfixOf "min-w-0"
+
+    it "links the title and the body to the open URL with a plain link" $ do
+      let linkTag = Text.takeWhile (/= '>') (snd (Text.breakOn "<a " (render floatHtml)))
+      linkTag `shouldSatisfy` Text.isInfixOf "href=\"/open\""
+      linkTag `shouldNotSatisfy` Text.isInfixOf "hx-get"
+
+    it "has a close button that posts to the close URL and deletes the float" $ do
+      let buttonTag = Text.takeWhile (/= '>') (snd (Text.breakOn "<button" (render floatHtml)))
+      buttonTag `shouldSatisfy` Text.isInfixOf "hx-post=\"/close\""
+      buttonTag `shouldSatisfy` Text.isInfixOf "hx-target=\"closest [data-float]\""
+      buttonTag `shouldSatisfy` Text.isInfixOf "hx-swap=\"delete\""
+      buttonTag `shouldSatisfy` Text.isInfixOf "aria-label=\"Close\""
+
+    it "gives the close button padding and a hover background" $ do
+      let buttonTag = Text.takeWhile (/= '>') (snd (Text.breakOn "<button" (render floatHtml)))
+          buttonClasses = Text.words (Text.takeWhile (/= '"') (snd (Text.breakOnEnd "class=\"" buttonTag)))
+      buttonClasses `shouldSatisfy` elem Tokens.p2
+      buttonClasses `shouldSatisfy` elem Tokens.hoverBg
+
+    it "has the data-float attribute on the box" $
+      boxTag `shouldSatisfy` Text.isInfixOf "data-float"
+
+    it "does not close on a click on its body" $
+      boxTag `shouldNotSatisfy` Text.isInfixOf "onclick"
+
+    it "takes clicks inside the container" $
+      classes `shouldSatisfy` elem "pointer-events-auto"
+
+  describe "floatMoreLine" $ do
+    it "says '2 more notifications' and links to the inbox" $ do
+      let html = render (Banner.floatMoreLine 2 "/inbox")
+      html `shouldSatisfy` Text.isInfixOf "2 more notifications"
+      html `shouldSatisfy` Text.isInfixOf "href=\"/inbox\""
+
+    it "says '1 more notification' for one" $ do
+      let html = render (Banner.floatMoreLine 1 "/inbox")
+      html `shouldSatisfy` Text.isInfixOf "1 more notification"
+      html `shouldNotSatisfy` Text.isInfixOf "notifications"
+
+  describe "floatSlot" $ do
+    it "has the id notification-floats" $
+      render Banner.floatSlot `shouldSatisfy` Text.isInfixOf ("id=\"" <> Banner.floatSlotId <> "\"")
+
+    it "stays last in the column" $
+      classesOf Banner.floatSlot `shouldSatisfy` elem "order-last"
+
+  describe "safelist" $ do
     it "holds every class of a banner, because a banner can first appear in an HTMX swap" $ do
       let allClasses = Text.words . Text.replace "\"" " " . Text.replace "class=" " " $ classAttributes (Banner.bannerItem Error "T" "M")
+      filter (`notElem` Tailwind.safelist) allClasses `shouldBe` []
+
+    it "holds every class of floatItem, floatMoreLine, and floatSlot" $ do
+      let html = Banner.floatItem "T" "B" "/o" "/c" <> Banner.floatMoreLine 2 "/i" <> Banner.floatSlot
+          allClasses = Text.words . Text.replace "\"" " " . Text.replace "class=" " " $ classAttributes html
       filter (`notElem` Tailwind.safelist) allClasses `shouldBe` []
 
 --------------------------------------------------------------------------------

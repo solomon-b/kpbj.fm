@@ -9,6 +9,7 @@ module Component.DashboardFrame
     mainContentLoad,
     DashboardNav (..),
     sectionUrl,
+    linkContent,
   )
 where
 
@@ -25,6 +26,7 @@ import API.Links
     dashboardLinks,
     dashboardMissingEpisodesLink,
     dashboardNewsletterSubscribersLinks,
+    dashboardNotificationsLinks,
     dashboardPromosLinks,
     dashboardPsasLinks,
     dashboardShowBlogLinks,
@@ -49,7 +51,9 @@ import API.Links
 import API.Types
 import App.Dashboard.Page (Page (..), TopBar (..))
 import App.Dashboard.ShowContext (ShowContext (..), ShowSection (..), currentShowCookieName)
-import Component.Banner (bannerContainer, bannerTemplates)
+import App.Notifications (changedEvent, hasNotifications)
+import Component.Badge qualified as Badge
+import Component.Banner (bannerContainer, bannerTemplates, floatSlot)
 import Component.Column qualified as Column
 import Component.Flash (FlashMessage, renderFlash)
 import Component.Frame (clearBannerOnNavScript, darkModeScript, googleAnalyticsScript, htmxErrorBannerScript, htmxIndicatorStyles, showBannerScript)
@@ -59,6 +63,7 @@ import Control.Monad (when)
 import Control.Monad.Catch (MonadThrow)
 import Data.Aeson qualified as Aeson
 import Data.Aeson.Text qualified as Aeson
+import Data.Int (Int64)
 import Data.String.Interpolate (i)
 import Data.Text (Text)
 import Data.Text qualified as Text
@@ -90,6 +95,12 @@ userLogoutGetUrl = Links.linkURI userLinks.logoutGet
 
 dashboardProfileEditUrl :: Links.URI
 dashboardProfileEditUrl = Links.linkURI dashboardLinks.profileEditGet
+
+dashboardNotificationsGetUrl :: Links.URI
+dashboardNotificationsGetUrl = Links.linkURI $ dashboardNotificationsLinks.list False Nothing
+
+dashboardNotificationsStatusUrl :: Links.URI
+dashboardNotificationsStatusUrl = Links.linkURI dashboardNotificationsLinks.status
 
 dashboardEpisodesGetUrl :: Slug -> Links.URI
 dashboardEpisodesGetUrl slug = Links.linkURI $ dashboardShowEpisodesLinks.list slug Nothing
@@ -182,6 +193,8 @@ data DashboardNav
   | NavSettings
   | -- | The profile page of the user. No sidebar item has the highlight.
     NavProfile
+  | -- | The notification pages of the user. No sidebar item has the highlight.
+    NavNotifications
   | NavUsers
   | NavShows
   | NavStationBlog
@@ -215,6 +228,7 @@ isShowScoped = \case
   NavBlog -> True
   NavSettings -> True
   NavProfile -> False
+  NavNotifications -> False
   NavUsers -> False
   NavShows -> False
   NavStationBlog -> False
@@ -299,11 +313,14 @@ template mGoogleAnalyticsId userMeta mFlash showContext activeNav page =
         -- Main content area
         Lucid.div_ [class_ $ base ["flex-1", "flex", "flex-col"]] $ do
           -- Top bar with the show selector, the content that the page
-          -- supplies, and the back link
-          topBar InFrame activeNav showContext page.pageTopBar
+          -- supplies, the notification link, and the back link
+          topBar InFrame userMeta activeNav showContext page.pageTopBar
           -- Banner container. It floats over the page, so its place here
-          -- sets nothing on the screen.
-          bannerContainer (foldMap renderFlash mFlash)
+          -- sets nothing on the screen. For a user who gets notifications, it
+          -- also holds the floats element, below the banners.
+          bannerContainer $ do
+            foldMap renderFlash mFlash
+            when (hasNotifications userMeta) floatSlot
           -- Main content (use same ID as main site for HTMX compatibility).
           -- The side padding is the padding of the top bar. The width of
           -- the page is on an element inside, so a swap can change it.
@@ -660,6 +677,7 @@ navUrl nav mShow =
         NavBlog -> dashboardBlogsGetUrl <$> mSlug
         NavSettings -> dashboardShowSettingsUrl <$> mSlug
         NavProfile -> Just dashboardProfileEditUrl
+        NavNotifications -> Just dashboardNotificationsGetUrl
         NavUsers -> Just dashboardUsersGetUrl
         NavShows -> Just dashboardShowsGetUrl
         NavStationBlog -> Just dashboardStationBlogGetUrl
@@ -687,10 +705,10 @@ navUrl nav mShow =
 
 -- | The top bar. It is on every page.
 --
--- The frame supplies the show selector and the back link. The page supplies
--- the parts between them.
-topBar :: Placement -> DashboardNav -> ShowContext -> TopBar -> Lucid.Html ()
-topBar placement activeNav showContext pageParts =
+-- The frame supplies the show selector, the notification link, and the back
+-- link. The page supplies the parts between the selector and the links.
+topBar :: Placement -> UserMetadata.Model -> DashboardNav -> ShowContext -> TopBar -> Lucid.Html ()
+topBar placement userMeta activeNav showContext pageParts =
   Lucid.header_
     ( [ Lucid.id_ "dashboard-top-bar",
         class_ $ base [Tokens.bgMain, Tokens.px8, "sticky", "top-0", "z-10", "border-b", Theme.borderMuted, "h-16", "flex", "items-center"]
@@ -707,9 +725,11 @@ topBar placement activeNav showContext pageParts =
           -- space when the page gives nothing. A divider is at its left when
           -- the selector is before it.
           Lucid.div_ [class_ $ base (["flex", "items-center", Tokens.gap3, "empty:hidden"] <> foldMap (const dividerClasses) mSelector)] pageParts.tbLeading
-        -- Right side: the trailing part of the page and the back to site link
+        -- Right side: the trailing part of the page, the notification link,
+        -- and the back to site link
         Lucid.div_ [class_ $ base ["flex", "items-center", Tokens.gap4]] $ do
           pageParts.tbTrailing
+          when (hasNotifications userMeta) notificationLink
           Lucid.a_
             [ Lucid.href_ [i|/#{rootGetUrl}|],
               class_ $ base [Tokens.textSm, Tokens.fgMuted, "hover:text-[var(--theme-fg)]"]
@@ -724,6 +744,54 @@ topBar placement activeNav showContext pageParts =
 
     dividerClasses :: [Text]
     dividerClasses = ["border-l", Tokens.borderMuted, "pl-4"]
+
+--------------------------------------------------------------------------------
+-- Notifications
+
+-- | The notification link of the top bar, in the wrapper that loads its
+-- state.
+--
+-- The wrapper requests the status route when it enters the page, each 60
+-- seconds, and after each route that changes a notification. The answer
+-- replaces the content of the wrapper and brings the floats out of band. The
+-- top bar comes again with each HTMX page, so the wrapper also loads again
+-- after each page change.
+--
+-- The target of the request is the wrapper, not @#main-content@. The script
+-- that aborts an older page request and the script that clears the banners
+-- thus ignore it. The attribute @data-quiet@ tells the error banner script to
+-- show no banner when the request fails.
+notificationLink :: Lucid.Html ()
+notificationLink =
+  Lucid.div_
+    [ Lucid.id_ "notification-link",
+      hxGet_ [i|/#{dashboardNotificationsStatusUrl}|],
+      hxTrigger_ [i|load, every 60s, #{changedEvent} from:body|],
+      hxTarget_ "this",
+      hxSwap_ "innerHTML",
+      LucidBase.makeAttributes "data-quiet" ""
+    ]
+    (linkContent 0)
+
+-- | The link to the inbox, with a chip that holds the unread count. The chip
+-- is absent when the count is 0.
+--
+-- The link swaps the main content, as a sidebar link does.
+linkContent ::
+  -- | The number of unread notifications
+  Int64 ->
+  Lucid.Html ()
+linkContent count =
+  Lucid.a_
+    ( [ Lucid.href_ [i|/#{dashboardNotificationsGetUrl}|],
+        class_ $ base ["flex", "items-center", Tokens.gap2, Tokens.textSm, Tokens.fgMuted, "hover:text-[var(--theme-fg)]"]
+      ]
+        <> mainContentSwap dashboardNotificationsGetUrl
+    )
+    $ do
+      "Notifications"
+      when (count > 0) $
+        Badge.badge Badge.Compact Badge.Inverse (Lucid.toHtml (show count))
 
 --------------------------------------------------------------------------------
 
@@ -759,4 +827,4 @@ htmxResponse userMeta showContext activeNav page = do
   currentShowCookieTag showContext
   pageColumn page
   sidebarNav OutOfBand userMeta activeNav showContext
-  topBar OutOfBand activeNav showContext page.pageTopBar
+  topBar OutOfBand userMeta activeNav showContext page.pageTopBar

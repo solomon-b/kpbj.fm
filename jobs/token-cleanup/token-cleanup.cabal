@@ -12,6 +12,7 @@ executable token-cleanup
                   , aeson
                   , hasql
                   , hasql-interpolate
+                  , kpbj-database
                   , kpbj-job
                   , log-base
                   , optparse-applicative

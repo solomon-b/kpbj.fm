@@ -3,7 +3,8 @@
 # ──────────────────────────────────────────────────────────────
 #
 # Runs the token-cleanup CLI as a oneshot systemd service on a
-# timer. Deletes expired authentication tokens from the database.
+# timer. Deletes expired authentication tokens and old
+# notifications from the database.
 # Reads DATABASE_URL from the existing kpbj-web.env SOPS template.
 # ──────────────────────────────────────────────────────────────
 { config, lib, pkgs, token-cleanup, ... }:
@@ -31,7 +32,7 @@ in
   config = lib.mkIf cfg.enable {
     # ── Systemd service ─────────────────────────────────────────
     systemd.services.kpbj-token-cleanup = {
-      description = "KPBJ expired token cleanup";
+      description = "KPBJ expired token and old notification cleanup";
 
       # Wait for postgresql to be available
       after = [ "postgresql.service" ];
