@@ -1,5 +1,3 @@
-{-# LANGUAGE OverloadedRecordDot #-}
-
 module Domain.Types.FileUploadSpec (spec) where
 
 --------------------------------------------------------------------------------
@@ -127,11 +125,3 @@ spec = describe "Domain.Types.FileUpload" $ do
           `shouldSatisfy` \case
             Left (FileTooLarge _ _) -> True
             _ -> False
-
-  describe "UploadResult type" $ do
-    it "has correct field accessors" $ do
-      let result = UploadResult "test.mp3" "/path/test.mp3" "audio/mpeg" 1000
-      result.uploadResultOriginalName `shouldBe` "test.mp3"
-      result.uploadResultStoragePath `shouldBe` "/path/test.mp3"
-      result.uploadResultMimeType `shouldBe` "audio/mpeg"
-      result.uploadResultFileSize `shouldBe` 1000

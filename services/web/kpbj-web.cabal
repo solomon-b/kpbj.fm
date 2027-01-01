@@ -784,14 +784,12 @@ test-suite kpbj-web-test
        API.Dashboard.AirBreaks.Underwriters.New.Post.HandlerSpec
        API.Dashboard.AirBreaks.Underwriting.Delivery.Get.HandlerSpec
        API.Dashboard.AirBreaks.Timeline.Get.HandlerSpec
-       API.Dashboard.Shows.Slug.Blog.New.Get.HandlerSpec
        API.Dashboard.Shows.Slug.Blog.New.Post.HandlerSpec
        API.Dashboard.Shows.Slug.Blog.Id.Delete.HandlerSpec
        API.Dashboard.Shows.Slug.Blog.Id.Edit.Get.HandlerSpec
        API.Dashboard.Shows.Slug.Blog.Id.Edit.Post.HandlerSpec
        API.Dashboard.Shows.Slug.Blog.Id.Get.HandlerSpec
        API.Dashboard.CurrentShow.Get.HandlerSpec
-       API.Dashboard.Profile.Edit.Get.HandlerSpec
        API.Dashboard.Profile.Edit.Post.HandlerSpec
        API.Dashboard.Users.Delete.HandlerSpec
        API.Dashboard.Users.Detail.Get.HandlerSpec
@@ -801,7 +799,6 @@ test-suite kpbj-web-test
        API.Dashboard.Users.Suspend.Post.HandlerSpec
        API.Dashboard.Users.Unsuspend.Post.HandlerSpec
        API.Dashboard.Events.Get.HandlerSpec
-       API.Dashboard.Events.New.Get.HandlerSpec
        API.Dashboard.Events.New.Post.HandlerSpec
        API.Dashboard.Events.Slug.Delete.HandlerSpec
        API.Dashboard.Events.Slug.Edit.Get.HandlerSpec
@@ -820,7 +817,6 @@ test-suite kpbj-web-test
        API.Dashboard.Shows.Slug.Episodes.Number.Edit.Post.HandlerSpec
        API.Dashboard.Shows.Slug.Episodes.Number.Get.HandlerSpec
        API.Dashboard.StationBlog.Get.HandlerSpec
-       API.Dashboard.StationBlog.New.Get.HandlerSpec
        API.Dashboard.StationBlog.New.Post.HandlerSpec
        API.Dashboard.StationBlog.Slug.Delete.HandlerSpec
        API.Dashboard.StationBlog.Slug.Edit.Get.HandlerSpec

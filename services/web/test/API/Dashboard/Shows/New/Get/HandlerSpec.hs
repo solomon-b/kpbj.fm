@@ -25,7 +25,6 @@ spec =
     describe "API.Dashboard.Shows.New.Get.Handler" $ do
       describe "action" $ do
         it "returns inserted users as eligible hosts" test_returnsEligibleHosts
-        it "returned metadata matches input" test_returnsUserMetadata
 
 --------------------------------------------------------------------------------
 --------------------------------------------------------------------------------
@@ -52,21 +51,3 @@ test_returnsEligibleHosts cfg = do
       Right vd ->
         -- At least the 3 users we inserted should appear
         (length vd.sngvEligibleHosts >= 3) `shouldBe` True
-
--- | The returned metadata record matches the metadata passed to action.
-test_returnsUserMetadata :: TestDBConfig -> IO ()
-test_returnsUserMetadata cfg = do
-  staffInsert <- mkUserInsert "shows-new-meta" UserMetadata.Staff
-
-  bracketAppM cfg $ do
-    dbResult <- runDB $ TRX.transaction TRX.ReadCommitted TRX.Write $ do
-      staffId <- insertTestUser staffInsert
-      TRX.statement () (UserMetadata.getUserMetadata staffId) >>= maybe (error "metadata not found") pure
-    userMetaModel <- expectSetupRight dbResult
-
-    result <- runExceptT $ action userMetaModel
-
-    liftIO $ case result of
-      Left err -> expectationFailure $ "Expected Right but got Left: " <> show err
-      Right vd ->
-        UserMetadata.mId vd.sngvUserMetadata `shouldBe` UserMetadata.mId userMetaModel

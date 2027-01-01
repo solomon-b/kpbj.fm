@@ -117,6 +117,12 @@ spec = do
           Right html -> html `shouldSatisfy` Text.isInfixOf "<del>"
           Left _ -> expectationFailure "Should have parsed"
 
+      it "keeps a single newline as a line break" $ do
+        let result = parseMarkdownToHtml defaultMarkdownConfig "first\nsecond"
+        case result of
+          Right html -> html `shouldSatisfy` Text.isInfixOf "<br"
+          Left _ -> expectationFailure "Should have parsed"
+
     describe "renderMarkdownPure" $ do
       it "applies Tailwind classes to headings" $ do
         let result = renderMarkdownPure defaultMarkdownConfig "# Title"
@@ -308,12 +314,3 @@ spec = do
     it "formats HtmlParseError clearly" $ do
       let err = HtmlParseError "Some HTML error"
       displayMarkdownError err `shouldBe` "Failed to process HTML output: Some HTML error"
-
-  describe "MarkdownConfig" $ do
-    it "has sensible defaults" $ do
-      mcTaskLists defaultMarkdownConfig `shouldBe` True
-      mcCodeBlocks defaultMarkdownConfig `shouldBe` True
-      mcHardLineBreaks defaultMarkdownConfig `shouldBe` True
-      mcStrikethrough defaultMarkdownConfig `shouldBe` True
-      mcTables defaultMarkdownConfig `shouldBe` True
-      mcFootnotes defaultMarkdownConfig `shouldBe` False

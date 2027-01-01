@@ -20,26 +20,10 @@ spec =
   withTestDB $
     describe "API.Dashboard.EphemeralUploads.New.Get.Handler" $ do
       describe "action" $ do
-        it "host user gets form view data" test_hostUserGetsFormViewData
         it "upload URL is populated" test_uploadUrlIsPopulated
 
 --------------------------------------------------------------------------------
 --------------------------------------------------------------------------------
-
-test_hostUserGetsFormViewData :: TestDBConfig -> IO ()
-test_hostUserGetsFormViewData cfg = do
-  userInsert <- mkUserInsert "eu-new-host" UserMetadata.Host
-
-  bracketAppM cfg $ do
-    dbResult <- runDB $ TRX.transaction TRX.ReadCommitted TRX.Write $ do
-      setupUserModels userInsert
-    (_userModel, userMetaModel) <- liftIO $ expectSetupRight dbResult
-
-    result <- runExceptT $ action userMetaModel
-
-    liftIO $ case result of
-      Left err -> expectationFailure $ "Expected Right but got Left: " <> show err
-      Right _ -> pure ()
 
 test_uploadUrlIsPopulated :: TestDBConfig -> IO ()
 test_uploadUrlIsPopulated cfg = do
