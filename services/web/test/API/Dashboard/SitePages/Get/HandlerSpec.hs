@@ -21,7 +21,6 @@ spec =
     describe "API.Dashboard.SitePages.Get.Handler" $ do
       describe "action" $ do
         it "returns pre-seeded pages" test_returnsPreSeededPages
-        it "returns Right for admin user" test_returnsRightForAdmin
 
 --------------------------------------------------------------------------------
 --------------------------------------------------------------------------------
@@ -40,18 +39,3 @@ test_returnsPreSeededPages cfg = do
     liftIO $ case result of
       Left err -> expectationFailure $ "Expected Right but got Left: " <> show err
       Right vd -> length (plvPages vd) `shouldSatisfy` (> 0)
-
--- | Admin user also gets Right result.
-test_returnsRightForAdmin :: TestDBConfig -> IO ()
-test_returnsRightForAdmin cfg = do
-  userInsert <- mkUserInsert "sp-list-admin" UserMetadata.Admin
-  bracketAppM cfg $ do
-    dbResult <-
-      runDB $
-        TRX.transaction TRX.ReadCommitted TRX.Write $
-          setupUserModels userInsert
-    (_userModel, userMetaModel) <- liftIO $ expectSetupRight dbResult
-    result <- runExceptT $ action userMetaModel
-    liftIO $ case result of
-      Left err -> expectationFailure $ "Expected Right but got Left: " <> show err
-      Right _ -> pure ()

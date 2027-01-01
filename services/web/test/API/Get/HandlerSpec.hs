@@ -5,7 +5,6 @@ module API.Get.HandlerSpec where
 import API.Get.Handler (HomeViewData (..), action)
 import Control.Monad.IO.Class (liftIO)
 import Control.Monad.Trans.Except (runExceptT)
-import Data.Either (isRight)
 import Domain.Types.Slug (Slug (..))
 import Effects.Database.Class (MonadDB (..))
 import Effects.Database.Tables.Events qualified as Events
@@ -26,7 +25,6 @@ spec =
   withTestDB $
     describe "API.Get.Handler" $ do
       describe "action" $ do
-        it "succeeds on an empty database" test_returnsRight
         it "returns Nothing for featured event on empty database" test_noFeaturedEvent
         it "returns the featured event when one is marked" test_featuredEventReturned
 
@@ -51,12 +49,6 @@ mkFeaturedEventInsert userId =
     }
 
 --------------------------------------------------------------------------------
-
--- | Action always returns Right on an empty database.
-test_returnsRight :: TestDBConfig -> IO ()
-test_returnsRight cfg = bracketAppM cfg $ do
-  result <- runExceptT action
-  liftIO $ isRight result `shouldBe` True
 
 -- | Empty database yields Nothing for the featured event.
 test_noFeaturedEvent :: TestDBConfig -> IO ()

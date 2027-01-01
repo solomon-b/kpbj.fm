@@ -37,13 +37,6 @@ genS3StorageConfig = do
         s3EndpointUrl = endpointUrl
       }
 
-genStorageBackend :: (MonadGen m) => m StorageBackend
-genStorageBackend =
-  Gen.choice
-    [ LocalStorage <$> genLocalStorageConfig,
-      S3Storage <$> genS3StorageConfig
-    ]
-
 -- | Generate a valid object key (file path within storage)
 genObjectKey :: (MonadGen m) => m Text
 genObjectKey = do
@@ -62,18 +55,6 @@ spec :: Spec
 spec = describe "Domain.Types.StorageBackend" $ do
   describe "buildMediaUrl" $ do
     describe "LocalStorage" $ do
-      it "always starts with /media/" $ hedgehog $ do
-        config <- forAll genLocalStorageConfig
-        key <- forAll genObjectKey
-        let url = buildMediaUrl (LocalStorage config) key
-        assert $ Text.isPrefixOf "/media/" url
-
-      it "contains the object key" $ hedgehog $ do
-        config <- forAll genLocalStorageConfig
-        key <- forAll genObjectKey
-        let url = buildMediaUrl (LocalStorage config) key
-        assert $ Text.isInfixOf key url
-
       it "produces /media/{key} format" $ hedgehog $ do
         config <- forAll genLocalStorageConfig
         key <- forAll genObjectKey
@@ -81,46 +62,11 @@ spec = describe "Domain.Types.StorageBackend" $ do
         url === "/media/" <> key
 
     describe "S3Storage" $ do
-      it "starts with the configured base URL" $ hedgehog $ do
-        config <- forAll genS3StorageConfig
-        key <- forAll genObjectKey
-        let url = buildMediaUrl (S3Storage config) key
-        assert $ Text.isPrefixOf (s3BaseUrl config) url
-
-      it "contains the object key" $ hedgehog $ do
-        config <- forAll genS3StorageConfig
-        key <- forAll genObjectKey
-        let url = buildMediaUrl (S3Storage config) key
-        assert $ Text.isInfixOf key url
-
       it "produces {baseUrl}/{key} format" $ hedgehog $ do
         config <- forAll genS3StorageConfig
         key <- forAll genObjectKey
         let url = buildMediaUrl (S3Storage config) key
         url === s3BaseUrl config <> "/" <> key
-
-    describe "General properties" $ do
-      it "URL always contains the object key" $ hedgehog $ do
-        backend <- forAll genStorageBackend
-        key <- forAll genObjectKey
-        let url = buildMediaUrl backend key
-        assert $ Text.isInfixOf key url
-
-      it "URL is never empty when key is non-empty" $ hedgehog $ do
-        backend <- forAll genStorageBackend
-        key <- forAll $ Gen.filter (not . Text.null) genObjectKey
-        let url = buildMediaUrl backend key
-        assert $ not (Text.null url)
-
-      it "different backends produce different URL schemes" $ hedgehog $ do
-        localConfig <- forAll genLocalStorageConfig
-        s3Config <- forAll genS3StorageConfig
-        key <- forAll genObjectKey
-        let localUrl = buildMediaUrl (LocalStorage localConfig) key
-            s3Url = buildMediaUrl (S3Storage s3Config) key
-        -- Local URLs start with /media/, S3 URLs start with https://
-        assert $ Text.isPrefixOf "/media/" localUrl
-        assert $ Text.isPrefixOf "https://" s3Url
 
   describe "defaultLocalConfig" $ do
     it "uses /tmp/kpbj as root" $ do

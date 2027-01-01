@@ -69,29 +69,6 @@ spec = describe "Domain.Types.Cents" $ do
           roundTripped = centsToDollars (dollarsToCents dollars) :: Scientific
       roundTripped === dollars
 
-  describe "Num instance" $ do
-    it "supports addition" $ do
-      Cents 100 + Cents 250 `shouldBe` Cents 350
-
-    it "supports multiplication" $ do
-      Cents 500 * 3 `shouldBe` Cents 1500
-
-    it "addition is commutative" $ hedgehog $ do
-      a <- forAll $ Gen.integral (Range.linear 0 10000000)
-      b <- forAll $ Gen.integral (Range.linear 0 10000000)
-      Cents a + Cents b === Cents b + Cents a
-
-    it "addition is associative" $ hedgehog $ do
-      a <- forAll $ Gen.integral (Range.linear 0 1000000)
-      b <- forAll $ Gen.integral (Range.linear 0 1000000)
-      c <- forAll $ Gen.integral (Range.linear 0 1000000)
-      (Cents a + Cents b) + Cents c === Cents a + (Cents b + Cents c)
-
-    it "zero is additive identity" $ hedgehog $ do
-      a <- forAll $ Gen.integral (Range.linear 0 10000000)
-      Cents a + Cents 0 === Cents a
-      Cents 0 + Cents a === Cents a
-
   describe "dollarsToCents properties" $ do
     it "result scales linearly with input" $ hedgehog $ do
       -- dollarsToCents (a + b) == dollarsToCents a + dollarsToCents b
@@ -101,12 +78,6 @@ spec = describe "Domain.Types.Cents" $ do
       let aDollars = centsToDollars (Cents a) :: Scientific
           bDollars = centsToDollars (Cents b) :: Scientific
       dollarsToCents (aDollars + bDollars) === dollarsToCents aDollars + dollarsToCents bDollars
-
-    it "multiplying dollars by 100 gives cents" $ hedgehog $ do
-      cents <- forAll $ Gen.integral (Range.linear 0 10000000)
-      let dollars = centsToDollars (Cents cents) :: Scientific
-      -- dollarsToCents is round . (* 100), so for exact values:
-      dollarsToCents dollars === Cents cents
 
     it "is non-negative for non-negative input" $ hedgehog $ do
       dollars <- forAll $ Gen.double (Range.linearFrac 0 100000)

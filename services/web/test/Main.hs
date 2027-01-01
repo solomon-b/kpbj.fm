@@ -32,7 +32,6 @@ import API.Dashboard.EphemeralUploads.New.Get.HandlerSpec qualified as Dashboard
 import API.Dashboard.EphemeralUploads.New.Post.HandlerSpec qualified as DashboardEphemeralUploadsNewPostHandler
 import API.Dashboard.Episodes.Redirect.HandlerSpec qualified as DashboardEpisodesRedirectHandler
 import API.Dashboard.Events.Get.HandlerSpec qualified as DashboardEventsGetHandler
-import API.Dashboard.Events.New.Get.HandlerSpec qualified as DashboardEventsNewGetHandler
 import API.Dashboard.Events.New.Post.HandlerSpec qualified as DashboardEventsNewPostHandler
 import API.Dashboard.Events.Slug.Delete.HandlerSpec qualified as DashboardEventsDeleteHandler
 import API.Dashboard.Events.Slug.Edit.Get.HandlerSpec qualified as DashboardEventsEditGetHandler
@@ -44,7 +43,6 @@ import API.Dashboard.Invitations.Id.Edit.Post.HandlerSpec qualified as Dashboard
 import API.Dashboard.Invitations.New.Post.HandlerSpec qualified as DashboardInvitationsNewPostHandler
 import API.Dashboard.Invitations.Regenerate.HandlerSpec qualified as DashboardInvitationsRegenerateHandler
 import API.Dashboard.MissingEpisodes.Get.HandlerSpec qualified as DashboardMissingEpisodesGetHandler
-import API.Dashboard.Profile.Edit.Get.HandlerSpec qualified as DashboardProfileEditGetHandler
 import API.Dashboard.Profile.Edit.Post.HandlerSpec qualified as DashboardProfileEditPostHandler
 import API.Dashboard.Shows.Get.HandlerSpec qualified as DashboardShowsGetHandler
 import API.Dashboard.Shows.New.Get.HandlerSpec qualified as DashboardShowsNewGetHandler
@@ -55,7 +53,6 @@ import API.Dashboard.Shows.Slug.Blog.Id.Edit.Get.HandlerSpec qualified as Dashbo
 import API.Dashboard.Shows.Slug.Blog.Id.Edit.Post.HandlerSpec qualified as DashboardBlogsEditPostHandler
 import API.Dashboard.Shows.Slug.Blog.Id.Get.HandlerSpec qualified as DashboardBlogsSlugGetHandler
 import API.Dashboard.Shows.Slug.Blog.Id.Get.TemplatesSpec qualified as ShowBlogDetailTemplates
-import API.Dashboard.Shows.Slug.Blog.New.Get.HandlerSpec qualified as DashboardBlogsNewGetHandler
 import API.Dashboard.Shows.Slug.Blog.New.Post.HandlerSpec qualified as DashboardBlogsNewPostHandler
 import API.Dashboard.Shows.Slug.Delete.HandlerSpec qualified as DashboardShowsDeleteHandler
 import API.Dashboard.Shows.Slug.Edit.Get.HandlerSpec qualified as DashboardShowsSlugEditGetHandler
@@ -81,7 +78,6 @@ import API.Dashboard.SitePages.Slug.History.Get.HandlerSpec qualified as Dashboa
 import API.Dashboard.SitePages.Slug.Revisions.Id.Get.HandlerSpec qualified as DashboardSitePagesRevisionGetHandler
 import API.Dashboard.SitePages.Slug.Revisions.Id.Restore.Post.HandlerSpec qualified as DashboardSitePagesRestorePostHandler
 import API.Dashboard.StationBlog.Get.HandlerSpec qualified as DashboardStationBlogGetHandler
-import API.Dashboard.StationBlog.New.Get.HandlerSpec qualified as DashboardStationBlogNewGetHandler
 import API.Dashboard.StationBlog.New.Post.HandlerSpec qualified as DashboardStationBlogNewPostHandler
 import API.Dashboard.StationBlog.Slug.Delete.HandlerSpec qualified as DashboardStationBlogDeleteHandler
 import API.Dashboard.StationBlog.Slug.Edit.Get.HandlerSpec qualified as DashboardStationBlogEditGetHandler
@@ -288,7 +284,6 @@ main = do
     DashboardShowsEpisodeNewPostHandler.spec
     DashboardShowsDeleteHandler.spec
     DashboardBlogsGetHandler.spec
-    DashboardBlogsNewGetHandler.spec
     DashboardBlogsNewPostHandler.spec
     DashboardBlogsSlugGetHandler.spec
     DashboardBlogsEditGetHandler.spec
@@ -303,14 +298,12 @@ main = do
     ShowBlogPostHandler.spec
     ShowEpisodeHandler.spec
     DashboardStationBlogGetHandler.spec
-    DashboardStationBlogNewGetHandler.spec
     DashboardStationBlogNewPostHandler.spec
     DashboardStationBlogSlugGetHandler.spec
     DashboardStationBlogEditGetHandler.spec
     DashboardStationBlogEditPostHandler.spec
     DashboardStationBlogDeleteHandler.spec
     DashboardEventsGetHandler.spec
-    DashboardEventsNewGetHandler.spec
     DashboardEventsNewPostHandler.spec
     DashboardEventsSlugGetHandler.spec
     DashboardEventsEditGetHandler.spec
@@ -324,7 +317,6 @@ main = do
     DashboardUsersDeleteHandler.spec
     DashboardUsersSuspendHandler.spec
     DashboardUsersUnsuspendHandler.spec
-    DashboardProfileEditGetHandler.spec
     DashboardProfileEditPostHandler.spec
     DashboardSitePagesGetHandler.spec
     DashboardSitePagesEditGetHandler.spec

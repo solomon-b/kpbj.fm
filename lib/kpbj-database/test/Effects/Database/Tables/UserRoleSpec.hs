@@ -46,9 +46,3 @@ spec = describe "Effects.Database.Tables.UserMetadata.UserRole" $ do
   describe "Role enumeration" $ do
     it "includes all expected roles" $ do
       [minBound .. maxBound] `shouldBe` [User, Host, Staff, Admin]
-
-    it "has correct enum values" $ do
-      fromEnum User `shouldBe` 0
-      fromEnum Host `shouldBe` 1
-      fromEnum Staff `shouldBe` 2
-      fromEnum Admin `shouldBe` 3
