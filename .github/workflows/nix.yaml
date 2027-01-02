@@ -26,15 +26,23 @@ jobs:
     - name: Checkout 🛎️
       uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
 
-    # Since 2026-10-22 the hosted runners run out of disk during the Nix and
-    # cabal builds, and the runner then fails to write its own log. Each job
-    # that compiles deletes the preinstalled toolchains that this repo does
-    # not use. The df lines show the free space in the job log.
+    # In October 2026 the hosted runners had 15 GB free and ran out of disk
+    # during the builds. They now have 85 GB or more, and the cleanup takes 1
+    # to 2 minutes. This step is a fallback in case the disks shrink again. It
+    # deletes the preinstalled toolchains that this repo does not use, but only
+    # when / has less than 40 GB free. If df gives no number, the free space
+    # counts as 0 and the cleanup runs. The weeder and e2e jobs have a copy of
+    # this step.
     - name: Free disk space 🧹
       run: |
-        df -h /
-        sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL
-        df -h /
+        df -h / || true
+        free_kb=$(df -k --output=avail / | tail -n 1 | tr -dc '0-9') || true
+        if [ "${free_kb:-0}" -ge $((40 * 1024 * 1024)) ]; then
+          echo "Skipped the cleanup, because / has at least 40 GB free."
+        else
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL
+          df -h / || true
+        fi
 
     - name: Install Nix ❄
       uses: cachix/install-nix-action@75c75c31ebece974e48ebc36b4ad125bd97bd97b # v31
@@ -87,9 +95,14 @@ jobs:
       # See the note in the build job.
       - name: Free disk space 🧹
         run: |
-          df -h /
-          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL
-          df -h /
+          df -h / || true
+          free_kb=$(df -k --output=avail / | tail -n 1 | tr -dc '0-9') || true
+          if [ "${free_kb:-0}" -ge $((40 * 1024 * 1024)) ]; then
+            echo "Skipped the cleanup, because / has at least 40 GB free."
+          else
+            sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL
+            df -h / || true
+          fi
 
       - name: Install Nix ❄
         uses: cachix/install-nix-action@75c75c31ebece974e48ebc36b4ad125bd97bd97b # v31
@@ -154,7 +167,7 @@ jobs:
 
   e2e:
     # This job compiles nothing. It gets the web server from Cachix and its tools
-    # from the e2e shell in flake.nix, so it does not free disk space first.
+    # from the e2e shell in flake.nix.
     needs: build
     runs-on: ubuntu-latest
     timeout-minutes: 30
@@ -176,6 +189,18 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+
+      # See the note in the build job.
+      - name: Free disk space
+        run: |
+          df -h / || true
+          free_kb=$(df -k --output=avail / | tail -n 1 | tr -dc '0-9') || true
+          if [ "${free_kb:-0}" -ge $((40 * 1024 * 1024)) ]; then
+            echo "Skipped the cleanup, because / has at least 40 GB free."
+          else
+            sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL
+            df -h / || true
+          fi
 
       - name: Install Nix
         uses: cachix/install-nix-action@75c75c31ebece974e48ebc36b4ad125bd97bd97b # v31
