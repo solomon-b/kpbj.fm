@@ -224,6 +224,20 @@
             ];
           };
 
+          # The tools of the E2E job in CI, and nothing else. The full devShell
+          # holds GHC, HLS, and every Haskell dependency, and the job spent more
+          # than a minute on that download to run sqlx. Each tool is also in the
+          # devShell, which is the shell for local work.
+          devShells.e2e = pkgs.mkShellNoCC {
+            packages = [
+              pkgs.ffmpeg
+              pkgs.just
+              pkgs.playwright-test
+              pkgs.postgresql_17
+              pkgs.sqlx-cli
+            ];
+          };
+
           formatter = pkgs.nixpkgs-fmt;
           packages = flake-utils.lib.flattenTree {
             kpbj-web = hsPkgs.kpbj-web;
